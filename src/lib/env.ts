@@ -89,6 +89,17 @@ export const env = {
     const value = Number(optional('PLAN_BATCH_DELAY_MS', '20000'));
     return Number.isFinite(value) && value >= 0 ? value : 20_000;
   },
+  /**
+   * Gap between the three research passes. Each is a large request, and a
+   * per-minute token budget is a rolling window rather than a bucket that
+   * refills on a schedule, so the pause has to clear a full minute for the
+   * previous pass to age out. This is a once-a-day job; the wall clock does
+   * not matter.
+   */
+  get researchPassDelayMs() {
+    const value = Number(optional('RESEARCH_PASS_DELAY_MS', '65000'));
+    return Number.isFinite(value) && value >= 0 ? value : 65_000;
+  },
   get guardModel() {
     return optional('GUARD_MODEL', 'openai/gpt-oss-safeguard-20b');
   },

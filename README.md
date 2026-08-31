@@ -9,6 +9,27 @@ attached to every day. Prove each one before the next unlocks.
 
 ---
 
+## Design versions
+
+Two complete visual systems exist. Both build and run; they share the palette
+and nothing else.
+
+| Branch / tag | Style |
+| --- | --- |
+| `design/v1-editorial` | Warm editorial. Serif display, rounded, layered shadows, 3D hero lattice, pointer tilt, film grain. |
+| `design/v2-structural` | **Current.** Swiss structural. Square, visible grid, hairline rules, Archivo display, monospace for every figure, mechanical motion. |
+
+To go back to v1 wholesale:
+
+```bash
+git checkout design/v1-editorial -- src tailwind.config.ts
+```
+
+That restores the design files without touching the schema, the AI engine or
+the research pipeline, all of which are shared. Commit or stash first.
+
+---
+
 ## Status
 
 This is a partial build of the v2.1 flow. It compiles, builds and lints clean.
@@ -17,7 +38,8 @@ This is a partial build of the v2.1 flow. It compiles, builds and lints clean.
 
 | Screen | State |
 | --- | --- |
-| 1. Homepage, three tabs | Built — library grid with filters/sort/search, AI finder, own-idea |
+| Landing page | Built — what it is, how it works, a real sample task, the phase curve, what it costs you |
+| 1. Browse (`/ideas`), three tabs | Built — library grid with filters/sort/search, AI finder, own-idea |
 | 2. Scoring | Built — five v2.1 dimensions, library gate, warnings, heuristic fallback |
 | 3. Registration | Built (`/register`; `/start` redirects) |
 | 4. Magic link verify | Built |
@@ -217,6 +239,44 @@ positives.
 
 The safeguard model has its own 8K TPM budget, separate from and smaller than
 the general one.
+
+## Daily research
+
+`/api/cron/research` runs at **07:00 IST** (01:30 UTC — India does not observe
+daylight saving, so one fixed UTC time works all year). Scheduled in both
+`vercel.json` and the GitHub Actions workflow.
+
+It is three passes, not one prompt, and the middle one exists to throw work
+away:
+
+1. **Survey** — propose nine candidates in *named* niches, each with the
+   observable signal that suggests demand. "Small businesses" is rejected by
+   the prompt; "independent driving instructors" is what it asks for.
+2. **Critique** — a sceptic pass that cuts anything which cannot reach a
+   paying customer in 45 days solo, needs inventory or a network, has a fake
+   niche, or is a reskin of another candidate. Cut reasons are recorded.
+3. **Write-up** — survivors only, expanded into library entries.
+
+Then near-duplicates are removed against the existing library before anything
+is written.
+
+**A run that publishes two and rejects seven is a successful run.** The library
+is the product's credibility and padding it is the fastest way to lose that.
+If the critique pass fails, the whole run is abandoned rather than publishing
+unreviewed ideas — a missing quality gate must never fail open.
+
+### What it honestly is
+
+The model has no web access here, so "research" means structured reasoning
+under adversarial review, not browsing. Every published entry is therefore
+marked **"Model research, pending human verification"** on its card, and the
+write-up pass produces a `verifyAt` — the place a human should go to check —
+rather than a citation it cannot actually have made. Do not remove that label
+until someone has checked the entry.
+
+Runs take about three minutes on a free tier, almost all of it deliberate
+waiting between passes (`RESEARCH_PASS_DELAY_MS`, default 65s), because a
+per-minute token budget is a rolling window and the passes are large.
 
 ## Scheduling
 

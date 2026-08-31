@@ -43,7 +43,7 @@ import { BASE_CONTRACT } from './tone';
  * means the library never grows.
  */
 async function pace(): Promise<void> {
-  const ms = env.planBatchDelayMs;
+  const ms = env.researchPassDelayMs;
   if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
