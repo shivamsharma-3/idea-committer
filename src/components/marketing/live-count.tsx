@@ -12,14 +12,23 @@ import * as React from 'react';
 const ANIMATE_ABOVE = 8;
 const DURATION = 900;
 
+const ACCENT: Record<string, string> = {
+  primary: 'text-primary',
+  moss: 'text-moss',
+  clay: 'text-clay',
+  ochre: 'text-ochre',
+};
+
 export function LiveCount({
   label,
   value,
   note,
+  accent,
 }: {
   label: string;
   value: number;
   note?: string;
+  accent?: 'primary' | 'moss' | 'clay' | 'ochre';
 }) {
   const ref = React.useRef<HTMLDivElement | null>(null);
   const [shown, setShown] = React.useState(value);
@@ -94,11 +103,13 @@ export function LiveCount({
   }, [value]);
 
   return (
-    <div ref={ref} className="border-b border-r px-4 py-6 sm:px-6 sm:py-8">
-      <p className="stat text-[clamp(1.75rem,5vw,2.75rem)] leading-none">
+    <div ref={ref} className="bg-background px-5 py-7 sm:px-7 sm:py-9">
+      <p
+        className={`stat text-[clamp(2rem,5vw,3rem)] leading-none ${accent ? ACCENT[accent] : ''}`}
+      >
         {shown.toLocaleString()}
       </p>
-      <p className="eyebrow mt-3">{label}</p>
+      <p className="eyebrow-muted mt-3">{label}</p>
       {note && (
         <p className="mt-1 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground/70">
           {note}

@@ -55,10 +55,10 @@ export default async function IdeasPage() {
   const { ideas, total } = await loadFirstPage();
 
   return (
-    <div className="mx-auto w-full max-w-measure border-x">
-      <section className="border-b px-4 py-12 sm:px-6 sm:py-16">
+    <div className="mx-auto w-full max-w-[var(--measure)]">
+      <section className="relative isolate overflow-hidden border-b px-5 py-16 sm:px-8 sm:py-20"><div className="mesh grain pointer-events-none absolute inset-0 -z-10" />
         <p className="eyebrow">The library</p>
-        <h1 className="display mt-5 text-[clamp(2.25rem,7vw,4.5rem)]">Pick one thing</h1>
+        <h1 className="display mt-5 text-[clamp(2.25rem,7vw,4.5rem)]">Pick <span className="text-rich">one thing</span></h1>
         <p className="mt-6 max-w-[58ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
           Every entry here is something one person can build and finish. Choose from the
           researched library, have one generated around your skills and hours, or bring your own
@@ -66,7 +66,7 @@ export default async function IdeasPage() {
         </p>
       </section>
 
-      <section className="px-4 py-10 sm:px-6">
+      <section className="px-5 py-12 sm:px-8">
         <HomeTabs initialIdeas={ideas} initialTotal={total} />
       </section>
     </div>

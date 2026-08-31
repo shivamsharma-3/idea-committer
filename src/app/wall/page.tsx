@@ -51,7 +51,7 @@ export default async function WallPage({
   const quitRate = total > 0 ? Math.round((quit / total) * 100) : null;
 
   return (
-    <div className="mx-auto w-full max-w-measure border-x px-4 py-14 sm:px-6">
+    <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-14 sm:px-6">
       <p className="eyebrow">The record</p>
       <h1 className="display mt-5 text-[clamp(2.5rem,8vw,5rem)]">The wall</h1>
       <p className="mt-4 max-w-[40rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
@@ -61,17 +61,17 @@ export default async function WallPage({
       </p>
 
       {total > 0 && (
-        <dl className="mt-10 grid grid-cols-2 border-l border-t sm:grid-cols-3">
-          <div className="border-b border-r p-5">
+        <dl className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <div className="card-rich p-5">
             <dt className="eyebrow">Quit or failed</dt>
             <dd className="stat mt-2 text-[2rem]">{quit}</dd>
           </div>
-          <div className="border-b border-r p-5">
+          <div className="card-rich p-5">
             <dt className="eyebrow">Completed</dt>
             <dd className="stat mt-2 text-[2rem]">{completed}</dd>
           </div>
           {quitRate !== null && (
-            <div className="border-b border-r p-5">
+            <div className="card-rich p-5">
               <dt className="eyebrow">Quit rate</dt>
               <dd className="stat mt-2 text-[2rem]">{quitRate}%</dd>
             </div>
@@ -80,7 +80,7 @@ export default async function WallPage({
       )}
 
       {entries.length === 0 ? (
-        <div className="mt-10 border border-dashed p-12 text-center">
+        <div className="mt-10 rounded-xl border border-dashed p-12 text-center">
           <p className="text-[0.9375rem]">Nobody on the wall yet.</p>
           <p className="mt-2 text-[0.875rem] text-muted-foreground">
             Either nothing has been abandoned publicly, or nothing has been started.{' '}
@@ -91,9 +91,9 @@ export default async function WallPage({
           </p>
         </div>
       ) : (
-        <ul className="mt-10 border-t">
+        <ul className="mt-10 space-y-3">
           {entries.map((entry) => (
-            <li key={entry.id} className="border-b py-6">
+            <li key={entry.id} className="card-rich p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="text-[0.9375rem] font-medium">
                   {entry.displayName}

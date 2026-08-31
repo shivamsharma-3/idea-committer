@@ -110,9 +110,9 @@ export function ScoreRunner({
                 aria-pressed={experience === level}
                 onClick={() => setExperience(level)}
                 className={cn(
-                  'border px-4 py-3 text-left text-[0.9375rem] transition-colors duration-200',
+                  'rounded-xl border px-4 py-3.5 text-left text-[0.9375rem] transition-all duration-300 hover:-translate-y-px',
                   experience === level
-                    ? 'border-foreground bg-foreground text-background'
+                    ? 'border-transparent bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow'
                     : 'hover:bg-muted',
                 )}
               >
@@ -136,9 +136,9 @@ export function ScoreRunner({
                 aria-pressed={hours === option.value}
                 onClick={() => setHours(option.value)}
                 className={cn(
-                  'border px-4 py-3 text-left text-[0.9375rem] transition-colors duration-200',
+                  'rounded-xl border px-4 py-3.5 text-left text-[0.9375rem] transition-all duration-300 hover:-translate-y-px',
                   hours === option.value
-                    ? 'border-foreground bg-foreground text-background'
+                    ? 'border-transparent bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow'
                     : 'hover:bg-muted',
                 )}
               >

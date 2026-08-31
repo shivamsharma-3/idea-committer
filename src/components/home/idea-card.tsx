@@ -57,12 +57,12 @@ export function IdeaCard({
   const hasQuitData = attempts >= 3;
 
   return (
-    <article className="cell-interactive flex h-full flex-col p-5">
+    <article className="card-rich flex h-full flex-col p-5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="border px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+        <span className="rounded-full bg-primary/12 px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-primary">
           {CATEGORY_LABEL[idea.category]}
         </span>
-        <span className="bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+        <span className="rounded-full bg-muted px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
           {DIFFICULTY_LABEL[idea.difficulty]}
         </span>
       </div>
@@ -88,7 +88,7 @@ export function IdeaCard({
           {idea.requiredSkills.map((skill) => (
             <li
               key={skill}
-              className="border border-border/70 px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+              className="rounded-md bg-muted px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
             >
               {skill}
             </li>
@@ -97,7 +97,7 @@ export function IdeaCard({
       )}
 
       {idea.whyThisFits && (
-        <div className="mt-4 border-l-2 border-primary bg-muted/50 p-3">
+        <div className="mt-4 rounded-lg border-l-[3px] border-primary bg-primary/[0.06] p-3.5">
           <p className="eyebrow">Why this fits you</p>
           <p className="mt-1 text-[0.8125rem] leading-relaxed">{idea.whyThisFits}</p>
         </div>
@@ -111,7 +111,7 @@ export function IdeaCard({
       )}
 
       {/* ---- Quit data ------------------------------------------------- */}
-      <div className="mt-4 border-t border-border/70 pt-3">
+      <div className="mt-4 border-t pt-3.5">
         {hasQuitData ? (
           <>
             <button

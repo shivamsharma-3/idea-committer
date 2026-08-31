@@ -78,7 +78,7 @@ function Select({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        className="h-9 border border-input bg-card px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-foreground"
+        className="h-10 rounded-lg border border-input bg-card px-3 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-foreground transition-colors hover:border-primary/40"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -171,7 +171,7 @@ export function IdeaLibrary({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search ideas"
             aria-label="Search ideas"
-            className="h-9 w-full border border-input bg-card pl-8 pr-3 font-mono text-[0.6875rem] uppercase tracking-[0.08em]"
+            className="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-shadow focus:shadow-glow"
           />
         </div>
         <Select label="Category" value={category} onChange={setCategory} options={CATEGORIES} />
@@ -186,7 +186,7 @@ export function IdeaLibrary({
       </p>
 
       {ideas.length === 0 && !loading ? (
-        <div className="mt-8 border border-dashed p-10 text-center">
+        <div className="mt-8 rounded-xl border border-dashed p-12 text-center"><div className="dotfield mx-auto mb-5 h-16 w-16 rounded-lg opacity-50" />
           <p className="text-[0.9375rem]">Nothing matches those filters.</p>
           <Button
             variant="outline"
@@ -204,7 +204,7 @@ export function IdeaLibrary({
           </Button>
         </div>
       ) : (
-        <div className="mt-6 grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ideas.map((idea, index) => (
             <Reveal key={idea.id ?? idea.name} delay={Math.min(index, 8) * 40}>
               <IdeaCard idea={idea} onChoose={choose} choosing={choosing === idea.id} />

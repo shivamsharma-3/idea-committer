@@ -14,6 +14,7 @@ const config: Config = {
         foreground: 'hsl(var(--foreground))',
         primary: {
           DEFAULT: 'hsl(var(--primary))',
+          bright: 'hsl(var(--primary-bright))',
           foreground: 'hsl(var(--primary-foreground))',
         },
         secondary: {
@@ -32,6 +33,19 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        surface: {
+          DEFAULT: 'hsl(var(--surface))',
+          sunken: 'hsl(var(--surface-sunken))',
+        },
+        // The v3 palette. Named by hue so a colour choice in markup reads as
+        // a deliberate pick rather than as "accent-3".
+        ochre: {
+          DEFAULT: 'hsl(var(--ochre))',
+          soft: 'hsl(var(--ochre-soft))',
+        },
+        clay: 'hsl(var(--clay))',
+        indigo: 'hsl(var(--indigo))',
+        moss: 'hsl(var(--moss))',
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
@@ -41,11 +55,12 @@ const config: Config = {
       // radius in one place rather than across a hundred class names.
       borderRadius: {
         none: '0',
-        sm: 'var(--radius)',
-        md: 'var(--radius)',
+        sm: 'var(--radius-sm)',
+        md: 'var(--radius-sm)',
         lg: 'var(--radius)',
         xl: 'var(--radius)',
-        '2xl': 'var(--radius)',
+        '2xl': 'var(--radius-lg)',
+        '3xl': 'var(--radius-lg)',
         full: '9999px',
       },
       fontFamily: {

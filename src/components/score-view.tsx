@@ -59,7 +59,7 @@ export function ScoreView({
 
         <div>
           <p className="eyebrow">Overall</p>
-          <p className="stat mt-2 text-[4rem] leading-none">
+          <p className="stat mt-2 text-[4.5rem] leading-none text-rich">
             {total}
             <span className="text-[1.75rem] text-muted-foreground">/50</span>
           </p>
@@ -77,11 +77,11 @@ export function ScoreView({
       </div>
 
       {/* ---- Per-dimension detail ---------------------------------------- */}
-      <section className="mt-14 border-t pt-8">
+      <section className="mt-14">
         <p className="eyebrow">The five dimensions</p>
-        <dl className="mt-5 border-t">
+        <dl className="mt-5 space-y-2">
           {DIMENSIONS.map((key) => (
-            <div key={key} className="flex items-baseline gap-4 border-b py-4 last:border-b-0">
+            <div key={key} className="card-rich flex items-baseline gap-4 p-4">
               <dt className="flex-1">
                 <span className="text-[0.9375rem]">{DIMENSION_LABELS[key]}</span>
                 <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
@@ -109,10 +109,10 @@ export function ScoreView({
           {warnings.map((warning) => (
             <div
               key={warning.dimension}
-              className="border-l-2 border-destructive bg-destructive/[0.04] p-4"
+              className="rounded-xl border-l-[3px] border-clay bg-clay/[0.06] p-4"
             >
               <p className="flex items-center gap-2 text-[0.875rem] font-medium">
-                <AlertTriangle className="size-4 text-destructive" />
+                <AlertTriangle className="size-4 text-clay" />
                 {DIMENSION_LABELS[warning.dimension]} scored {scores[warning.dimension]}/10
               </p>
               <p className="mt-1.5 text-[0.875rem] leading-relaxed text-muted-foreground">
@@ -125,7 +125,7 @@ export function ScoreView({
       )}
 
       {/* ---- CTA ---------------------------------------------------------- */}
-      <section className="mt-14 border-t pt-8">
+      <section className="mt-14">
         <p className="max-w-[42rem] text-[1.0625rem] leading-relaxed">
           Your idea scored <span className="tabular-nums">{total}</span>/50.{' '}
           {verdict === 'poor'

@@ -3,108 +3,177 @@
 @tailwind utilities;
 
 /*
-  DESIGN SYSTEM v2 — "structural"
+  DESIGN SYSTEM v3 — "atlas"
   ---------------------------------------------------------------------------
-  v1 was soft editorial: serif, rounded, layered shadows, warm depth.
-  v2 is the opposite instinct on the same palette.
+  v1 was soft editorial. v2 was Swiss structural. Both were restrained, and
+  restraint on an empty canvas reads as unstyled rather than as minimal: good
+  type sitting on nothing.
 
-  The product's entire argument is evidence. Deliverables, proof, a public
-  record of who walked away, quit rates printed on the card before you choose.
-  So the interface should look like a record, not a brochure: a visible grid,
-  hairline rules doing the structural work, square corners, and numbers set
-  large in monospace because the numbers are the point.
+  v3 keeps the typography and brings back everything else that makes a page
+  feel made — a real palette rather than one muted accent, layered and
+  coloured depth, texture, gradient grounds, illustration, and a WebGL scene
+  on the landing page that is the product's own argument rather than
+  decoration.
 
-  Nothing is rounded. Nothing floats. Depth comes from rules and weight, not
-  from shadow. Colour is unchanged from v1 - paper, ink, one sage accent.
+  Rule of thumb throughout: no large area is ever flat and empty. If a region
+  has no content it gets a gradient, a texture, an illustration or a rule.
 
-  v1 is preserved on branch design/v1-editorial.
+  v1 is on design/v1-editorial, v2 on design/v2-structural.
 */
 
 @layer base {
   :root {
-    /* ---- Palette: unchanged from v1 ------------------------------------ */
-    --background: 40 30% 98%;
-    --foreground: 30 8% 12%;
+    /* ---- Ground -------------------------------------------------------- */
+    --background: 38 34% 97%;
+    --surface: 0 0% 100%;
+    --surface-sunken: 36 26% 94%;
+    --foreground: 25 18% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 30 8% 12%;
+    --card-foreground: 25 18% 11%;
 
-    --muted: 38 18% 94%;
-    --muted-foreground: 30 6% 42%;
+    --muted: 36 24% 93%;
+    --muted-foreground: 28 10% 40%;
 
-    --accent: 38 22% 92%;
-    --accent-foreground: 30 8% 16%;
+    --accent: 36 30% 91%;
+    --accent-foreground: 25 18% 15%;
 
-    --primary: 166 24% 30%;
-    --primary-foreground: 40 30% 98%;
+    /* ---- A real palette -------------------------------------------------
+       Five hues that work together, not one accent used at five percent.
+       Teal leads, ochre carries warmth, clay marks risk and cost, indigo adds
+       depth in gradients, moss signals completion. */
+    --primary: 174 52% 26%;
+    --primary-bright: 172 58% 36%;
+    --primary-foreground: 40 40% 98%;
 
-    --secondary: 38 18% 94%;
-    --secondary-foreground: 30 8% 20%;
+    --ochre: 33 82% 50%;
+    --ochre-soft: 36 88% 62%;
 
-    --destructive: 8 45% 45%;
-    --destructive-foreground: 40 30% 98%;
+    --clay: 12 64% 52%;
+    --indigo: 250 44% 42%;
+    --moss: 152 44% 34%;
 
-    --border: 34 14% 88%;
-    --input: 34 14% 88%;
-    --ring: 166 24% 30%;
+    --secondary: 36 24% 93%;
+    --secondary-foreground: 25 18% 18%;
 
-    /* A second, heavier rule weight. The grid needs two tiers to read as a
-       structure rather than as noise. */
-    --rule-strong: 30 8% 12%;
+    --destructive: 8 62% 48%;
+    --destructive-foreground: 40 40% 98%;
 
-    /* Square. This is the single biggest visual departure from v1. */
-    --radius: 0px;
+    --border: 32 20% 87%;
+    --input: 32 20% 85%;
+    --ring: 174 52% 32%;
 
-    /* ---- Motion --------------------------------------------------------
-       v1 eased soft and long. v2 is mechanical: shorter, flatter curves,
-       things snap into position like a shutter rather than drifting in. */
-    --ease-mech: cubic-bezier(0.2, 0, 0, 1);
-    --ease-snap: cubic-bezier(0.7, 0, 0.2, 1);
-    --ease-linear: linear;
+    /* Soft, not square, not pill. */
+    --radius: 0.875rem;
+    --radius-sm: 0.5rem;
+    --radius-lg: 1.25rem;
 
-    --dur-fast: 120ms;
-    --dur-base: 200ms;
-    --dur-slow: 340ms;
-    --dur-slower: 620ms;
+    /* ---- Motion --------------------------------------------------------- */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+    --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
-    /* Grid metrics, used by rules and the ruled-column backdrop. */
-    --gutter: 1.5rem;
-    --measure: 76rem;
+    --dur-fast: 160ms;
+    --dur-base: 280ms;
+    --dur-slow: 520ms;
+    --dur-slower: 900ms;
+
+    /* ---- Depth ----------------------------------------------------------
+       Shadows are tinted with the ink hue rather than pure black, which is
+       what stops them looking like a grey smudge on a warm ground. */
+    --shadow-xs: 0 1px 2px hsl(25 30% 20% / 0.05);
+    --shadow-sm:
+      0 1px 2px hsl(25 30% 20% / 0.05),
+      0 2px 6px -2px hsl(25 30% 20% / 0.07);
+    --shadow-md:
+      0 1px 2px hsl(25 30% 20% / 0.04),
+      0 6px 16px -4px hsl(25 30% 20% / 0.1),
+      0 12px 32px -12px hsl(25 30% 20% / 0.1);
+    --shadow-lg:
+      0 2px 4px hsl(25 30% 20% / 0.04),
+      0 12px 28px -8px hsl(25 30% 20% / 0.12),
+      0 32px 64px -24px hsl(25 30% 20% / 0.16);
+    --shadow-xl:
+      0 4px 8px hsl(25 30% 20% / 0.05),
+      0 24px 48px -12px hsl(25 30% 20% / 0.16),
+      0 48px 96px -32px hsl(25 30% 20% / 0.22);
+
+    /* Coloured glows, for elements that should feel lit rather than raised. */
+    --glow-primary: 0 0 0 1px hsl(var(--primary) / 0.16), 0 10px 40px -10px hsl(var(--primary) / 0.35);
+    --glow-ochre: 0 0 0 1px hsl(var(--ochre) / 0.2), 0 10px 40px -10px hsl(var(--ochre) / 0.4);
+
+    /* ---- Grounds --------------------------------------------------------
+       Gradient meshes used behind large sections so nothing is ever a flat
+       expanse of one colour. */
+    --mesh-warm:
+      radial-gradient(60rem 40rem at 12% 8%, hsl(var(--ochre) / 0.1), transparent 62%),
+      radial-gradient(50rem 38rem at 88% 22%, hsl(var(--primary) / 0.12), transparent 60%),
+      radial-gradient(46rem 36rem at 60% 96%, hsl(var(--indigo) / 0.08), transparent 62%);
+
+    --measure: 78rem;
   }
 
   .dark {
-    --background: 30 8% 7%;
-    --foreground: 38 18% 92%;
+    /* A blue-black rather than a neutral one. Neutral near-black is the
+       single most common reason a dark theme looks cheap. */
+    --background: 250 22% 6%;
+    --surface: 250 20% 9%;
+    --surface-sunken: 250 24% 5%;
+    --foreground: 40 28% 93%;
 
-    --card: 30 8% 9%;
-    --card-foreground: 38 18% 92%;
+    --card: 250 20% 9%;
+    --card-foreground: 40 28% 93%;
 
-    --muted: 30 6% 14%;
-    --muted-foreground: 34 8% 60%;
+    --muted: 250 16% 14%;
+    --muted-foreground: 40 12% 62%;
 
-    --accent: 30 6% 16%;
-    --accent-foreground: 38 18% 92%;
+    --accent: 250 16% 16%;
+    --accent-foreground: 40 28% 93%;
 
-    --primary: 166 26% 58%;
-    --primary-foreground: 30 8% 9%;
+    --primary: 172 56% 48%;
+    --primary-bright: 170 70% 58%;
+    --primary-foreground: 250 24% 7%;
 
-    --secondary: 30 6% 14%;
-    --secondary-foreground: 38 18% 92%;
+    --ochre: 36 88% 60%;
+    --ochre-soft: 40 92% 68%;
 
-    --destructive: 8 45% 58%;
-    --destructive-foreground: 30 8% 10%;
+    --clay: 12 70% 60%;
+    --indigo: 252 62% 66%;
+    --moss: 152 48% 48%;
 
-    --border: 30 6% 20%;
-    --input: 30 6% 22%;
-    --ring: 166 26% 58%;
+    --secondary: 250 16% 14%;
+    --secondary-foreground: 40 28% 93%;
 
-    --rule-strong: 38 18% 92%;
+    --destructive: 8 70% 62%;
+    --destructive-foreground: 250 24% 7%;
+
+    --border: 250 14% 19%;
+    --input: 250 14% 22%;
+    --ring: 172 56% 52%;
+
+    --shadow-xs: 0 1px 2px hsl(250 40% 2% / 0.5);
+    --shadow-sm: 0 1px 2px hsl(250 40% 2% / 0.5), 0 2px 8px -2px hsl(250 40% 2% / 0.5);
+    --shadow-md:
+      0 2px 8px -2px hsl(250 40% 2% / 0.6),
+      0 12px 32px -12px hsl(250 40% 2% / 0.7);
+    --shadow-lg:
+      0 12px 28px -8px hsl(250 40% 2% / 0.7),
+      0 32px 64px -24px hsl(250 40% 2% / 0.8);
+    --shadow-xl:
+      0 24px 48px -12px hsl(250 40% 2% / 0.8),
+      0 48px 96px -32px hsl(250 40% 2% / 0.9);
+
+    --glow-primary: 0 0 0 1px hsl(var(--primary) / 0.24), 0 10px 48px -8px hsl(var(--primary) / 0.4);
+    --glow-ochre: 0 0 0 1px hsl(var(--ochre) / 0.28), 0 10px 48px -8px hsl(var(--ochre) / 0.42);
+
+    --mesh-warm:
+      radial-gradient(60rem 40rem at 12% 8%, hsl(var(--indigo) / 0.22), transparent 62%),
+      radial-gradient(50rem 38rem at 88% 22%, hsl(var(--primary) / 0.16), transparent 60%),
+      radial-gradient(46rem 36rem at 60% 96%, hsl(var(--ochre) / 0.1), transparent 62%);
   }
 
   * {
     @apply border-border;
-    /* Square by default, everywhere, including form controls. */
-    border-radius: 0;
   }
 
   html {
@@ -118,9 +187,6 @@
     overflow-x: clip;
   }
 
-  /* Data is monospace and tabular throughout. Figures that shift width as
-     they count are the tell of an interface that does not take them
-     seriously. */
   .tabular-nums,
   [data-numeric],
   time,
@@ -129,14 +195,14 @@
     font-feature-settings: 'tnum' 1;
   }
 
-  /* A hard focus box rather than a soft ring: same structural language. */
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
+    outline-offset: 3px;
+    border-radius: var(--radius-sm);
   }
 
   ::selection {
-    @apply bg-primary/20;
+    background: hsl(var(--primary) / 0.22);
   }
 
   @supports selector(::-webkit-scrollbar) {
@@ -145,26 +211,24 @@
       height: 12px;
     }
     ::-webkit-scrollbar-track {
-      background: hsl(var(--muted));
-      border-left: 1px solid hsl(var(--border));
+      background: hsl(var(--surface-sunken));
     }
     ::-webkit-scrollbar-thumb {
-      background: hsl(var(--foreground) / 0.28);
+      background: hsl(var(--primary) / 0.4);
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background-clip: content-box;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: hsl(var(--foreground) / 0.5);
+      background: hsl(var(--primary) / 0.7);
+      background-clip: content-box;
     }
   }
 }
 
 @layer components {
-  /* ---- Type ------------------------------------------------------------ */
+  /* ---- Type (kept from v2 — this part worked) --------------------------- */
 
-  /*
-    Display type is set tight and heavy. At large sizes the default tracking
-    of a grotesque is far too loose; -0.04em is what makes it look set rather
-    than typed.
-  */
   .display {
     @apply font-display font-bold uppercase;
     letter-spacing: -0.035em;
@@ -173,14 +237,17 @@
 
   .display-lower {
     @apply font-display font-bold;
-    letter-spacing: -0.035em;
-    line-height: 0.95;
+    letter-spacing: -0.03em;
+    line-height: 1;
     text-transform: none;
   }
 
-  /* The small caps label that opens every section. Carries the section
-     number and sits directly on a rule. */
   .eyebrow {
+    @apply font-mono text-[0.6875rem] uppercase tracking-[0.16em];
+    color: hsl(var(--primary));
+  }
+
+  .eyebrow-muted {
     @apply font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground;
   }
 
@@ -189,126 +256,146 @@
     letter-spacing: -0.03em;
   }
 
-  /* ---- Rules and grid --------------------------------------------------- */
-
-  .rule {
-    @apply block h-px w-full border-0 bg-border;
+  /* Headline that carries the palette rather than sitting in flat ink. */
+  .text-rich {
+    background: linear-gradient(
+      118deg,
+      hsl(var(--foreground)) 18%,
+      hsl(var(--primary)) 58%,
+      hsl(var(--indigo)) 92%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
-  .rule-strong {
-    @apply block h-px w-full border-0;
-    background: hsl(var(--rule-strong));
+  /* ---- Grounds ---------------------------------------------------------- */
+
+  .mesh {
+    background-image: var(--mesh-warm);
   }
 
-  /* A section opened by a heavy rule with its number and label on top. */
-  .section {
-    @apply border-t pt-4;
-    border-color: hsl(var(--rule-strong));
-  }
-
-  .section-quiet {
-    @apply border-t border-border pt-4;
-  }
-
-  /*
-    The ruled backdrop: faint vertical column lines, so the page visibly sits
-    on a grid instead of merely being aligned to one. Drawn with a gradient
-    rather than elements so it costs one paint and no DOM.
-  */
-  .ruled {
-    position: relative;
-  }
-
-  .ruled::before {
+  /* Fine paper grain. Kills banding on large gradient areas, which is the
+     main thing that makes a big coloured ground look cheap. */
+  .grain::after {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background-image: repeating-linear-gradient(
-      to right,
-      hsl(var(--border) / 0.6) 0 1px,
-      transparent 1px calc(100% / 6)
-    );
-    opacity: 0.5;
+    opacity: 0.035;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .dark .grain::after {
+    mix-blend-mode: screen;
+    opacity: 0.05;
+  }
+
+  /* A faint dotted field, for sections that would otherwise be blank. */
+  .dotfield {
+    background-image: radial-gradient(hsl(var(--foreground) / 0.11) 1px, transparent 1px);
+    background-size: 22px 22px;
   }
 
   /* ---- Surfaces --------------------------------------------------------- */
 
-  /*
-    A "card" here is a bordered cell, not a floating object. One border, no
-    shadow, no radius. Hover fills rather than lifts.
-  */
-  .cell {
-    @apply relative border bg-card;
+  .card-rich {
+    @apply relative overflow-hidden rounded-[var(--radius)] border bg-card;
+    box-shadow: var(--shadow-sm);
     transition:
-      background-color var(--dur-base) var(--ease-mech),
-      border-color var(--dur-base) var(--ease-mech),
-      color var(--dur-base) var(--ease-mech);
+      box-shadow var(--dur-base) var(--ease-out-quart),
+      border-color var(--dur-base) var(--ease-out-quart),
+      transform var(--dur-base) var(--ease-out-quart);
   }
 
-  .cell-interactive {
-    @apply cell;
+  /* The lit top edge. One line, and the card stops looking like a rectangle. */
+  .card-rich::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--primary) / 0.5),
+      hsl(var(--ochre) / 0.4),
+      transparent
+    );
+    opacity: 0;
+    transition: opacity var(--dur-base) var(--ease-out-quart);
   }
 
-  .cell-interactive:hover {
-    border-color: hsl(var(--rule-strong));
-    background: hsl(var(--muted) / 0.55);
+  .card-rich:hover {
+    box-shadow: var(--shadow-lg);
+    border-color: hsl(var(--primary) / 0.4);
+    transform: translateY(-3px);
   }
 
-  /* Inverted block, used for the single primary action per screen. */
+  .card-rich:hover::before {
+    opacity: 1;
+  }
+
+  /* Frosted panel, for anything overlaying the 3D scene. */
+  .glass {
+    background: hsl(var(--surface) / 0.72);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    border: 1px solid hsl(var(--foreground) / 0.09);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .dark .glass {
+    background: hsl(var(--surface) / 0.6);
+    border-color: hsl(0 0% 100% / 0.09);
+  }
+
+  /* Solid ink block, for the one primary action per screen. */
   .block-ink {
-    background: hsl(var(--foreground));
-    color: hsl(var(--background));
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-bright)));
+    color: hsl(var(--primary-foreground));
+    box-shadow: var(--glow-primary);
   }
 
-  /* ---- Motion primitives ------------------------------------------------ */
+  /* ---- Illustration helpers --------------------------------------------- */
 
-  /*
-    A wipe rather than a fade. Content is revealed by uncovering it, which
-    reads as mechanical and matches the grid.
-  */
-  .wipe-in {
-    animation: wipe-in var(--dur-slower) var(--ease-mech) both;
+  /* Device chrome for product screenshots, so a UI shot reads as a product
+     rather than as a stray image. */
+  .device {
+    @apply relative overflow-hidden rounded-[var(--radius-lg)] border;
+    background: hsl(var(--surface));
+    box-shadow: var(--shadow-xl);
   }
 
-  .rise-in {
-    animation: rise-in var(--dur-slow) var(--ease-mech) both;
+  .device-bar {
+    @apply flex items-center gap-1.5 border-b px-4 py-2.5;
+    background: hsl(var(--muted));
   }
 
-  /*
-    Scroll reveal with no JavaScript.
-
-    The base rule runs the animation once on mount, which is the guaranteed
-    path: whatever else happens, the content ends up visible. Where the
-    browser supports scroll-driven animations, the @supports block re-times
-    the same animation to the element's own entry into the viewport.
-
-    Deliberately not an IntersectionObserver. The previous version was, and a
-    single environment where the effect did not run left most of the landing
-    page invisible.
-  */
-  .reveal {
-    animation: rise-in var(--dur-slow) var(--ease-mech) var(--reveal-delay, 0ms) both;
+  .device-dot {
+    @apply size-2.5 rounded-full;
+    background: hsl(var(--foreground) / 0.18);
   }
 
-  @supports (animation-timeline: view()) {
-    .reveal {
-      animation: rise-in both;
-      animation-timeline: view();
-      /* Finish well before the element is centred, so it is fully legible by
-         the time it matters rather than still fading at mid-screen. */
-      animation-range: entry 0% cover 26%;
-    }
+  /* A numbered marker used down the left of ordered lists. */
+  .marker {
+    @apply grid size-9 shrink-0 place-items-center rounded-full font-mono text-[0.75rem] font-medium;
+    background: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+    border: 1px solid hsl(var(--primary) / 0.28);
   }
 
-  /* Underline that draws left to right; used on every inline link. */
+  /* ---- Links ------------------------------------------------------------ */
+
   .link {
-    @apply relative text-foreground no-underline;
+    @apply relative font-medium no-underline;
+    color: hsl(var(--primary));
     background-image: linear-gradient(currentColor, currentColor);
     background-size: 100% 1px;
     background-repeat: no-repeat;
     background-position: 0 100%;
-    transition: background-size var(--dur-base) var(--ease-mech);
+    transition: background-size var(--dur-base) var(--ease-out-expo);
   }
 
   .link:hover,
@@ -317,34 +404,48 @@
   }
 
   .link-reveal {
-    @apply relative text-foreground no-underline;
-    background-image: linear-gradient(currentColor, currentColor);
-    background-size: 0% 1px;
+    @apply relative no-underline;
+    background-image: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+    background-size: 0% 1.5px;
     background-repeat: no-repeat;
     background-position: 0 100%;
-    transition: background-size var(--dur-base) var(--ease-mech);
+    transition: background-size var(--dur-base) var(--ease-out-expo);
   }
 
   .link-reveal:hover,
   .link-reveal:focus-visible {
-    background-size: 100% 1px;
+    background-size: 100% 1.5px;
   }
 
   /* ---- Loading ---------------------------------------------------------- */
 
-  .scanline {
+  .shimmer {
     position: relative;
     overflow: hidden;
     background: hsl(var(--muted));
   }
 
-  .scanline::after {
+  .shimmer::after {
     content: '';
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, hsl(var(--foreground) / 0.08), transparent);
-    animation: sweep 1.4s var(--ease-linear) infinite;
+    background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.16), transparent);
+    animation: sweep 1.6s var(--ease-out-quart) infinite;
+  }
+
+  /* ---- Reveal (CSS only — never hides content permanently) --------------- */
+
+  .reveal {
+    animation: rise-in var(--dur-slow) var(--ease-out-expo) var(--reveal-delay, 0ms) both;
+  }
+
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise-in both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 28%;
+    }
   }
 }
 
@@ -356,80 +457,57 @@
     text-wrap: pretty;
   }
 
-  /* Hairline dividers between grid children, without doubling at the edges. */
-  .divide-grid > * {
-    @apply border-b border-r;
-  }
+  .shadow-xs { box-shadow: var(--shadow-xs); }
+  .shadow-soft { box-shadow: var(--shadow-sm); }
+  .shadow-mid { box-shadow: var(--shadow-md); }
+  .shadow-float { box-shadow: var(--shadow-lg); }
+  .shadow-deep { box-shadow: var(--shadow-xl); }
+  .shadow-glow { box-shadow: var(--glow-primary); }
+  .shadow-glow-ochre { box-shadow: var(--glow-ochre); }
 
   .stagger > * {
-    animation: rise-in var(--dur-slow) var(--ease-mech) both;
+    animation: rise-in var(--dur-slow) var(--ease-out-expo) both;
   }
   .stagger > *:nth-child(1) { animation-delay: 0ms; }
-  .stagger > *:nth-child(2) { animation-delay: 45ms; }
-  .stagger > *:nth-child(3) { animation-delay: 90ms; }
-  .stagger > *:nth-child(4) { animation-delay: 135ms; }
-  .stagger > *:nth-child(5) { animation-delay: 180ms; }
-  .stagger > *:nth-child(6) { animation-delay: 225ms; }
+  .stagger > *:nth-child(2) { animation-delay: 70ms; }
+  .stagger > *:nth-child(3) { animation-delay: 140ms; }
+  .stagger > *:nth-child(4) { animation-delay: 210ms; }
+  .stagger > *:nth-child(5) { animation-delay: 280ms; }
+  .stagger > *:nth-child(6) { animation-delay: 350ms; }
 }
 
 /* ---------------------------------------------------------------------------
    Keyframes
    --------------------------------------------------------------------------- */
 
-@keyframes wipe-in {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
 @keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes sweep {
-  100% {
-    transform: translateX(100%);
-  }
+  100% { transform: translateX(100%); }
 }
 
-@keyframes blink {
-  0%, 45% { opacity: 1; }
-  50%, 95% { opacity: 0; }
-  100% { opacity: 1; }
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(0.6deg); }
 }
 
-@keyframes tick {
-  from { transform: translateY(0); }
-  to { transform: translateY(-100%); }
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  70% { transform: scale(1.5); opacity: 0; }
+  100% { transform: scale(1.5); opacity: 0; }
 }
 
-/* Discrete quarter-turns, for the reticle. */
-@keyframes step-rotate {
-  0% { transform: rotate(0deg); }
-  25% { transform: rotate(90deg); }
-  50% { transform: rotate(180deg); }
-  75% { transform: rotate(270deg); }
-  100% { transform: rotate(360deg); }
+@keyframes draw-line {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }
 
-@keyframes pulse-square {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
-}
-
-@keyframes bar-scan {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(400%); }
+@keyframes drift {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -439,6 +517,9 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .card-rich:hover {
+    transform: none;
   }
 }
 

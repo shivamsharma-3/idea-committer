@@ -85,10 +85,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="min-h-dvh font-sans">
+      <body className="min-h-dvh bg-background font-sans">
         <a
           href="#content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:border focus:bg-card focus:px-3 focus:py-2 focus:text-sm"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:border focus:bg-card focus:px-4 focus:py-2.5 focus:text-sm focus:shadow-float"
         >
           Skip to content
         </a>
@@ -107,13 +107,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-      <div className="mx-auto flex h-12 w-full max-w-measure items-center justify-between border-x px-4 sm:px-6">
-        <Link href="/" className="flex items-baseline gap-2">
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-14 w-full max-w-[var(--measure)] items-center justify-between px-5 sm:px-8">
+        <Link href="/" className="group flex items-center gap-2.5">
+          {/* A small mark, so the header is not four words of text. */}
+          <span className="relative grid size-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-bright shadow-glow">
+            <span className="size-2 rounded-[2px] bg-primary-foreground transition-transform duration-300 group-hover:rotate-45" />
+          </span>
           <span className="display text-[0.9375rem] leading-none">Idea Committer</span>
         </Link>
 
-        <nav className="flex items-center gap-5 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+        <nav className="flex items-center gap-6 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
           <Link href="/ideas" className="link-reveal hidden sm:inline">
             Ideas
           </Link>
@@ -132,12 +136,18 @@ function SiteHeader() {
 
 function SiteFooter() {
   return (
-    <footer className="border-t">
-      <div className="mx-auto w-full max-w-measure border-x px-4 sm:px-6">
-        <div className="grid gap-8 py-10 sm:grid-cols-[1fr_auto]">
+    <footer className="relative isolate overflow-hidden border-t bg-surface-sunken/60">
+      <div className="mesh grain pointer-events-none absolute inset-0 -z-10 opacity-70" />
+      <div className="mx-auto w-full max-w-[var(--measure)] px-5 sm:px-8">
+        <div className="grid gap-8 py-14 sm:grid-cols-[1fr_auto]">
           <div>
-            <p className="display text-[1.25rem] leading-none">Idea Committer</p>
-            <p className="mt-3 max-w-[32ch] text-[0.875rem] leading-relaxed text-muted-foreground">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-bright">
+                <span className="size-2 rounded-[2px] bg-primary-foreground" />
+              </span>
+              <p className="display text-[1.25rem] leading-none">Idea Committer</p>
+            </div>
+            <p className="mt-4 max-w-[34ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
               A structure that makes quitting harder than continuing.
             </p>
           </div>
@@ -161,10 +171,16 @@ function SiteFooter() {
           </nav>
         </div>
 
-        <div className="border-t py-4">
-          <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
-            No ads. No data selling. Private by default.
-          </p>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t py-5">
+          {['No ads', 'No data selling', 'Private by default'].map((claim) => (
+            <span
+              key={claim}
+              className="inline-flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground"
+            >
+              <span className="size-1.5 rounded-full bg-moss" />
+              {claim}
+            </span>
+          ))}
         </div>
       </div>
     </footer>

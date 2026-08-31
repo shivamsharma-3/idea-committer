@@ -13,20 +13,23 @@ import { cn } from '@/lib/utils';
  */
 const buttonVariants = cva(
   [
-    'relative inline-flex items-center justify-center gap-2 whitespace-nowrap',
+    'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg',
     'font-mono text-[0.75rem] uppercase tracking-[0.12em] select-none',
-    'transition-[background-color,color,border-color,opacity] duration-200',
-    'ease-[cubic-bezier(0.2,0,0,1)]',
-    'disabled:pointer-events-none disabled:opacity-40',
-    '[&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-200',
+    'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+    'active:translate-y-px active:scale-[0.99]',
+    'disabled:pointer-events-none disabled:opacity-40 disabled:active:translate-y-0',
+    '[&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-300',
   ].join(' '),
   {
     variants: {
       variant: {
         default:
-          'bg-foreground text-background hover:opacity-90 [&_svg]:hover:translate-x-0.5',
-        primary: 'bg-primary text-primary-foreground hover:opacity-90',
-        outline: 'border border-foreground/25 bg-transparent hover:bg-foreground hover:text-background',
+          'bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow hover:-translate-y-0.5 hover:shadow-float [&_svg]:hover:translate-x-0.5',
+        ink: 'bg-foreground text-background shadow-soft hover:-translate-y-0.5 hover:shadow-float',
+        primary:
+          'bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow hover:-translate-y-0.5',
+        outline:
+          'border bg-transparent hover:border-primary/50 hover:bg-primary/[0.06] hover:-translate-y-0.5',
         ghost: 'hover:bg-muted',
         link: 'text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground',
         quiet: 'text-muted-foreground hover:text-foreground',

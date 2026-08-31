@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
  * minutes long.
  */
 export function Reticle({ size = 56, className }: { size?: number; className?: string }) {
-  const bracket = 'absolute h-3 w-3 border-foreground';
+  const bracket = 'absolute h-3 w-3 border-primary';
   return (
     <div
       className={cn('relative shrink-0', className)}
@@ -50,12 +50,12 @@ export function Reticle({ size = 56, className }: { size?: number; className?: s
 export function IndeterminateBar({ className }: { className?: string }) {
   return (
     <div
-      className={cn('h-0.5 w-full overflow-hidden bg-border', className)}
+      className={cn('h-1 w-full overflow-hidden rounded-full bg-border', className)}
       role="progressbar"
       aria-label="Working"
     >
       <div
-        className="h-full w-1/4 bg-foreground"
+        className="h-full w-1/4 rounded-full bg-gradient-to-r from-primary to-primary-bright"
         style={{ animation: 'bar-scan 1.4s cubic-bezier(0.2, 0, 0, 1) infinite' }}
       />
     </div>
@@ -131,5 +131,5 @@ export function LoadingPanel({
 
 /** Content-shaped skeleton. Matches the layout it replaces, so nothing jumps. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('scanline', className)} />;
+  return <div className={cn('shimmer rounded-lg', className)} />;
 }

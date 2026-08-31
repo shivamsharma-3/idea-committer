@@ -41,7 +41,7 @@ export function HomeTabs({
       <div
         role="tablist"
         aria-label="How to pick an idea"
-        className="flex border"
+        className="flex flex-wrap gap-2"
       >
         {TABS.map((tab, index) => (
           <button
@@ -57,11 +57,11 @@ export function HomeTabs({
             onClick={() => setActive(tab.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'flex flex-1 items-baseline gap-2 border-r px-4 py-4 text-left last:border-r-0',
-              'transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)]',
+              'flex items-baseline gap-2 rounded-full border px-4 py-2.5 text-left',
+              'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
               active === tab.id
-                ? 'bg-foreground text-background'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                ? 'border-transparent bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow'
+                : 'text-muted-foreground hover:border-primary/40 hover:bg-primary/[0.06] hover:text-foreground',
             )}
           >
             <span className="stat text-[0.6875rem] opacity-60">{tab.n}</span>
@@ -146,7 +146,7 @@ function OwnIdea() {
         onChange={(event) => setIdea(event.target.value)}
         maxLength={500}
         placeholder="A booking tool for tattoo artists that handles deposits and no-shows."
-        className="mt-3 w-full border border-input bg-card p-4 text-[0.9375rem] leading-relaxed"
+        className="mt-3 w-full rounded-xl border border-input bg-card p-4 text-[0.9375rem] leading-relaxed transition-shadow focus:shadow-glow"
       />
       <div className="mt-2 flex items-center justify-between font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
         <span>{tooShort ? `${20 - trimmed.length} more characters` : ''}</span>
