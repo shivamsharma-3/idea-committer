@@ -26,8 +26,19 @@ export function LiveCount({
   const started = React.useRef(false);
 
   React.useEffect(() => {
+    // Same rule as Reveal: the figure must end up correct on every path, so
+    // the snap-to-value timer is armed before anything can return early.
+    const failsafe = setTimeout(() => {
+      if (started.current) return;
+      started.current = true;
+      setShown(value);
+    }, 1400);
+
     const node = ref.current;
-    if (!node) return;
+    if (!node) {
+      setShown(value);
+      return () => clearTimeout(failsafe);
+    }
 
     const still =
       value <= ANIMATE_ABOVE ||
@@ -36,32 +47,50 @@ export function LiveCount({
 
     if (still) {
       setShown(value);
-      return;
+      return () => clearTimeout(failsafe);
     }
 
     setShown(0);
 
+    // On screen already: start counting now rather than waiting for a scroll.
+    const rect = node.getBoundingClientRect();
+    const onScreen = rect.top < window.innerHeight && rect.bottom > 0;
+
+    const countUp = () => {
+      if (started.current) return;
+      started.current = true;
+      clearTimeout(failsafe);
+
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / DURATION);
+        const eased = 1 - Math.pow(1 - t, 3);
+        setShown(Math.round(value * eased));
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
+    if (onScreen) {
+      countUp();
+      return () => clearTimeout(failsafe);
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting || started.current) return;
-        started.current = true;
+        if (!entry?.isIntersecting) return;
         observer.disconnect();
-
-        const start = performance.now();
-        const step = (now: number) => {
-          const t = Math.min(1, (now - start) / DURATION);
-          // Ease out cubic, so it decelerates into the final figure.
-          const eased = 1 - Math.pow(1 - t, 3);
-          setShown(Math.round(value * eased));
-          if (t < 1) requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
+        countUp();
       },
       { threshold: 0.4 },
     );
 
     observer.observe(node);
-    return () => observer.disconnect();
+
+    return () => {
+      observer.disconnect();
+      clearTimeout(failsafe);
+    };
   }, [value]);
 
   return (

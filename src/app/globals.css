@@ -275,6 +275,32 @@
     animation: rise-in var(--dur-slow) var(--ease-mech) both;
   }
 
+  /*
+    Scroll reveal with no JavaScript.
+
+    The base rule runs the animation once on mount, which is the guaranteed
+    path: whatever else happens, the content ends up visible. Where the
+    browser supports scroll-driven animations, the @supports block re-times
+    the same animation to the element's own entry into the viewport.
+
+    Deliberately not an IntersectionObserver. The previous version was, and a
+    single environment where the effect did not run left most of the landing
+    page invisible.
+  */
+  .reveal {
+    animation: rise-in var(--dur-slow) var(--ease-mech) var(--reveal-delay, 0ms) both;
+  }
+
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise-in both;
+      animation-timeline: view();
+      /* Finish well before the element is centred, so it is fully legible by
+         the time it matters rather than still fading at mid-screen. */
+      animation-range: entry 0% cover 26%;
+    }
+  }
+
   /* Underline that draws left to right; used on every inline link. */
   .link {
     @apply relative text-foreground no-underline;
