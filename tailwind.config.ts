@@ -37,22 +37,24 @@ const config: Config = {
           foreground: 'hsl(var(--destructive-foreground))',
         },
       },
+      // Square everywhere. Kept as tokens so a future variant can reintroduce
+      // radius in one place rather than across a hundred class names.
       borderRadius: {
+        none: '0',
+        sm: 'var(--radius)',
+        md: 'var(--radius)',
         lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        xl: 'var(--radius)',
+        '2xl': 'var(--radius)',
+        full: '9999px',
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        serif: ['var(--font-serif)', 'ui-serif', 'Georgia', 'serif'],
+        // v2: a heavy grotesque for display, monospace for every figure.
+        display: ['var(--font-display)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
-      keyframes: {
-        'fade-up': {
-          from: { opacity: '0', transform: 'translateY(6px)' },
-          to: { opacity: '1', transform: 'translateY(0)' },
-        },
-      },
-      animation: { 'fade-up': 'fade-up 0.4s ease-out both' },
+      maxWidth: { measure: 'var(--measure)' },
     },
   },
   plugins: [require('tailwindcss-animate')],

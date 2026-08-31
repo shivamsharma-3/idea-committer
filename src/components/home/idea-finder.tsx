@@ -8,7 +8,6 @@ import { IdeaCard, type IdeaCardData } from './idea-card';
 import { getSessionId } from '@/lib/session-id';
 import { REFINEMENT_PROMPT } from '@/lib/ideas';
 import { LoadingPanel } from '@/components/ui/loader';
-import { Tilt } from '@/components/ui/tilt';
 import { Reveal } from '@/components/ui/reveal';
 import { cn } from '@/lib/utils';
 
@@ -155,8 +154,8 @@ export function IdeaFinder() {
 
   return (
     <div>
-      <div className="surface p-6 sm:p-8">
-        <h2 className="font-serif text-[1.375rem] leading-snug">
+      <div className="cell p-6 sm:p-8">
+        <h2 className="display-lower text-[1.5rem]">
           Do not know what to build yet?
         </h2>
         <p className="mt-2 max-w-[36rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
@@ -172,7 +171,7 @@ export function IdeaFinder() {
       {status === 'done' && ideas.length > 0 && (
         <section className="mt-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            <h3 className="eyebrow">
               {ideas.length} ideas for you
             </h3>
             <div className="flex gap-2">
@@ -186,7 +185,7 @@ export function IdeaFinder() {
           </div>
 
           {refining && (
-            <div className="mt-3 rounded-lg border border-border bg-card p-4">
+            <div className="mt-4 border bg-card p-4">
               <label htmlFor="refine" className="text-[0.875rem]">
                 {REFINEMENT_PROMPT}
               </label>
@@ -195,7 +194,7 @@ export function IdeaFinder() {
                 rows={2}
                 value={refinement}
                 onChange={(event) => setRefinement(event.target.value)}
-                className="mt-2 w-full rounded-md border border-input bg-background p-2.5 text-[0.875rem]"
+                className="mt-2 w-full border border-input bg-background p-2.5 text-[0.875rem]"
               />
               <Button
                 size="sm"
@@ -208,12 +207,10 @@ export function IdeaFinder() {
             </div>
           )}
 
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
             {ideas.map((idea, index) => (
-              <Reveal key={idea.name} delay={index * 70}>
-                <Tilt className="h-full">
-                  <IdeaCard idea={idea} onChoose={choose} />
-                </Tilt>
+              <Reveal key={idea.name} delay={index * 50}>
+                <IdeaCard idea={idea} onChoose={choose} />
               </Reveal>
             ))}
           </div>
@@ -224,7 +221,7 @@ export function IdeaFinder() {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-0 backdrop-blur-[3px] sm:items-center sm:p-6"
-          style={{ animation: 'fade-in var(--dur-base) var(--ease-out-quart) both' }}
+          style={{ animation: 'rise-in var(--dur-fast) var(--ease-mech) both' }}
           onClick={(event) => {
             if (event.target === event.currentTarget) setOpen(false);
           }}
@@ -235,8 +232,8 @@ export function IdeaFinder() {
             aria-modal="true"
             aria-label="Find your idea"
             tabIndex={-1}
-            className="w-full max-w-[34rem] rounded-t-2xl border border-border bg-card p-6 shadow-deep outline-none sm:rounded-2xl"
-            style={{ animation: 'scale-in var(--dur-slow) var(--ease-spring) both' }}
+            className="w-full max-w-[34rem] border bg-card p-6 outline-none"
+            style={{ animation: 'rise-in var(--dur-slow) var(--ease-mech) both' }}
           >
             <div className="flex items-center justify-between">
               <div className="flex gap-1" aria-hidden>
@@ -296,7 +293,7 @@ export function IdeaFinder() {
                                 }))
                               }
                               className={cn(
-                                'rounded-full border px-3 py-1.5 text-[0.8125rem] transition-colors',
+                                'border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors',
                                 selected
                                   ? 'border-primary bg-primary text-primary-foreground'
                                   : 'border-border hover:bg-muted',
@@ -314,7 +311,7 @@ export function IdeaFinder() {
                           setAnswers((prev) => ({ ...prev, customSkill: event.target.value }))
                         }
                         placeholder="Anything else, comma separated"
-                        className="mt-3 h-9 w-full rounded-md border border-input bg-background px-3 text-[0.875rem]"
+                        className="mt-3 h-9 w-full border border-input bg-background px-3 text-[0.875rem]"
                       />
                     </Question>
                   )}
@@ -358,7 +355,7 @@ export function IdeaFinder() {
                         onChange={(event) =>
                           setAnswers((prev) => ({ ...prev, enjoys: event.target.value }))
                         }
-                        className="w-full rounded-md border border-input bg-background p-3 text-[0.9375rem]"
+                        className="w-full border border-input bg-background p-3 text-[0.9375rem]"
                         placeholder="Taking messy things and making them organised. Explaining hard stuff simply."
                       />
                     </Question>
@@ -375,7 +372,7 @@ export function IdeaFinder() {
                         onChange={(event) =>
                           setAnswers((prev) => ({ ...prev, problemFocus: event.target.value }))
                         }
-                        className="w-full rounded-md border border-input bg-background p-3 text-[0.9375rem]"
+                        className="w-full border border-input bg-background p-3 text-[0.9375rem]"
                         placeholder="Freelance translators. Small veterinary practices. People learning to sail."
                       />
                     </Question>
@@ -435,7 +432,7 @@ function Question({
 }) {
   return (
     <div className="animate-fade-up">
-      <h3 className="font-serif text-[1.25rem] leading-snug">{title}</h3>
+      <h3 className="display-lower text-[1.375rem]">{title}</h3>
       <p className="mt-1.5 text-[0.875rem] text-muted-foreground">{hint}</p>
       <div className="mt-4">{children}</div>
     </div>
@@ -460,7 +457,7 @@ function Choices({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            'rounded-lg border px-4 py-3 text-left text-[0.9375rem] transition-colors',
+            'border px-4 py-3 text-left text-[0.9375rem] transition-colors',
             value === option.value
               ? 'border-primary bg-primary/5'
               : 'border-border hover:bg-muted',

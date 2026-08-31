@@ -22,8 +22,9 @@ export default async function RegisterPage({
   const { score } = await searchParams;
 
   return (
-    <div className="mx-auto w-full max-w-[34rem] px-6 py-20 sm:py-28">
-      <h1 className="display text-[2rem] leading-tight">Start your sprint</h1>
+    <div className="mx-auto w-full max-w-measure border-x px-4 py-16 sm:px-6 sm:py-24">
+      <p className="eyebrow">Registration</p>
+      <h1 className="display mt-5 text-[clamp(2.25rem,7vw,3.5rem)]">Start your sprint</h1>
       <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
         A plan with a deliverable attached to every day, proof required before the next one
         unlocks, and a fixed end date. Free, and there is no card at any point.
@@ -33,8 +34,8 @@ export default async function RegisterPage({
         <RegisterForm scoreId={score} />
       </div>
 
-      <div className="hairline mt-12 pt-8">
-        <ul className="space-y-2.5 text-[0.875rem] leading-relaxed text-muted-foreground">
+      <div className="mt-12 border-t pt-8">
+        <ul className="max-w-[52ch] space-y-3 text-[0.875rem] leading-relaxed text-muted-foreground">
           <li>No password. You sign in with a link each time.</li>
           <li>Private by default. You choose who can see your progress before you start.</li>
           <li>Three skips across the whole sprint. Emergencies are approved without questions.</li>

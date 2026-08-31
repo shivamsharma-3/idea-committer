@@ -88,10 +88,8 @@ export function ScoreRunner({
     const skillLabel = library.primarySkill ?? 'this kind of work';
     return (
       <div className="max-w-[34rem]">
-        <p className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">
-          Before we score it
-        </p>
-        <h1 className="display mt-2 text-[1.75rem] leading-tight">{library.name}</h1>
+        <p className="eyebrow">Before we score it</p>
+        <h1 className="display-lower mt-4 text-[2rem]">{library.name}</h1>
         <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
           {library.description}
         </p>
@@ -101,7 +99,7 @@ export function ScoreRunner({
         </p>
 
         <fieldset className="mt-8">
-          <legend className="text-[0.9375rem] font-medium">
+          <legend className="eyebrow">
             Your experience with {skillLabel}
           </legend>
           <div className="mt-3 grid gap-2">
@@ -112,12 +110,10 @@ export function ScoreRunner({
                 aria-pressed={experience === level}
                 onClick={() => setExperience(level)}
                 className={cn(
-                  'rounded-lg border px-4 py-3 text-left text-[0.9375rem]',
-                  'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                  'hover:-translate-y-px active:translate-y-0 active:scale-[0.99]',
+                  'border px-4 py-3 text-left text-[0.9375rem] transition-colors duration-200',
                   experience === level
-                    ? 'border-primary bg-primary/5 shadow-glow'
-                    : 'border-border hover:border-foreground/25 hover:bg-muted',
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'hover:bg-muted',
                 )}
               >
                 {DIFFICULTY_LABEL[level]}
@@ -127,7 +123,7 @@ export function ScoreRunner({
         </fieldset>
 
         <fieldset className="mt-7">
-          <legend className="text-[0.9375rem] font-medium">Hours a day you can give it</legend>
+          <legend className="eyebrow">Hours a day you can give it</legend>
           <div className="mt-3 grid gap-2">
             {[
               { value: 2, label: '1-2 hours' },
@@ -140,12 +136,10 @@ export function ScoreRunner({
                 aria-pressed={hours === option.value}
                 onClick={() => setHours(option.value)}
                 className={cn(
-                  'rounded-lg border px-4 py-3 text-left text-[0.9375rem]',
-                  'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                  'hover:-translate-y-px active:translate-y-0 active:scale-[0.99]',
+                  'border px-4 py-3 text-left text-[0.9375rem] transition-colors duration-200',
                   hours === option.value
-                    ? 'border-primary bg-primary/5 shadow-glow'
-                    : 'border-border hover:border-foreground/25 hover:bg-muted',
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'hover:bg-muted',
                 )}
               >
                 {option.label}
@@ -186,7 +180,7 @@ export function ScoreRunner({
   if (status === 'error') {
     return (
       <div className="max-w-[34rem] py-16">
-        <h1 className="display text-[1.75rem] leading-tight">We could not score that.</h1>
+        <h1 className="display-lower text-[2rem]">We could not score that.</h1>
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">{error}</p>
         <div className="mt-6 flex gap-3">
           <Button onClick={() => run()}>Try again</Button>

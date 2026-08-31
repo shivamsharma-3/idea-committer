@@ -1,6 +1,16 @@
 {
   "crons": [
-    { "path": "/api/cron/checkins", "schedule": "*/5 * * * *" },
-    { "path": "/api/cron/lifecycle", "schedule": "0 * * * *" }
+    {
+      "path": "/api/cron/checkins",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/lifecycle",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/research",
+      "schedule": "30 1 * * *"
+    }
   ]
 }

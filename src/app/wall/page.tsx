@@ -51,8 +51,9 @@ export default async function WallPage({
   const quitRate = total > 0 ? Math.round((quit / total) * 100) : null;
 
   return (
-    <div className="mx-auto w-full max-w-[52rem] px-6 py-14">
-      <h1 className="display text-[2rem] leading-tight sm:text-[2.5rem]">The wall</h1>
+    <div className="mx-auto w-full max-w-measure border-x px-4 py-14 sm:px-6">
+      <p className="eyebrow">The record</p>
+      <h1 className="display mt-5 text-[clamp(2.5rem,8vw,5rem)]">The wall</h1>
       <p className="mt-4 max-w-[40rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
         Everyone here chose Cohort or Public before they started, knowing this is where it ends up
         if they walk away. Private sprints are not listed and never will be. It is here because
@@ -60,45 +61,39 @@ export default async function WallPage({
       </p>
 
       {total > 0 && (
-        <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4 border-y border-border py-5">
-          <div>
-            <dt className="text-[0.75rem] uppercase tracking-[0.07em] text-muted-foreground">
-              Quit or failed
-            </dt>
-            <dd className="mt-1 font-serif text-[1.75rem] tabular-nums">{quit}</dd>
+        <dl className="mt-10 grid grid-cols-2 border-l border-t sm:grid-cols-3">
+          <div className="border-b border-r p-5">
+            <dt className="eyebrow">Quit or failed</dt>
+            <dd className="stat mt-2 text-[2rem]">{quit}</dd>
           </div>
-          <div>
-            <dt className="text-[0.75rem] uppercase tracking-[0.07em] text-muted-foreground">
-              Completed
-            </dt>
-            <dd className="mt-1 font-serif text-[1.75rem] tabular-nums">{completed}</dd>
+          <div className="border-b border-r p-5">
+            <dt className="eyebrow">Completed</dt>
+            <dd className="stat mt-2 text-[2rem]">{completed}</dd>
           </div>
           {quitRate !== null && (
-            <div>
-              <dt className="text-[0.75rem] uppercase tracking-[0.07em] text-muted-foreground">
-                Quit rate
-              </dt>
-              <dd className="mt-1 font-serif text-[1.75rem] tabular-nums">{quitRate}%</dd>
+            <div className="border-b border-r p-5">
+              <dt className="eyebrow">Quit rate</dt>
+              <dd className="stat mt-2 text-[2rem]">{quitRate}%</dd>
             </div>
           )}
         </dl>
       )}
 
       {entries.length === 0 ? (
-        <div className="mt-10 rounded-xl border border-dashed border-border p-10 text-center">
+        <div className="mt-10 border border-dashed p-12 text-center">
           <p className="text-[0.9375rem]">Nobody on the wall yet.</p>
           <p className="mt-2 text-[0.875rem] text-muted-foreground">
             Either nothing has been abandoned publicly, or nothing has been started.{' '}
-            <Link href="/" className="underline underline-offset-4 hover:text-foreground">
+            <Link href="/ideas" className="link">
               Start something
             </Link>
             .
           </p>
         </div>
       ) : (
-        <ul className="mt-8 divide-y divide-border">
+        <ul className="mt-10 border-t">
           {entries.map((entry) => (
-            <li key={entry.id} className="py-5">
+            <li key={entry.id} className="border-b py-6">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="text-[0.9375rem] font-medium">
                   {entry.displayName}
@@ -108,12 +103,12 @@ export default async function WallPage({
                     </span>
                   )}
                 </p>
-                <p className="text-[0.8125rem] tabular-nums text-muted-foreground">
-                  Day {entry.quitDay} of {entry.totalDays}
+                <p className="stat text-[0.75rem] text-muted-foreground">
+                  DAY {entry.quitDay}/{entry.totalDays}
                 </p>
               </div>
 
-              <p className="mt-1 text-[0.875rem] text-muted-foreground">{entry.idea}</p>
+              <p className="mt-1 font-mono text-[0.75rem] text-muted-foreground">{entry.idea}</p>
               <p className="mt-2 text-[0.9375rem] leading-relaxed">{entry.quitReason}</p>
 
               {entry.cameBackAt && (

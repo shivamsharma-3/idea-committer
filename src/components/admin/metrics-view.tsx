@@ -27,7 +27,7 @@ function Stat({
   return (
     <div className={cn('py-4', wide && 'sm:col-span-2')}>
       <dt className="text-[0.75rem] uppercase tracking-[0.07em] text-muted-foreground">{label}</dt>
-      <dd className="mt-1.5 font-serif text-[1.75rem] leading-none tabular-nums">{value}</dd>
+      <dd className="mt-1.5 stat text-[1.75rem] leading-none">{value}</dd>
       {note && <p className="mt-1.5 text-[0.8125rem] text-muted-foreground">{note}</p>}
     </div>
   );
@@ -35,7 +35,7 @@ function Stat({
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="hairline pt-8">
+    <section className="border-t pt-8">
       <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
         {title}
       </h2>
@@ -61,7 +61,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
           North star
         </h2>
-        <p className="mt-3 font-serif text-[3rem] leading-none tabular-nums">
+        <p className="mt-3 stat text-[3rem] leading-none">
           {pct(northStar.completionRate)}
         </p>
         <p className="mt-2 text-[0.9375rem] text-muted-foreground">
@@ -83,7 +83,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       </section>
 
       {/* ---- The gate ------------------------------------------------------ */}
-      <section className="hairline pt-8">
+      <section className="border-t pt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
             L3 gate
@@ -91,7 +91,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           <Badge tone={verdictTone}>{smokeTest.decision.verdict.replace(/_/g, ' ')}</Badge>
         </div>
 
-        <p className="mt-3 font-serif text-[1.5rem] leading-tight">
+        <p className="mt-3 display-lower text-[1.5rem]">
           {smokeTest.decision.headline}
         </p>
         <p className="mt-2 max-w-[38rem] text-[0.9375rem] leading-relaxed text-muted-foreground">

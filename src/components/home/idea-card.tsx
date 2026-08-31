@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   CATEGORY_LABEL,
@@ -58,26 +57,29 @@ export function IdeaCard({
   const hasQuitData = attempts >= 3;
 
   return (
-    <article className="surface flex h-full flex-col p-5 hover:border-foreground/20 hover:shadow-float">
-      <span className="tilt-sheen" aria-hidden />
+    <article className="cell-interactive flex h-full flex-col p-5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge tone="outline">{CATEGORY_LABEL[idea.category]}</Badge>
-        <Badge tone="neutral">{DIFFICULTY_LABEL[idea.difficulty]}</Badge>
+        <span className="border px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+          {CATEGORY_LABEL[idea.category]}
+        </span>
+        <span className="bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+          {DIFFICULTY_LABEL[idea.difficulty]}
+        </span>
       </div>
 
-      <h3 className="tilt-lift mt-3 font-serif text-[1.1875rem] leading-snug">{idea.name}</h3>
+      <h3 className="display-lower mt-3 text-[1.125rem]">{idea.name}</h3>
       <p className="mt-1.5 text-[0.875rem] leading-relaxed text-muted-foreground">
         {idea.description}
       </p>
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.8125rem]">
         <div>
-          <dt className="text-muted-foreground">First dollar</dt>
-          <dd className="mt-0.5">{TTFD_LABEL[idea.timeToFirstDollar]}</dd>
+          <dt className="eyebrow">First dollar</dt>
+          <dd className="mt-1 font-mono text-[0.75rem]">{TTFD_LABEL[idea.timeToFirstDollar]}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Upfront</dt>
-          <dd className="mt-0.5">{COST_LABEL[idea.upfrontCost]}</dd>
+          <dt className="eyebrow">Upfront</dt>
+          <dd className="mt-1 font-mono text-[0.75rem]">{COST_LABEL[idea.upfrontCost]}</dd>
         </div>
       </dl>
 
@@ -86,7 +88,7 @@ export function IdeaCard({
           {idea.requiredSkills.map((skill) => (
             <li
               key={skill}
-              className="rounded border border-border/70 px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+              className="border border-border/70 px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
             >
               {skill}
             </li>
@@ -95,10 +97,8 @@ export function IdeaCard({
       )}
 
       {idea.whyThisFits && (
-        <div className="mt-4 rounded-lg bg-muted/60 p-3">
-          <p className="text-[0.6875rem] uppercase tracking-[0.07em] text-muted-foreground">
-            Why this fits you
-          </p>
+        <div className="mt-4 border-l-2 border-primary bg-muted/50 p-3">
+          <p className="eyebrow">Why this fits you</p>
           <p className="mt-1 text-[0.8125rem] leading-relaxed">{idea.whyThisFits}</p>
         </div>
       )}

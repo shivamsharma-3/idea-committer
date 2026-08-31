@@ -6,7 +6,6 @@ import { Search } from 'lucide-react';
 import { IdeaCard, type IdeaCardData } from './idea-card';
 import { Button } from '@/components/ui/button';
 import { getSessionId } from '@/lib/session-id';
-import { Tilt } from '@/components/ui/tilt';
 import { Reveal } from '@/components/ui/reveal';
 
 /**
@@ -79,7 +78,7 @@ function Select({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        className="h-9 rounded-md border border-input bg-card px-2.5 text-[0.8125rem] text-foreground"
+        className="h-9 border border-input bg-card px-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-foreground"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -172,7 +171,7 @@ export function IdeaLibrary({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search ideas"
             aria-label="Search ideas"
-            className="h-9 w-full rounded-md border border-input bg-card pl-8 pr-3 text-[0.8125rem] transition-shadow duration-300 focus:shadow-glow"
+            className="h-9 w-full border border-input bg-card pl-8 pr-3 font-mono text-[0.6875rem] uppercase tracking-[0.08em]"
           />
         </div>
         <Select label="Category" value={category} onChange={setCategory} options={CATEGORIES} />
@@ -182,12 +181,12 @@ export function IdeaLibrary({
         <Select label="Sort by" value={sort} onChange={setSort} options={SORTS} />
       </div>
 
-      <p className="mt-3 text-[0.8125rem] text-muted-foreground" aria-live="polite">
+      <p className="eyebrow mt-4" aria-live="polite">
         {loading ? 'Filtering' : `${total} ${total === 1 ? 'idea' : 'ideas'}`}
       </p>
 
       {ideas.length === 0 && !loading ? (
-        <div className="mt-8 rounded-xl border border-dashed border-border p-8 text-center">
+        <div className="mt-8 border border-dashed p-10 text-center">
           <p className="text-[0.9375rem]">Nothing matches those filters.</p>
           <Button
             variant="outline"
@@ -205,12 +204,10 @@ export function IdeaLibrary({
           </Button>
         </div>
       ) : (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
           {ideas.map((idea, index) => (
-            <Reveal key={idea.id ?? idea.name} delay={Math.min(index, 8) * 55}>
-              <Tilt className="h-full">
-                <IdeaCard idea={idea} onChoose={choose} choosing={choosing === idea.id} />
-              </Tilt>
+            <Reveal key={idea.id ?? idea.name} delay={Math.min(index, 8) * 40}>
+              <IdeaCard idea={idea} onChoose={choose} choosing={choosing === idea.id} />
             </Reveal>
           ))}
         </div>

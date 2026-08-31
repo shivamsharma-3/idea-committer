@@ -47,10 +47,8 @@ export function ScoreView({
 
   return (
     <div>
-      <p className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">
-        Your idea
-      </p>
-      <h1 className="display mt-2 max-w-[32ch] text-balance text-[1.75rem] leading-tight sm:text-[2.125rem]">
+      <p className="eyebrow">Your idea</p>
+      <h1 className="display-lower mt-4 max-w-[26ch] text-balance text-[clamp(1.75rem,4.5vw,2.75rem)]">
         {ideaLabel}
       </h1>
 
@@ -60,12 +58,10 @@ export function ScoreView({
         </div>
 
         <div>
-          <p className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">
-            Overall
-          </p>
-          <p className="mt-1 font-serif text-[3rem] leading-none tabular-nums">
+          <p className="eyebrow">Overall</p>
+          <p className="stat mt-2 text-[4rem] leading-none">
             {total}
-            <span className="text-[1.5rem] text-muted-foreground">/50</span>
+            <span className="text-[1.75rem] text-muted-foreground">/50</span>
           </p>
 
           <p className="mt-5 text-[0.9375rem] leading-relaxed text-muted-foreground">
@@ -81,13 +77,11 @@ export function ScoreView({
       </div>
 
       {/* ---- Per-dimension detail ---------------------------------------- */}
-      <section className="hairline mt-12 pt-8">
-        <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-          The five dimensions
-        </h2>
-        <dl className="mt-4 divide-y divide-border/70">
+      <section className="mt-14 border-t pt-8">
+        <p className="eyebrow">The five dimensions</p>
+        <dl className="mt-5 border-t">
           {DIMENSIONS.map((key) => (
-            <div key={key} className="flex items-baseline gap-4 py-3">
+            <div key={key} className="flex items-baseline gap-4 border-b py-4 last:border-b-0">
               <dt className="flex-1">
                 <span className="text-[0.9375rem]">{DIMENSION_LABELS[key]}</span>
                 <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
@@ -97,8 +91,8 @@ export function ScoreView({
               <dd
                 className={
                   scores[key] < WARN_THRESHOLD
-                    ? 'font-serif text-[1.25rem] tabular-nums text-destructive'
-                    : 'font-serif text-[1.25rem] tabular-nums'
+                    ? 'stat text-[1.5rem] text-destructive'
+                    : 'stat text-[1.5rem]'
                 }
               >
                 {scores[key]}
@@ -115,7 +109,7 @@ export function ScoreView({
           {warnings.map((warning) => (
             <div
               key={warning.dimension}
-              className="rounded-lg border border-destructive/35 bg-destructive/[0.04] p-4"
+              className="border-l-2 border-destructive bg-destructive/[0.04] p-4"
             >
               <p className="flex items-center gap-2 text-[0.875rem] font-medium">
                 <AlertTriangle className="size-4 text-destructive" />
@@ -131,7 +125,7 @@ export function ScoreView({
       )}
 
       {/* ---- CTA ---------------------------------------------------------- */}
-      <section className="hairline mt-12 pt-8">
+      <section className="mt-14 border-t pt-8">
         <p className="max-w-[42rem] text-[1.0625rem] leading-relaxed">
           Your idea scored <span className="tabular-nums">{total}</span>/50.{' '}
           {verdict === 'poor'

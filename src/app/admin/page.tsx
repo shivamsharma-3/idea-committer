@@ -115,7 +115,7 @@ export default async function AdminPage() {
         <MetricsView metrics={metrics} />
       </div>
 
-      <section className="hairline mt-12 pt-8">
+      <section className="border-t mt-12 pt-8">
         <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
           Review queue
         </h2>

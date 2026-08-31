@@ -84,6 +84,45 @@ type ChatOptions = {
  */
 const REASONING_HEADROOM = 2_000;
 
+/** Never sit on a retry longer than this, whatever the provider asks for. */
+const MAX_BACKOFF_MS = 65_000;
+
+/**
+ * How long the provider says to wait, in milliseconds.
+ *
+ * Checks the standard Retry-After header first, then falls back to parsing
+ * the wait out of the message body, because Groq states it there ("Please try
+ * again in 29.025s") and does not always set the header. A small margin is
+ * added so the retry lands after the window rather than exactly on its edge.
+ */
+function retryAfterMs(error: unknown): number | null {
+  const err = error as {
+    headers?: Record<string, string> | Headers;
+    error?: { message?: string };
+    message?: string;
+  };
+
+  const raw =
+    err.headers instanceof Headers
+      ? err.headers.get('retry-after')
+      : err.headers?.['retry-after'];
+
+  if (raw) {
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000 + 500;
+  }
+
+  const text = err.error?.message ?? err.message ?? '';
+  const match = text.match(/try again in ([\d.]+)\s*(ms|s)/i);
+  if (match) {
+    const value = Number(match[1]);
+    if (!Number.isFinite(value)) return null;
+    return match[2]!.toLowerCase() === 'ms' ? value + 250 : value * 1000 + 500;
+  }
+
+  return null;
+}
+
 async function chat(opts: ChatOptions): Promise<string | null> {
   const api = getClient();
   if (!api) return null;
@@ -140,8 +179,20 @@ async function chat(opts: ChatOptions): Promise<string | null> {
           console.error('[openai] request failed', { model: opts.model, status });
           return null;
         }
-        const backoff = 400 * 2 ** attempt + Math.random() * 250;
-        await new Promise((r) => setTimeout(r, backoff));
+
+        /*
+         * On a per-minute token limit the provider knows exactly how long to
+         * wait and says so. Exponential backoff from a few hundred
+         * milliseconds ignores that and burns every retry inside the same
+         * window, which is how a run that only needed to pause for 20 seconds
+         * fails outright. Honour the stated wait.
+         */
+        const stated = retryAfterMs(error);
+        const backoff = stated ?? 400 * 2 ** attempt + Math.random() * 250;
+        if (process.env.LLM_DEBUG) {
+          console.error('[llm] retrying in', Math.round(backoff), 'ms');
+        }
+        await new Promise((r) => setTimeout(r, Math.min(backoff, MAX_BACKOFF_MS)));
       } finally {
         clearTimeout(timer);
       }

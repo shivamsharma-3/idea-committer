@@ -18,8 +18,11 @@ on:
   schedule:
     # Every five minutes. GitHub rejects anything tighter in practice.
     - cron: '*/5 * * * *'
-    # Lifecycle sweeps hourly: missed-check-in escalation, dormancy, pruning.
+    # Lifecycle sweeps hourly: missed-task escalation, dormancy, pruning.
     - cron: '0 * * * *'
+    # Daily research at 07:00 IST. GitHub schedules in UTC, and IST is
+    # UTC+5:30 with no daylight saving, so 01:30 UTC is 07:00 IST all year.
+    - cron: '30 1 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -60,6 +63,26 @@ jobs:
             "$APP_URL/api/cron/lifecycle" \
             -H "Authorization: Bearer $CRON_SECRET" \
             --max-time 300)
+          cat /tmp/out.json
+          echo
+          test "$code" = "200"
+
+  research:
+    name: Daily idea research
+    runs-on: ubuntu-latest
+    # Only on the 01:30 UTC tick, or when run by hand.
+    if: github.event.schedule == '30 1 * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: GET /api/cron/research
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
+            "$APP_URL/api/cron/research" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            --max-time 600)
           cat /tmp/out.json
           echo
           test "$code" = "200"
