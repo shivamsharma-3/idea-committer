@@ -10,6 +10,7 @@ import { chatJson } from './openai';
 import { prisma } from './prisma';
 import { env } from './env';
 import { BASE_CONTRACT } from './tone';
+import { DIFFICULTY_SYNONYMS, looseEnum, parseEach } from './llm-parse';
 
 /**
  * The daily research run.
@@ -90,32 +91,84 @@ Return JSON: {candidates:[...]}`;
 // Pass 2: critique
 // ---------------------------------------------------------------------------
 
+const score = z.number().min(1).max(10);
+
 const verdictSchema = z.object({
   name: z.string(),
-  verdict: z.enum(['KEEP', 'CUT']),
-  reason: z.string().min(10).max(400),
-  difficulty: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).nullish(),
-  daysToFirstSale: z.number().int().min(1).max(120).nullish(),
-  upfrontCostUsd: z.number().min(0).max(5000).nullish(),
+  // Truncated, not rejected. The reason is explanatory; losing a whole
+  // candidate because its justification ran long is the same over-strict
+  // packaging bug that has bitten this codebase four times already.
+  reason: z.preprocess(
+    (v) => (typeof v === 'string' && v.length > 600 ? `${v.slice(0, 597)}...` : v),
+    z.string().min(10).max(600),
+  ),
+  reachable: score,
+  buildable: score,
+  nicheSpecificity: score,
+  signalQuality: score,
+  duplicateOf: z.string().max(120).nullish(),
+  difficulty: looseEnum(Difficulty, Difficulty.INTERMEDIATE, DIFFICULTY_SYNONYMS).nullish(),
+  daysToFirstSale: z.number().int().min(1).max(120).catch(30).nullish(),
+  upfrontCostUsd: z.number().min(0).max(5000).catch(0).nullish(),
 });
+
+type Verdict = z.infer<typeof verdictSchema>;
+
+/**
+ * The thresholds, applied in code rather than by the model.
+ *
+ * The first version of this asked the model for a KEEP/CUT decision and it
+ * kept all nine candidates on the first live run. Models are agreeable, and
+ * an agreeable gate is not a gate. Asking for scores and applying the cut
+ * ourselves makes rejection mechanical: the model still supplies the
+ * judgement, but it cannot decline to act on it.
+ */
+const FLOOR = {
+  reachable: 6,
+  buildable: 6,
+  nicheSpecificity: 6,
+  signalQuality: 5,
+} as const;
+
+function applyGate(verdict: Verdict): { keep: boolean; reason: string } {
+  if (verdict.duplicateOf) {
+    return { keep: false, reason: `Thin reskin of ${verdict.duplicateOf}.` };
+  }
+
+  const failed = (Object.keys(FLOOR) as Array<keyof typeof FLOOR>).filter(
+    (axis) => verdict[axis] < FLOOR[axis],
+  );
+
+  if (failed.length > 0) {
+    return {
+      keep: false,
+      reason: `${failed
+        .map((axis) => `${axis} ${verdict[axis]}/10`)
+        .join(', ')} — below threshold. ${verdict.reason}`,
+    };
+  }
+
+  return { keep: true, reason: verdict.reason };
+}
 
 const CRITIQUE_SYSTEM = `${BASE_CONTRACT}
 
 You are the sceptic. Each candidate below is a proposed business for a solo builder with a 14-45 day deadline, ordinary skills, and a budget between nothing and two hundred dollars.
 
-CUT a candidate for any of these, and name which one:
-- it cannot reach a first paying customer inside 45 days
-- it needs inventory, licensing, a second side of a marketplace, or a network to be useful
-- the niche is not actually a niche ("freelancers", "students", "small businesses")
-- the demand signal is generic ambition rather than an observable behaviour
-- it is a thin reskin of another candidate in the list
-- building it properly is beyond one person in that window
+Do NOT decide whether to keep anything. Score each candidate on four axes, 1-10, where 1 is fatal and 10 is unarguable. Something else applies the thresholds.
 
-KEEP only what survives all of that. Be harsh: cutting most of the list is the expected outcome, and a weak entry in this library costs a real person a month of their life.
+- reachable: can a first PAYING customer realistically be reached inside 45 days by one person starting from nothing? Score 1-3 if it needs inventory, licensing, a second side of a marketplace, or a network before it is useful at all.
+- buildable: can one ordinary person actually build the thing in that window, to a standard someone would pay for?
+- nicheSpecificity: how specific is the buyer? "Freelancers", "students" and "small businesses" score 1-2. "Independent driving instructors in the UK" scores 8-10.
+- signalQuality: is the demand evidence an observable behaviour - a recurring complaint, a manual workaround people already do, an adjacent tool that does not fit - or is it generic ambition? Generic ambition scores 1-3.
 
-For each KEEP, add: difficulty for an ordinary builder, realistic days to a first sale, and realistic upfront cost in USD.
+Also flag \`duplicateOf\` with the name of an earlier candidate if this is a thin reskin of one, otherwise null.
 
-Return JSON: {verdicts:[{name, verdict, reason, difficulty, daysToFirstSale, upfrontCostUsd}]}`;
+Score honestly and use the full range. Most proposals genuinely are mediocre on at least one axis, and marking everything 7+ makes the whole exercise worthless.
+
+Also give: difficulty for an ordinary builder, realistic days to a first sale, realistic upfront cost in USD.
+
+Return JSON: {verdicts:[{name, reason, reachable, buildable, nicheSpecificity, signalQuality, duplicateOf, difficulty, daysToFirstSale, upfrontCostUsd}]}`;
 
 // ---------------------------------------------------------------------------
 // Pass 3: write-up
@@ -123,7 +176,10 @@ Return JSON: {verdicts:[{name, verdict, reason, difficulty, daysToFirstSale, upf
 
 const entrySchema = z.object({
   name: z.string().min(3).max(120),
-  description: z.string().min(30).max(400),
+  description: z.preprocess(
+    (v) => (typeof v === 'string' && v.length > 400 ? `${v.slice(0, 397)}...` : v),
+    z.string().min(30).max(400),
+  ),
   category: z.nativeEnum(IdeaCategory).catch(IdeaCategory.OTHER),
   requiredSkills: z.array(z.string().max(40)).max(6).catch([]).default([]),
   /** Where a human should go to confirm this, not a claimed citation. */
@@ -160,10 +216,8 @@ export type ResearchResult = {
   error?: string;
 };
 
-function mapDifficulty(value: string | null | undefined): Difficulty {
-  if (value === 'BEGINNER') return Difficulty.BEGINNER;
-  if (value === 'ADVANCED') return Difficulty.ADVANCED;
-  return Difficulty.INTERMEDIATE;
+function mapDifficulty(value: Difficulty | null | undefined): Difficulty {
+  return value ?? Difficulty.INTERMEDIATE;
 }
 
 function mapSpeed(days: number | null | undefined): TimeToFirstDollar {
@@ -266,8 +320,15 @@ export async function runDailyResearch(): Promise<ResearchResult> {
       timeoutMs: 90_000,
     },
     (value) => {
-      const parsed = z.object({ verdicts: z.array(verdictSchema) }).safeParse(value);
-      return parsed.success ? parsed.data.verdicts : null;
+      const outer = z.object({ verdicts: z.array(z.unknown()) }).safeParse(value);
+      if (!outer.success) return null;
+
+      // Per verdict, so one malformed entry costs that candidate rather than
+      // collapsing the whole review.
+      const verdicts = parseEach(verdictSchema, outer.data.verdicts, (reason, index) =>
+        console.error(`[research] dropped verdict ${index}: ${reason}`),
+      );
+      return verdicts.length > 0 ? verdicts : null;
     },
   );
 
@@ -275,12 +336,12 @@ export async function runDailyResearch(): Promise<ResearchResult> {
   // sceptic there is no quality gate, so the run is abandoned.
   if (!critique) return { ...empty, surveyed: survey.length, error: 'critique pass failed' };
 
-  const keptNames = new Set(
-    critique.filter((v) => v.verdict === 'KEEP').map((v) => normalise(v.name)),
-  );
-  const cuts = critique
-    .filter((v) => v.verdict === 'CUT')
-    .map((v) => ({ name: v.name, reason: v.reason }));
+  const gated = critique.map((verdict) => ({ verdict, ...applyGate(verdict) }));
+
+  const keptNames = new Set(gated.filter((g) => g.keep).map((g) => normalise(g.verdict.name)));
+  const cuts = gated
+    .filter((g) => !g.keep)
+    .map((g) => ({ name: g.verdict.name, reason: g.reason }));
 
   const survivors = survey.filter((c: Candidate) => keptNames.has(normalise(c.name)));
 

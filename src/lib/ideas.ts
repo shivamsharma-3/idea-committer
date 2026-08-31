@@ -9,6 +9,7 @@ import {
 import { chatJson } from './openai';
 import { env } from './env';
 import { BASE_CONTRACT } from './tone';
+import { DIFFICULTY_SYNONYMS, looseEnum, parseEach } from './llm-parse';
 
 /**
  * Tab B: "Find Your Perfect Idea".
@@ -43,23 +44,6 @@ export type GeneratedIdea = {
   whyThisFits: string;
   firstStep: string;
 };
-
-/**
- * Enum coercion, because the model reliably invents a category once every few
- * batches ("PRODUCT", "APP") and matches case unpredictably.
- *
- * The failure this prevents is not theoretical: one bad `category` on the
- * fifth idea used to discard all five, and the user saw "we could not generate
- * ideas" while four perfectly good ones sat in the response. Coerce the field,
- * keep the idea.
- */
-function looseEnum<T extends Record<string, string>>(values: T, fallback: T[keyof T]) {
-  const lookup = new Map(Object.values(values).map((v) => [v.toUpperCase().replace(/[^A-Z0-9]/g, ''), v]));
-  return z.preprocess((value) => {
-    if (typeof value !== 'string') return fallback;
-    return lookup.get(value.toUpperCase().replace(/[^A-Z0-9]/g, '')) ?? fallback;
-  }, z.nativeEnum(values)) as z.ZodType<T[keyof T]>;
-}
 
 /**
  * The model drifts on shape as reliably as it drifts on enums: it collapses
@@ -97,7 +81,7 @@ const ideaSchema = z.preprocess(reshapeIdea, z.object({
   name: z.string().min(3).max(120),
   description: z.string().min(20).max(400),
   category: looseEnum(IdeaCategory, IdeaCategory.OTHER),
-  difficulty: looseEnum(Difficulty, Difficulty.INTERMEDIATE),
+  difficulty: looseEnum(Difficulty, Difficulty.INTERMEDIATE, DIFFICULTY_SYNONYMS),
   timeToFirstDollar: looseEnum(TimeToFirstDollar, TimeToFirstDollar.TWO_TO_4_WEEKS),
   upfrontCost: looseEnum(UpfrontCost, UpfrontCost.FREE),
   requiredSkills: z.array(z.string().max(40)).max(8).catch([]).default([]),
@@ -112,20 +96,11 @@ const ideaSchema = z.preprocess(reshapeIdea, z.object({
  */
 const responseSchema = z
   .object({ ideas: z.array(z.unknown()).max(8) })
-  .transform(({ ideas }) => {
-    const parsed: GeneratedIdea[] = [];
-    for (const candidate of ideas) {
-      const result = ideaSchema.safeParse(candidate);
-      if (result.success) parsed.push(result.data);
-      else if (process.env.LLM_DEBUG) {
-        console.error(
-          '[ideas] dropped one:',
-          result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(' | '),
-        );
-      }
-    }
-    return parsed;
-  })
+  .transform(({ ideas }) =>
+    parseEach(ideaSchema, ideas, (reason, index) => {
+      if (process.env.LLM_DEBUG) console.error(`[ideas] dropped ${index}: ${reason}`);
+    }),
+  )
   // Two usable ideas is a thin but honest result. Fewer is a failure.
   .refine((ideas) => ideas.length >= 2, 'not enough usable ideas');
 
