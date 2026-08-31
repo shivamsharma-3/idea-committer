@@ -1,0 +1,65 @@
+name: Scheduled jobs
+
+# Vercel's free Hobby plan caps cron jobs at one run per day, which is useless
+# for a check-in that has to land within 60 seconds of a time the user chose.
+# GitHub Actions schedules are free, so this drives the same endpoints from
+# outside. Delete this file if you move to a Vercel plan with minute crons and
+# rely on vercel.json instead.
+#
+# Setup: repository Settings -> Secrets and variables -> Actions
+#   APP_URL      https://your-deployment.vercel.app
+#   CRON_SECRET  the same value as the CRON_SECRET env var on the deployment
+#
+# Note: GitHub's scheduler is best-effort and runs late under load. The
+# check-in job is idempotent (EmailEvent.idempotencyKey), so a late or repeated
+# run sends nothing twice.
+
+on:
+  schedule:
+    # Every five minutes. GitHub rejects anything tighter in practice.
+    - cron: '*/5 * * * *'
+    # Lifecycle sweeps hourly: missed-check-in escalation, dormancy, pruning.
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: scheduled-jobs
+  cancel-in-progress: false
+
+jobs:
+  checkins:
+    name: Send due check-ins
+    runs-on: ubuntu-latest
+    steps:
+      - name: GET /api/cron/checkins
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
+            "$APP_URL/api/cron/checkins" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            --max-time 120)
+          cat /tmp/out.json
+          echo
+          test "$code" = "200"
+
+  lifecycle:
+    name: Lifecycle sweep
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 * * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: GET /api/cron/lifecycle
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
+            "$APP_URL/api/cron/lifecycle" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            --max-time 300)
+          cat /tmp/out.json
+          echo
+          test "$code" = "200"

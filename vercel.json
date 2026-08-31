@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/checkins", "schedule": "*/5 * * * *" },
+    { "path": "/api/cron/lifecycle", "schedule": "0 * * * *" }
+  ]
+}

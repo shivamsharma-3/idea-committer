@@ -1,0 +1,217 @@
+'use client';
+
+import * as React from 'react';
+import { ChevronDown } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  CATEGORY_LABEL,
+  COST_LABEL,
+  DIFFICULTY_LABEL,
+  TTFD_LABEL,
+} from '@/lib/ideas';
+import type { Difficulty, IdeaCategory, TimeToFirstDollar, UpfrontCost } from '@prisma/client';
+import { cn } from '@/lib/utils';
+
+export type IdeaCardData = {
+  id?: string;
+  name: string;
+  description: string;
+  category: IdeaCategory;
+  difficulty: Difficulty;
+  timeToFirstDollar: TimeToFirstDollar;
+  upfrontCost: UpfrontCost;
+  requiredSkills: string[];
+  source?: string;
+  sourceUrl?: string;
+  successExamples?: Array<{ name: string; url?: string; description?: string }>;
+  attemptCount?: number;
+  quitCount?: number;
+  quitBreakdown?: Array<{ label: string; count: number }>;
+  /** Only present on AI-generated cards. */
+  whyThisFits?: string;
+  validation?: string;
+  firstStep?: string;
+};
+
+/**
+ * One idea, in the grid or in the AI results.
+ *
+ * The quit line is not buried in a tooltip. Somebody deciding what to spend
+ * the next month on should see "12 tried, 8 quit" at the same moment they see
+ * the name, not after they have already committed.
+ */
+export function IdeaCard({
+  idea,
+  onChoose,
+  choosing,
+}: {
+  idea: IdeaCardData;
+  onChoose: (idea: IdeaCardData) => void;
+  choosing?: boolean;
+}) {
+  const [showQuits, setShowQuits] = React.useState(false);
+  const [showExamples, setShowExamples] = React.useState(false);
+
+  const attempts = idea.attemptCount ?? 0;
+  const quits = idea.quitCount ?? 0;
+  const hasQuitData = attempts >= 3;
+
+  return (
+    <article className="surface flex h-full flex-col p-5 hover:border-foreground/20 hover:shadow-float">
+      <span className="tilt-sheen" aria-hidden />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge tone="outline">{CATEGORY_LABEL[idea.category]}</Badge>
+        <Badge tone="neutral">{DIFFICULTY_LABEL[idea.difficulty]}</Badge>
+      </div>
+
+      <h3 className="tilt-lift mt-3 font-serif text-[1.1875rem] leading-snug">{idea.name}</h3>
+      <p className="mt-1.5 text-[0.875rem] leading-relaxed text-muted-foreground">
+        {idea.description}
+      </p>
+
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.8125rem]">
+        <div>
+          <dt className="text-muted-foreground">First dollar</dt>
+          <dd className="mt-0.5">{TTFD_LABEL[idea.timeToFirstDollar]}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Upfront</dt>
+          <dd className="mt-0.5">{COST_LABEL[idea.upfrontCost]}</dd>
+        </div>
+      </dl>
+
+      {idea.requiredSkills.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {idea.requiredSkills.map((skill) => (
+            <li
+              key={skill}
+              className="rounded border border-border/70 px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+            >
+              {skill}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {idea.whyThisFits && (
+        <div className="mt-4 rounded-lg bg-muted/60 p-3">
+          <p className="text-[0.6875rem] uppercase tracking-[0.07em] text-muted-foreground">
+            Why this fits you
+          </p>
+          <p className="mt-1 text-[0.8125rem] leading-relaxed">{idea.whyThisFits}</p>
+        </div>
+      )}
+
+      {idea.validation && !idea.source && (
+        <p className="mt-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+          <span className="text-foreground">Evidence: </span>
+          {idea.validation}
+        </p>
+      )}
+
+      {/* ---- Quit data ------------------------------------------------- */}
+      <div className="mt-4 border-t border-border/70 pt-3">
+        {hasQuitData ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowQuits((v) => !v)}
+              aria-expanded={showQuits}
+              className="flex w-full items-center justify-between text-left text-[0.8125rem] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span>
+                <span className="tabular-nums text-foreground">{attempts}</span> tried ·{' '}
+                <span className="tabular-nums text-foreground">{quits}</span> quit
+              </span>
+              <ChevronDown
+                className={cn('size-3.5 transition-transform', showQuits && 'rotate-180')}
+              />
+            </button>
+            {showQuits && (
+              <ul className="mt-2 space-y-1 text-[0.8125rem] text-muted-foreground">
+                {(idea.quitBreakdown ?? []).length === 0 ? (
+                  <li>No reasons recorded yet.</li>
+                ) : (
+                  idea.quitBreakdown!.map((row) => (
+                    <li key={row.label}>
+                      {row.label} <span className="tabular-nums">({row.count})</span>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="text-[0.8125rem] text-muted-foreground">
+            {attempts === 0
+              ? 'Nobody has tried this one here yet.'
+              : `${attempts} ${attempts === 1 ? 'person has' : 'people have'} tried this. Too few to report a quit rate.`}
+          </p>
+        )}
+      </div>
+
+      {/* ---- Source and examples --------------------------------------- */}
+      {(idea.source || (idea.successExamples?.length ?? 0) > 0) && (
+        <div className="mt-3 text-[0.8125rem] text-muted-foreground">
+          {idea.source && (
+            <p>
+              Validated via{' '}
+              {idea.sourceUrl ? (
+                <a
+                  href={idea.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="underline underline-offset-4 hover:text-foreground"
+                >
+                  {idea.source}
+                </a>
+              ) : (
+                idea.source
+              )}
+            </p>
+          )}
+          {(idea.successExamples?.length ?? 0) > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowExamples((v) => !v)}
+                aria-expanded={showExamples}
+                className="mt-1 underline underline-offset-4 hover:text-foreground"
+              >
+                {showExamples ? 'Hide examples' : `${idea.successExamples!.length} examples`}
+              </button>
+              {showExamples && (
+                <ul className="mt-1.5 space-y-1">
+                  {idea.successExamples!.map((example) => (
+                    <li key={example.name}>
+                      {example.url ? (
+                        <a
+                          href={example.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="underline underline-offset-4 hover:text-foreground"
+                        >
+                          {example.name}
+                        </a>
+                      ) : (
+                        example.name
+                      )}
+                      {example.description ? ` — ${example.description}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="mt-5 pt-1">
+        <Button onClick={() => onChoose(idea)} disabled={choosing} className="w-full" size="sm">
+          {choosing ? 'Scoring' : 'Choose this idea'}
+        </Button>
+      </div>
+    </article>
+  );
+}

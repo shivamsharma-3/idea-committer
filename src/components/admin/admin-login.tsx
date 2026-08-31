@@ -1,0 +1,54 @@
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+export function AdminLogin() {
+  const router = useRouter();
+  const [token, setToken] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+
+    const response = await fetch('/api/admin/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+
+    if (response.ok) {
+      router.refresh();
+      return;
+    }
+
+    const body = await response.json().catch(() => ({ message: 'That did not work.' }));
+    setError(body.message ?? 'That did not work.');
+    setPending(false);
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-8 max-w-sm">
+      <Label htmlFor="admin-token">Admin token</Label>
+      <Input
+        id="admin-token"
+        type="password"
+        autoComplete="off"
+        value={token}
+        onChange={(event) => setToken(event.target.value)}
+        className="mt-2"
+        placeholder="ADMIN_TOKEN"
+      />
+      {error && <p className="mt-2 text-[0.8125rem] text-destructive">{error}</p>}
+      <Button type="submit" disabled={pending || token.length === 0} className="mt-4">
+        {pending ? 'Checking' : 'Sign in'}
+      </Button>
+    </form>
+  );
+}

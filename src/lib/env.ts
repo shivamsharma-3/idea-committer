@@ -1,0 +1,147 @@
+/**
+ * Environment access with one rule: anything that would let us silently ship a
+ * broken build throws at import time; anything optional degrades to a
+ * documented fallback so the check-in loop keeps running when a vendor is down.
+ */
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    // Next collects env during build; only fail hard at runtime.
+    if (process.env.NEXT_PHASE === 'phase-production-build') return '';
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+}
+
+function optional(name: string, fallback = ''): string {
+  return process.env[name] || fallback;
+}
+
+export const env = {
+  get appUrl() {
+    return optional('APP_URL', 'http://localhost:3000').replace(/\/$/, '');
+  },
+  get appSecret() {
+    return required('APP_SECRET');
+  },
+  get databaseUrl() {
+    return required('DATABASE_URL');
+  },
+
+  // Email
+  get resendApiKey() {
+    return optional('RESEND_API_KEY');
+  },
+  get emailFrom() {
+    return optional('EMAIL_FROM', 'Idea Committer <checkin@localhost>');
+  },
+  get emailReplyToDomain() {
+    return optional('EMAIL_REPLY_TO_DOMAIN');
+  },
+  get resendWebhookSecret() {
+    return optional('RESEND_WEBHOOK_SECRET');
+  },
+
+  // OpenAI
+  get openaiApiKey() {
+    return optional('OPENAI_API_KEY');
+  },
+  /**
+   * Point at any OpenAI-compatible provider. Blank means real OpenAI.
+   * Gemini, Groq, Mistral, OpenRouter and Ollama all expose one of these.
+   */
+  get openaiBaseUrl() {
+    return optional('OPENAI_BASE_URL');
+  },
+  /**
+   * Moderation is an OpenAI-only endpoint and is free of charge there, so it
+   * can run on a separate key even when generation is pointed elsewhere.
+   * Unset means the keyword fallback in lib/moderation.ts carries the load.
+   */
+  get moderationApiKey() {
+    return optional('OPENAI_MODERATION_KEY');
+  },
+  /**
+   * Llama Guard, the free moderation path. Any OpenAI-compatible host that
+   * serves a Llama Guard model works; Groq's free tier is the default target.
+   * Falls back to the main key when only the base URL is set.
+   */
+  get guardApiKey() {
+    return optional('GUARD_API_KEY') || optional('OPENAI_API_KEY');
+  },
+  get guardBaseUrl() {
+    return optional('GUARD_BASE_URL') || optional('OPENAI_BASE_URL');
+  },
+  /**
+   * Applies to every generative call. Ignored by non-reasoning models.
+   */
+  get reasoningEffort(): 'low' | 'medium' | 'high' {
+    const value = optional('LLM_REASONING_EFFORT', 'low');
+    return value === 'medium' || value === 'high' ? value : 'low';
+  },
+  /**
+   * Pause between plan-expansion batches. Free tiers meter tokens per minute
+   * (Groq's is 8k), so batches have to be spread out or every call after the
+   * first two returns 429. Set to 0 on a paid tier.
+   */
+  get planBatchDelayMs() {
+    const value = Number(optional('PLAN_BATCH_DELAY_MS', '20000'));
+    return Number.isFinite(value) && value >= 0 ? value : 20_000;
+  },
+  get guardModel() {
+    return optional('GUARD_MODEL', 'openai/gpt-oss-safeguard-20b');
+  },
+  /** Explicitly disable the guard path, e.g. when OpenAI moderation is live. */
+  get guardEnabled() {
+    return process.env.GUARD_ENABLED !== 'false';
+  },
+  get scoringModel() {
+    return optional('OPENAI_SCORING_MODEL', 'gpt-4o-mini');
+  },
+  get coachModel() {
+    return optional('OPENAI_COACH_MODEL', 'gpt-4o-mini');
+  },
+  get summaryModel() {
+    return optional('OPENAI_SUMMARY_MODEL', 'gpt-4o');
+  },
+
+  // Ops
+  get cronSecret() {
+    return optional('CRON_SECRET');
+  },
+  get adminToken() {
+    return optional('ADMIN_TOKEN');
+  },
+  get safetyAlertEmails() {
+    return optional('SAFETY_ALERT_EMAILS')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  },
+
+  // ---- Third-party measurement (all free tiers, all optional) -------------
+  // Every one of these is inert when its variable is unset, so a fresh clone
+  // runs with no external accounts at all.
+  get gaMeasurementId() {
+    return optional('NEXT_PUBLIC_GA_MEASUREMENT_ID');
+  },
+  get sentryDsn() {
+    return optional('NEXT_PUBLIC_SENTRY_DSN');
+  },
+  get googleSiteVerification() {
+    return optional('GOOGLE_SITE_VERIFICATION');
+  },
+  get releaseTag() {
+    return optional('VERCEL_GIT_COMMIT_SHA', 'dev').slice(0, 12);
+  },
+
+  get l3Enabled() {
+    return process.env.NEXT_PUBLIC_L3_ENABLED === 'true';
+  },
+  get isProd() {
+    return process.env.NODE_ENV === 'production';
+  },
+};
+
+export const SPRINT_LENGTH_DAYS = 30;
