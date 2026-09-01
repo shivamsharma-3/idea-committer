@@ -105,8 +105,13 @@ export default async function LandingPage() {
       <section className="relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
 
-        <div className="relative mx-auto w-full max-w-measure px-6 pb-20 pt-20 sm:pb-24 sm:pt-24">
-          <div className="grid items-center gap-x-12 gap-y-14 lg:grid-cols-12">
+        <div className="relative mx-auto w-full max-w-measure px-6 pb-20 pt-14 sm:pb-24 sm:pt-16">
+          {/*
+            Top-aligned, not centred. The object's column is around 520px tall
+            and the copy's is around 300, so centring pushed the eyebrow ~110px
+            down the page and opened a dead band under the header.
+          */}
+          <div className="grid gap-x-12 gap-y-14 lg:grid-cols-12 lg:items-start">
             {/* ---- The argument ---- */}
             <div className="lg:col-span-7">
               <p className="eyebrow enter">A commitment device, not a to-do list</p>
@@ -150,7 +155,7 @@ export default async function LandingPage() {
                 so nothing is cut off by the frame.
               */}
               <div
-                className="pointer-events-none relative -mx-16 hidden h-[30rem] lg:block"
+                className="pointer-events-none relative -mx-16 hidden h-[30rem] lg:-mt-10 lg:block"
                 aria-hidden
               >
                 {/*
@@ -357,24 +362,31 @@ export default async function LandingPage() {
               Pick one thing. <span className="text-rich">Finish it.</span>
             </h2>
 
-            <div className="flex flex-col gap-3 sm:flex-row lg:col-span-5 lg:col-start-8">
+            {/*
+              Sized to their labels rather than stretched across the column.
+              At full width these were the two largest objects on the page and
+              read as a toolbar; the headline is meant to carry this section.
+            */}
+            <div className="flex flex-wrap items-center gap-3 lg:col-span-5 lg:col-start-8">
+              {/* The transparent border keeps this the same height as the
+                  outline button beside it, which carries a real one. */}
               <Link
                 href="/ideas"
-                className="cta block-ink inline-flex flex-1 items-center justify-between gap-8 px-6 py-4"
+                className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
               >
                 <span className="cta-fill" aria-hidden />
                 <span
-                  className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]"
+                  className="font-mono text-[0.75rem] uppercase tracking-[0.13em]"
                   data-label
                 >
                   Browse {ideaCount > 0 ? `${ideaCount} ideas` : 'the library'}
                 </span>
-                <ArrowRight className="size-4" data-arrow />
+                <ArrowRight className="size-3.5" data-arrow />
               </Link>
 
               <Link
                 href="/wall"
-                className="cta cta-quiet inline-flex items-center justify-center border border-border px-6 py-4 font-mono text-[0.8125rem] uppercase tracking-[0.13em]"
+                className="cta cta-quiet inline-flex items-center justify-center border border-border px-5 py-3 font-mono text-[0.75rem] uppercase tracking-[0.13em]"
               >
                 <span className="cta-fill" aria-hidden />
                 <span data-label>See who did not</span>
