@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { HeroField } from '@/components/hero-field';
 import { ScrollObject } from '@/components/scroll-object';
 import { LiveCount } from '@/components/marketing/live-count';
-import { PhaseCurve } from '@/components/marketing/phase-curve';
+import { PhaseLadder } from '@/components/marketing/phase-ladder';
 import { SampleTask } from '@/components/marketing/sample-task';
 import { FlowDiagram } from '@/components/marketing/flow-diagram';
 import { Section } from '@/components/marketing/section';
@@ -272,6 +272,12 @@ export default async function LandingPage() {
       </Section>
 
       {/* ================= 04 — THE PHASES ================= */}
+      {/*
+        Full width rather than a five-column aside. The phases are a sequence
+        of four, and a sequence of four wants the measure - squeezed into half
+        of it the chart ran twice as tall as the copy beside it, which is what
+        made this section read as unstructured.
+      */}
       <Section
         eyebrow="04 — It escalates"
         heading={
@@ -279,21 +285,16 @@ export default async function LandingPage() {
             Gentle at the start. <span className="text-ochre">Blunt at the end.</span>
           </>
         }
-        lede="Pressure on day two is noise. Pressure on day thirty is information."
-        aside={<PhaseCurve />}
+        lede="Tone, proof strictness and the cost of a missed day all scale with how far in you are. Pressure on day two is noise; pressure on day thirty is information."
+        wide
       >
-        <div className="space-y-7">
-          <p className="text-[1rem] leading-relaxed text-muted-foreground">
-            Tone, proof strictness and the cost of a missed day all scale with how far in you
-            are. Day two is gentle because you have earned nothing yet. Day thirty is not,
-            because by then you have.
-          </p>
+        <PhaseLadder />
 
-          <p className="border border-primary/25 bg-primary/[0.05] px-5 py-4 text-[0.875rem] leading-relaxed">
-            One exception overrides all of it. If you write something that suggests you are
-            struggling, this stops, the sprint pauses, and a person is alerted.
-          </p>
-        </div>
+        <p className="mt-10 border-l-2 border-primary bg-primary/[0.05] px-6 py-5 text-[0.9375rem] leading-relaxed">
+          <span className="font-medium">One exception overrides every row above.</span> If you
+          write something that suggests you are struggling, this stops, the sprint pauses, and a
+          person is alerted.
+        </p>
       </Section>
 
       {/* ================= 05 — DIFFERENCES ================= */}

@@ -914,3 +914,37 @@
     }
   }
 }
+
+/* ---------------------------------------------------------------------------
+   BARS THAT GROW ON VIEW
+   ---------------------------------------------------------------------------
+   Same contract as the drawn graph above: the BASE state is the finished bar,
+   and `.in-view` runs a scale toward it. Transform-only and left-anchored, so
+   a bar that never animates is simply a bar.
+   --------------------------------------------------------------------------- */
+
+@layer components {
+  .grow-on-view {
+    transform-origin: left center;
+  }
+
+  .in-view .grow-on-view {
+    animation: grow-x 1.1s var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 110ms);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .in-view .grow-on-view {
+      animation: none;
+    }
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
