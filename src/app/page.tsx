@@ -107,13 +107,31 @@ export default async function LandingPage() {
 
         <div className="relative mx-auto w-full max-w-measure px-6 pb-24 pt-20 sm:pb-28 sm:pt-24">
           {/*
-            Top-aligned, not centred. The object's column is around 520px tall
-            and the copy's is around 300, so centring pushed the eyebrow ~110px
-            down the page and opened a dead band under the header.
+            ---- The object ----
+
+            An absolute layer again rather than a grid cell, because the button
+            has to sit ON it. In the column version the object could only ever
+            push the button below itself; here the two overlap, which is what
+            gives the right-hand side a single mass instead of two stacked
+            ones.
+
+            It runs from above the copy's first line down past the button, and
+            bleeds a little past the measure on the right. The radial mask is
+            what keeps that bleed from reading as a crop - the wireframe is
+            already transparent by the time it reaches the edge.
           */}
-          <div className="grid gap-x-12 gap-y-14 lg:grid-cols-12 lg:items-start">
+          <div
+            className="pointer-events-none absolute -top-4 right-[-7%] hidden h-[36rem] w-[62%] lg:block"
+            aria-hidden
+          >
+            <div className="absolute inset-0 [-webkit-mask-image:radial-gradient(circle_at_center,black_56%,transparent_93%)] [mask-image:radial-gradient(circle_at_center,black_56%,transparent_93%)]">
+              <HeroField />
+            </div>
+          </div>
+
+          <div className="relative grid gap-x-12 gap-y-12 lg:grid-cols-12 lg:items-start">
             {/* ---- The argument ---- */}
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-6">
               <p className="eyebrow enter">A commitment device, not a to-do list</p>
 
               <h1
@@ -124,83 +142,41 @@ export default async function LandingPage() {
               </h1>
 
               <p
-                className="enter mt-8 max-w-[42ch] text-[1.0625rem] leading-relaxed text-muted-foreground"
+                className="enter mt-8 max-w-[40ch] text-[1.0625rem] leading-relaxed text-muted-foreground"
                 style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
               >
                 A day-by-day plan with one deliverable on every day. Prove each one before the
-                next unlocks.
+                next unlocks, and nothing moves until the work exists.
               </p>
             </div>
 
             {/*
-              ---- The object, and the action beneath it ----
+              ---- The action ----
 
-              The icosahedron has a column of its own rather than floating over
-              the page as an absolute layer, which is what kept putting it half
-              out of frame or on top of the button. It owns the right five
-              columns; the call to action sits directly under it, at the right
-              edge of the measure.
+              Pushed down the column so it lands over the lower half of the
+              object rather than beside its centre. The padding is what places
+              it; there is nothing above it in this cell to do the job.
             */}
             <div
-              className="enter lg:col-span-5"
+              className="enter lg:col-span-5 lg:col-start-8 lg:flex lg:flex-col lg:items-center lg:pt-[21rem]"
               style={{ '--reveal-delay': '200ms' } as React.CSSProperties}
             >
-              {/*
-                Two boxes on purpose. The outer one is what the grid sees -
-                26rem, fixed - and the inner canvas is deliberately larger than
-                it and overflows in every direction. The projection scales off
-                min(width, height), so this is the only way to grow the model
-                without the button under it moving or the hero getting taller.
-                Measured scale goes 202 -> 242 while the layout box shrinks.
-
-                Horizontal overflow is held to 2rem a side: the canvas has to
-                stay inside the viewport at the widest breakpoint, and the copy
-                on the left has to stay clear of it.
-              */}
-              <div
-                className="pointer-events-none relative -mx-16 hidden h-[26rem] lg:-mt-10 lg:block"
-                aria-hidden
+              <Link
+                href="/ideas"
+                className="cta block-ink inline-flex items-center gap-6 border border-transparent px-6 py-3.5"
               >
-                {/*
-                  A radial mask on the canvas, not a background-coloured scrim
-                  over it. The scrim only worked against a flat ground - here
-                  there is a mesh gradient behind it, and in dark mode it
-                  painted a visible disc. Masking fades the wireframe into
-                  whatever is actually back there. Held wide and soft so it
-                  feathers the outer nodes without clipping the structure, and
-                  it is also what makes the vertical overflow invisible where
-                  it passes behind the header.
-                */}
-                <div className="absolute -inset-y-20 -inset-x-8 [-webkit-mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)] [mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)]">
-                  <HeroField />
-                </div>
-              </div>
-
-              {/*
-                Sized to its label rather than stretched across the column, and
-                centred under the object rather than pinned to the column's
-                left edge. The object's box carries a symmetric negative inline
-                margin, so the column's centre line is also the object's - the
-                button and the note below it sit on that axis.
-              */}
-              <div className="lg:-mt-4 lg:flex lg:flex-col lg:items-center">
-                <Link
-                  href="/ideas"
-                  className="cta block-ink inline-flex items-center gap-6 border border-transparent px-6 py-3.5"
+                <span className="cta-fill" aria-hidden />
+                <span
+                  className="font-mono text-[0.78125rem] uppercase tracking-[0.13em]"
+                  data-label
                 >
-                  <span className="cta-fill" aria-hidden />
-                  <span
-                    className="font-mono text-[0.78125rem] uppercase tracking-[0.13em]"
-                    data-label
-                  >
-                    Start with an idea
-                  </span>
-                  <ArrowRight className="size-4" data-arrow />
-                </Link>
-                <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground lg:text-center">
-                  Free · No account needed
-                </p>
-              </div>
+                  Start with an idea
+                </span>
+                <ArrowRight className="size-4" data-arrow />
+              </Link>
+              <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground lg:text-center">
+                Free · No account needed
+              </p>
             </div>
           </div>
         </div>
