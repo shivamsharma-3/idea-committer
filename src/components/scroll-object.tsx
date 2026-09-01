@@ -3,30 +3,29 @@
 import * as React from 'react';
 
 /**
- * A wireframe solid that travels the length of the page as you scroll, shedding
- * sparks as it goes.
+ * A wireframe solid that travels the page as you scroll, shedding sparks.
  *
- * One fixed canvas behind the whole document. Scroll progress - 0 at the top,
- * 1 at the bottom - drives everything: where the object sits in the viewport,
- * how far it has tumbled, and how big it is. Scrolling does not slide it past
- * you like a parallax layer; it flies it along a route, weaving across the
- * measure and back.
+ * One fixed canvas behind the whole document. The object's route is built from
+ * the page's own sections rather than from a free-running curve: each section
+ * gets a waypoint, alternating sides, and the object settles on the waypoint
+ * of whichever section you are reading and glides to the next as you cross
+ * into it. The first version wove on a pair of sines with no relationship to
+ * the page at all, which is exactly why it read as a separate thing playing
+ * over the top of the site instead of part of it.
  *
- * It does not simply appear somewhere. For the first stretch of the page it is
- * pinned to the centre of the hero's lattice and barely there, then peels off
- * and grows into the route - so it reads as something that came out of the
- * object in the hero rather than as a second, unrelated decoration.
+ * It does not simply appear somewhere. Through the hero it is pinned to the
+ * centre of the hero's lattice and barely there, then peels off and grows into
+ * the route - so it reads as something that came out of the object in the hero.
  *
- * Behind it, two things. A line tracing the route it came in on, and a long
- * tail of particles shed from its own vertices - each drifting, twinkling and
- * dying. The line alone was a tidy diagram of where the object had been; the
- * particles alone had nothing tying them to a path. Together the line reads as
- * the trajectory and the sparks as what is coming off it.
+ * Behind it, two things. A line tracing the route, and a long tail of
+ * particles shed from its own vertices, each drifting, twinkling and dying.
+ * The line reads as the trajectory, the sparks as what is coming off it. Both
+ * follow the direction of travel: scroll up and the line lays itself back out
+ * the way it came rather than continuing to point down the page.
  *
- * The particles are the one stateful part. Everything else is a pure function
- * of scroll progress, so scrubbing backwards works and nothing needs resetting
- * on resize; the particle pool is fixed-size and recycled, so it cannot grow
- * without bound however long the page is scrubbed.
+ * The particles are the one stateful part. Position is a pure function of
+ * scroll, so scrubbing works and nothing needs resetting on resize; the
+ * particle pool is fixed-size and recycled, so it cannot grow without bound.
  *
  * Entirely decorative: behind everything, `pointer-events: none`, and skipped
  * outright under reduced motion. If none of it runs, the page is the page.
@@ -37,28 +36,45 @@ const LINK_DISTANCE = 0.78;
 const FOCAL = 3;
 
 /**
- * Progress over which the object separates from the hero lattice. About 8% of
- * a page this length is a third of a screen of scrolling - long enough to read
- * as detaching, short enough to be done by the time the hero has gone.
+ * How far you have to scroll before the object has fully left the hero
+ * lattice, as a fraction of the viewport height.
+ *
+ * Deliberately keyed to raw scroll rather than to waypoint position. The
+ * waypoint parameter is already 0.2 at the top of the page - the viewport
+ * centre sits below the hero section's centre before you have scrolled at all
+ * - so keying emergence to it started the object 59% detached and the launch
+ * never read.
  */
-const EMERGE_UNTIL = 0.08;
+const EMERGE_VIEWPORTS = 0.55;
 
 /**
- * Trail geometry. The product of these two is how much of the page's progress
- * the line spans - 0.22 here, so roughly a fifth of the route trails behind.
- * Much past that and the route's own weave doubles back on itself and the line
- * stops reading as a trajectory and starts reading as a scribble.
+ * Trail geometry, in waypoint units. 44 x 0.022 spans just under one section,
+ * so the line reaches back to roughly where it was a section ago - long enough
+ * to read as a path between two places on the page, short enough not to
+ * double back over itself.
  */
 const TRAIL_POINTS = 44;
-const TRAIL_STEP = 0.005;
+const TRAIL_STEP = 0.022;
 
 /**
  * Recycled pool, fixed so the cost per frame has a ceiling. Long lives need a
- * big pool: at speed the spawn rate would ask for ~560 at once, and the cap is
- * what bounds the tail rather than the lifetime.
+ * big pool: at speed the spawn rate would ask for around 560 at once, and the
+ * cap is what bounds the tail rather than the lifetime.
  */
 const MAX_PARTICLES = 240;
 const PARTICLE_TTL = [1700, 3900] as const;
+
+/**
+ * Which side of the measure each successive section's waypoint sits on. The
+ * object crosses the page once per section, which is what makes the movement
+ * legible as "it has moved on with me".
+ *
+ * Pushed out toward the margins rather than centred in each half: parked
+ * beside a section for its whole length is far more present than sweeping
+ * past was, so it wants to sit as close to the gutter as its own extent
+ * allows.
+ */
+const SIDES = [0.78, 0.2] as const;
 
 function mulberry32(seed: number) {
   return () => {
@@ -102,29 +118,31 @@ function buildSolid() {
 }
 
 /**
- * The route, in viewport fractions. Two sine terms at different rates, so the
- * path never quite repeats over a page and the object does not look like it is
- * orbiting one spot.
+ * A section's waypoint, in viewport fractions.
  *
- * The bands are derived from the object's own extent rather than eyeballed. At
- * its nearest the solid projects to about a 135px half-extent, so a vertical
- * band of 0.25-0.75 keeps its top edge at y=90 on a 900px viewport, clear of
- * the 57px sticky header. Horizontally 0.17-0.83 leaves it 109px inside a
- * 1440px viewport.
+ * The bands are derived from the object's own extent, not eyeballed. At its
+ * nearest the solid projects to about a 131px half-extent, so x of 0.20-0.78
+ * keeps it inside 157-1254 on a 1440px viewport, and y of 0.30-0.60 puts its
+ * top edge at 137px on a 900px one - clear of the 57px sticky header.
  */
-function routeAt(progress: number) {
-  const tau = Math.PI * 2;
+function waypoint(index: number) {
   return {
-    x: 0.5 + 0.33 * Math.sin(progress * tau * 1.65 + 0.7),
-    y: 0.5 + 0.25 * Math.sin(progress * tau * 2.4 + 1.9),
-    /** Depth, which reads as scale - it swims toward you and away again. */
-    depth: 0.82 + 0.36 * Math.sin(progress * tau * 1.15),
+    x: SIDES[index % SIDES.length]!,
+    y: 0.44 + 0.16 * Math.sin(index * 1.3),
+    /** Depth, which reads as scale: it swims toward you and away again. */
+    depth: 0.85 + 0.3 * Math.sin(index * 0.7),
   };
 }
 
 /** Ease-out cubic. Fast off the mark, settling into the route. */
 function easeOut(t: number) {
   return 1 - Math.pow(1 - t, 3);
+}
+
+/** Smoothstep. Makes the object dwell on a waypoint and cross briskly. */
+function smoothstep(t: number) {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
 }
 
 type Particle = {
@@ -169,21 +187,66 @@ export function ScrollObject() {
       canvas!.width = Math.floor(width * dpr);
       canvas!.height = Math.floor(height * dpr);
       context!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      measureSections();
     }
 
-    resize();
+    // ---- The page's own sections, in document space ----------------------
+    // Only their centres are needed: they decide *when* the object moves on,
+    // while the waypoints decide where it goes.
+    let centres: number[] = [];
+    let measuredHeight = 0;
+
+    function measureSections() {
+      const sections = [...document.querySelectorAll('main section')];
+      centres = sections
+        .map((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.top + window.scrollY + rect.height / 2;
+        })
+        .filter((value) => Number.isFinite(value));
+      measuredHeight = document.documentElement.scrollHeight;
+    }
+
+    measureSections();
     window.addEventListener('resize', resize, { passive: true });
 
-    let target = 0;
-    let eased = 0;
+    /**
+     * Continuous position along the waypoint list. A section's centre maps to
+     * a whole number; between two centres it interpolates. So the object is
+     * parked on a waypoint while a section is centred in the viewport and in
+     * transit while a boundary is.
+     */
+    function waypointAt(focus: number) {
+      if (centres.length === 0) return 0;
+      if (centres.length === 1 || focus <= centres[0]!) return 0;
+      const last = centres.length - 1;
+      if (focus >= centres[last]!) return last;
+
+      for (let i = 0; i < last; i += 1) {
+        const a = centres[i]!;
+        const b = centres[i + 1]!;
+        if (focus <= b) {
+          const span = b - a;
+          return span > 0 ? i + (focus - a) / span : i;
+        }
+      }
+      return last;
+    }
+
+    let targetU = 0;
+    let easedU = 0;
 
     function readProgress() {
-      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      target = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+      // Re-measure if the document has grown or shrunk under us - images
+      // loading, fonts settling, a section expanding.
+      if (Math.abs(document.documentElement.scrollHeight - measuredHeight) > 4) {
+        measureSections();
+      }
+      targetU = waypointAt(window.scrollY + window.innerHeight / 2);
     }
 
     readProgress();
-    eased = target;
+    easedU = targetU;
     window.addEventListener('scroll', readProgress, { passive: true });
 
     const readVar = (name: string, fallback: string) =>
@@ -191,7 +254,7 @@ export function ScrollObject() {
 
     // Looked up lazily and retried while missing, because this component and
     // the hero's canvas mount in the same commit and the order is not ours to
-    // depend on. Null below `lg`, where the hero object is not rendered.
+    // depend on. Null below `md`, where the hero object is not rendered.
     let originEl: Element | null = null;
 
     function originPoint(): { x: number; y: number } | null {
@@ -202,14 +265,32 @@ export function ScrollObject() {
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }
 
-    /** Where the object is at a given progress, with the launch blended in. */
-    function pointAt(progress: number, origin: { x: number; y: number } | null) {
-      const route = routeAt(progress);
-      const x = route.x * width;
-      const y = route.y * height;
-      if (!origin) return { x, y };
-      const t = easeOut(Math.min(1, progress / EMERGE_UNTIL));
-      return { x: origin.x + (x - origin.x) * t, y: origin.y + (y - origin.y) * t };
+    /**
+     * Where the object is at a point along the waypoint list, in viewport
+     * pixels, with the launch from the hero blended in.
+     */
+    function pointAt(
+      u: number,
+      origin: { x: number; y: number } | null,
+      emerged: number,
+    ) {
+      const clamped = Math.max(0, u);
+      const index = Math.floor(clamped);
+      const from = waypoint(index);
+      const to = waypoint(index + 1);
+      const blend = smoothstep(clamped - index);
+
+      const x = (from.x + (to.x - from.x) * blend) * width;
+      const y = (from.y + (to.y - from.y) * blend) * height;
+      const depth = from.depth + (to.depth - from.depth) * blend;
+
+      if (!origin || emerged >= 1) return { x, y, depth };
+
+      return {
+        x: origin.x + (x - origin.x) * emerged,
+        y: origin.y + (y - origin.y) * emerged,
+        depth,
+      };
     }
 
     const projected = points.map(() => ({ x: 0, y: 0, scale: 0, depth: 0 }));
@@ -249,6 +330,14 @@ export function ScrollObject() {
     let previous: { x: number; y: number } | null = null;
     /** Carries the fractional part of the spawn count between frames. */
     let spawnDebt = 0;
+    /**
+     * Smoothed direction of travel, +1 down the page and -1 up it. The trail
+     * is laid out against this, so scrolling up walks the line back the way it
+     * came instead of leaving it pointing the wrong way. Smoothed rather than
+     * a raw sign so the flip is a sweep, not a snap; held through a pause so
+     * the line does not collapse when you stop.
+     */
+    let heading = 1;
 
     function draw(now: number) {
       frame = requestAnimationFrame(draw);
@@ -258,18 +347,26 @@ export function ScrollObject() {
 
       if (document.hidden || !width || !height) return;
 
+      const travel = targetU - easedU;
+      if (Math.abs(travel) > 0.0015) {
+        heading += (Math.sign(travel) - heading) * 0.08;
+      }
+
       // Chases the real scroll position rather than snapping to it, so a flick
-      // of the wheel arcs the object along the route instead of teleporting it.
-      eased += (target - eased) * 0.07;
+      // of the wheel arcs the object between waypoints instead of teleporting.
+      easedU += travel * 0.07;
       spin += delta * 0.00012;
 
       const origin = originPoint();
 
       // How far the object has separated. 0 = still inside the lattice.
-      const emerged = origin ? easeOut(Math.min(1, eased / EMERGE_UNTIL)) : 1;
+      const emerged = origin
+        ? easeOut(Math.min(1, window.scrollY / (height * EMERGE_VIEWPORTS)))
+        : 1;
 
-      const here = routeAt(eased);
-      const { x: cx, y: cy } = pointAt(eased, origin);
+      const here = pointAt(easedU, origin, emerged);
+      const cx = here.x;
+      const cy = here.y;
 
       // It grows out of the lattice rather than arriving at full size, and
       // starts faint - though not from nothing. A speck sitting inside the
@@ -278,8 +375,7 @@ export function ScrollObject() {
       const size = spread * here.depth * (0.16 + 0.84 * emerged);
       const presence = 0.22 + 0.78 * emerged;
 
-      // Per-frame travel, used both to aim the spray and to decide how much of
-      // it there is.
+      // Per-frame travel, used to aim the spray and to decide how much there is.
       const driftX = previous ? cx - previous.x : 0;
       const driftY = previous ? cy - previous.y : 0;
       const speed = Math.hypot(driftX, driftY);
@@ -290,8 +386,7 @@ export function ScrollObject() {
 
       // Dark mode needs materially more alpha for the same apparent weight:
       // light ink on a near-black ground reads far fainter than dark ink on
-      // cream at the same value, and the canvas itself is held at a lower
-      // opacity there to keep it off the text.
+      // cream at the same value.
       const dark = document.documentElement.classList.contains('dark');
       const lift = dark ? 1.75 : 1;
 
@@ -300,22 +395,21 @@ export function ScrollObject() {
       context!.lineJoin = 'round';
 
       // ---- The line -------------------------------------------------------
-      // The route sampled behind the current position. Pure function of
-      // progress, so there is nothing to accumulate and scrubbing backwards
-      // works; it runs through pointAt so it launches from the lattice with
-      // everything else.
-      const tail = pointAt(Math.max(0, eased - TRAIL_POINTS * TRAIL_STEP), origin);
+      // Sampled against `heading`, so it trails behind the direction of
+      // travel in both directions. A pure function of position, so there is
+      // nothing to accumulate and scrubbing works; it runs through pointAt, so
+      // it launches from the lattice with everything else.
+      const tail = pointAt(easedU - heading * TRAIL_POINTS * TRAIL_STEP, origin, emerged);
 
       context!.beginPath();
       for (let i = TRAIL_POINTS; i >= 0; i -= 1) {
-        const past = pointAt(Math.max(0, eased - i * TRAIL_STEP), origin);
+        const past = pointAt(easedU - heading * i * TRAIL_STEP, origin, emerged);
         if (i === TRAIL_POINTS) context!.moveTo(past.x, past.y);
         else context!.lineTo(past.x, past.y);
       }
 
-      // Anchored to the trail's real endpoints. A gradient assuming the tail
-      // sits to the left inverts every time the route weaves back the other
-      // way, which is twice a page.
+      // Anchored to the trail's real endpoints, so the fade follows it around
+      // when the route doubles back or the direction flips.
       const stroke = context!.createLinearGradient(tail.x, tail.y, cx, cy);
       stroke.addColorStop(0, `hsl(${ink} / 0)`);
       stroke.addColorStop(0.55, `hsl(${ink} / ${Math.min(1, 0.16 * emerged * lift).toFixed(3)})`);
@@ -348,20 +442,20 @@ export function ScrollObject() {
         particle.vy *= 0.997;
 
         const life = 1 - particle.age / particle.ttl;
-        // The twinkle. Two thirds steady, one third pulsing, so they glitter
-        // without strobing.
+        // Two thirds steady, one third pulsing, so they glitter without
+        // strobing.
         const twinkle = 0.66 + 0.34 * Math.sin(particle.phase + now * 0.009);
-        // life-squared rather than linear, so a spark holds its weight for
-        // most of its life and then goes quickly - a linear fade over this
-        // long a lifetime leaves the whole tail sitting at half strength.
+        // life-squared rather than linear: a spark holds its weight for most
+        // of its life then goes quickly. Linear over a lifetime this long
+        // leaves the whole tail sitting at half strength.
         const alpha = life * life * twinkle * presence * lift * 1.15;
         if (alpha < 0.012) continue;
 
         const hue = particle.warm > 0.62 ? sage : ink;
         const radius = particle.size * (0.45 + life * 0.55);
 
-        // Brighter sparks get a halo, which is what separates a sparkle from
-        // a dot. Only the top third, to keep the fill count down.
+        // Brighter sparks get a halo, which is what separates a sparkle from a
+        // dot. Only the top third, to keep the fill count down.
         if (particle.warm > 0.7) {
           context!.fillStyle = `hsl(${hue} / ${(alpha * 0.28).toFixed(3)})`;
           context!.beginPath();
@@ -376,10 +470,11 @@ export function ScrollObject() {
       }
 
       // ---- The solid ------------------------------------------------------
-      // Yaw runs off scroll, so the tumble is something the reader drives; the
-      // constant spin only keeps it from looking frozen while idle.
-      const yaw = eased * 16 + spin;
-      const pitch = Math.sin(eased * Math.PI * 2 * 1.3) * 0.55;
+      // Yaw runs off position, so the tumble is something the reader drives -
+      // and it unwinds when they scroll back up. The constant spin only keeps
+      // it from looking frozen while idle.
+      const yaw = easedU * 1.9 + spin;
+      const pitch = Math.sin(easedU * 0.9) * 0.55;
 
       const cosY = Math.cos(yaw);
       const sinY = Math.sin(yaw);
