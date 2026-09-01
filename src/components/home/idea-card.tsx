@@ -146,8 +146,8 @@ export function IdeaCard({
         ) : (
           <p className="text-[0.8125rem] text-muted-foreground">
             {attempts === 0
-              ? 'Nobody has tried this one here yet.'
-              : `${attempts} ${attempts === 1 ? 'person has' : 'people have'} tried this. Too few to report a quit rate.`}
+              ? 'No attempts yet.'
+              : `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}. Too few for a rate.`}
           </p>
         )}
       </div>

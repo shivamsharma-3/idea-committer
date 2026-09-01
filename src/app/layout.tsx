@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 import { Measurement } from '@/components/measurement';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Seal } from '@/components/brand/seal';
 import { env } from '@/lib/env';
 import './globals.css';
 
@@ -115,9 +116,10 @@ function SiteHeader() {
       <div className="mx-auto flex h-14 w-full max-w-measure items-center justify-between px-6">
         <Link href="/" className="group flex items-center gap-2.5">
           {/* A small seal. Gives the wordmark something to sit against. */}
-          <span className="grid size-7 place-items-center rounded-full border border-primary/30 bg-primary/10">
-            <span className="size-2 rounded-full bg-primary transition-transform duration-300 group-hover:scale-125" />
-          </span>
+          <Seal
+            size={26}
+            className="text-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:rotate-[18deg]"
+          />
           <span className="display text-[1.0625rem] leading-none">Idea Committer</span>
         </Link>
 
@@ -146,9 +148,7 @@ function SiteFooter() {
         <div className="grid gap-10 py-14 sm:grid-cols-[1fr_auto]">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-full border border-primary/30 bg-primary/10">
-                <span className="size-2 rounded-full bg-primary" />
-              </span>
+              <Seal size={26} className="text-primary" />
               <p className="display text-[1.25rem] leading-none">Idea Committer</p>
             </div>
             <p className="mt-4 max-w-[34ch] text-[0.9375rem] leading-relaxed text-muted-foreground">

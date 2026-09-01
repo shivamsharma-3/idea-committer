@@ -17,7 +17,7 @@ const STEPS = [
 
 export function FlowDiagram() {
   return (
-    <div className="card-rich mesh p-6 sm:p-8">
+    <div className="surface mesh p-6 sm:p-8">
       <ol className="relative grid gap-6 sm:grid-cols-5 sm:gap-3">
         {/* The connecting spine, behind the nodes. */}
         <span
@@ -65,8 +65,8 @@ export function FlowDiagram() {
         <p className="text-[0.875rem] leading-relaxed">
           <span className="font-medium">Step four loops.</span>{' '}
           <span className="text-muted-foreground">
-            If the proof does not match the deliverable it comes back with what is missing, and
-            the plan does not advance. Two resubmissions, then the day is missed.
+            Proof that misses the deliverable comes back with what is wrong. Two resubmissions,
+            then the day is missed.
           </span>
         </p>
       </div>

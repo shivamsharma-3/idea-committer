@@ -26,8 +26,7 @@ export default async function RegisterPage({
       <p className="eyebrow">Registration</p>
       <h1 className="display mt-5 text-[clamp(2.25rem,7vw,3.5rem)]">Start your sprint</h1>
       <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
-        A plan with a deliverable attached to every day, proof required before the next one
-        unlocks, and a fixed end date. Free, and there is no card at any point.
+        One deliverable a day, proof required, a fixed end date. No card, ever.
       </p>
 
       <div className="mt-10">

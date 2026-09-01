@@ -129,8 +129,8 @@ export function ScoreView({
         <p className="max-w-[42rem] text-[1.0625rem] leading-relaxed">
           Your idea scored <span className="tabular-nums">{total}</span>/50.{' '}
           {verdict === 'poor'
-            ? 'The numbers say pick something else, and you can. If you want to build it anyway, the plan will be built around the weak spots rather than around the hope they go away.'
-            : 'Ready to build it with a day-by-day plan, a deliverable attached to every day, and proof required before the next one unlocks?'}
+            ? 'The numbers say pick something else. If you build it anyway, the plan will be built around the weak spots.'
+            : 'Ready for a day-by-day plan with proof required on every day?'}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -142,7 +142,7 @@ export function ScoreView({
               router.push('/register');
             }}
           >
-            {starting ? 'One moment' : 'I am not a quitter — start my sprint'}
+            {starting ? 'One moment' : 'Start my sprint'}
           </Button>
           <Button variant="quiet" onClick={() => router.push('/')}>
             Pick a different idea

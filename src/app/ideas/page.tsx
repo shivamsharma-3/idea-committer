@@ -59,10 +59,9 @@ export default async function IdeasPage() {
       <section className="relative isolate overflow-hidden border-b px-5 py-16 sm:px-8 sm:py-20"><div className="mesh grain pointer-events-none absolute inset-0 -z-10" />
         <p className="eyebrow">The library</p>
         <h1 className="display mt-5 text-[clamp(2.25rem,7vw,4.5rem)]">Pick <span className="text-rich">one thing</span></h1>
-        <p className="mt-6 max-w-[58ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Every entry here is something one person can build and finish. Choose from the
-          researched library, have one generated around your skills and hours, or bring your own
-          and have it scored.
+        <p className="mt-6 max-w-[46ch] text-[1rem] leading-relaxed text-muted-foreground">
+          Everything here is buildable by one person and finishable. Pick one, have one
+          generated, or bring your own.
         </p>
       </section>
 

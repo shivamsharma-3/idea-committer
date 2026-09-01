@@ -720,7 +720,14 @@
     dependency and therefore nothing that can strand them.
   */
   .enter {
-    animation: fade-up var(--dur-slower) var(--ease-out-expo) var(--reveal-delay, 0ms) both;
+    /*
+      Transform only, same reasoning as .reveal. This is the hero — the most
+      important content on the site — and a paused document timeline (any
+      background tab) freezes CSS animations at 0%. Stuck at 0% this is the
+      headline sixteen pixels low; with an opacity fade it would be no
+      headline at all.
+    */
+    animation: slide-up var(--dur-slower) var(--ease-out-expo) var(--reveal-delay, 0ms) both;
   }
 }
 
@@ -730,4 +737,112 @@
   .shadow-float { box-shadow: var(--shadow-lg); }
   .shadow-deep { box-shadow: var(--shadow-xl); }
   .shadow-glow { box-shadow: var(--glow); }
+}
+
+/* ---------------------------------------------------------------------------
+   CALLS TO ACTION
+   ---------------------------------------------------------------------------
+   One treatment, used by every CTA on the site, so the primary action always
+   behaves identically. A light sweep crosses the button on hover and the
+   arrow steps forward. Nothing scales — scaling a wide button distorts its
+   type, which is the usual tell of a cheap hover.
+   --------------------------------------------------------------------------- */
+
+@layer components {
+  .cta {
+    @apply relative isolate overflow-hidden rounded-xl;
+    transition:
+      transform var(--dur-base) var(--ease-out-expo),
+      box-shadow var(--dur-base) var(--ease-out-expo),
+      border-color var(--dur-base) var(--ease-out-expo);
+  }
+
+  .cta::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: translateX(-120%) skewX(-16deg);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(0 0% 100% / 0.16),
+      transparent
+    );
+    transition: transform var(--dur-slower) var(--ease-out-expo);
+  }
+
+  .cta:hover,
+  .cta:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .cta:hover::after,
+  .cta:focus-visible::after {
+    transform: translateX(120%) skewX(-16deg);
+  }
+
+  .cta:active {
+    transform: translateY(0);
+  }
+
+  /* The arrow inside any CTA. */
+  .cta [data-arrow] {
+    transition: transform var(--dur-base) var(--ease-out-expo);
+  }
+
+  .cta:hover [data-arrow],
+  .cta:focus-visible [data-arrow] {
+    transform: translateX(4px);
+  }
+
+  /* Outline variant: the sweep would be invisible on a transparent ground, so
+     it fills faintly instead. */
+  .cta-quiet::after {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--primary) / 0.1),
+      transparent
+    );
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   SCROLL-DRAWN GRAPH
+   ---------------------------------------------------------------------------
+   The phase curve draws itself as the section enters the viewport.
+
+   Base state is FULLY DRAWN (dash-offset 0) and the animation runs with
+   fill-mode none, so a paused document timeline — which is what a background
+   tab does — leaves a finished graph rather than an empty box. The animation
+   is the flourish; the chart is the content.
+   --------------------------------------------------------------------------- */
+
+@layer components {
+  .draw-on-view {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    animation: draw-line 1.4s var(--ease-out-expo) none;
+  }
+
+  .fill-on-view {
+    opacity: 1;
+    animation: fade-in 1.1s var(--ease-out-quart) 260ms none;
+  }
+
+  @supports (animation-timeline: view()) {
+    .draw-on-view {
+      animation: draw-line linear none;
+      animation-timeline: view();
+      animation-range: entry 10% cover 42%;
+    }
+
+    .fill-on-view {
+      animation: fade-in linear none;
+      animation-timeline: view();
+      animation-range: entry 18% cover 48%;
+    }
+  }
 }

@@ -11,24 +11,27 @@ import { cn } from '@/lib/utils';
  * :active feels like it was pushed. Both are subtle enough to register as
  * quality rather than as animation.
  */
+/*
+ * `.cta` (globals.css) owns the lift and the sweep, and only the two solid
+ * variants opt into it. Ghost, link and quiet stay quiet on purpose: a page
+ * where every control animates has no emphasis left to give the one that
+ * matters.
+ */
 const buttonVariants = cva(
   [
     'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md',
     'text-sm font-medium select-none',
-    'transition-[background-color,color,border-color,opacity,box-shadow,transform]',
-    'duration-200 ease-[cubic-bezier(0.25,1,0.5,1)]',
-    'active:translate-y-px active:scale-[0.985]',
-    'disabled:pointer-events-none disabled:opacity-45 disabled:active:translate-y-0 disabled:active:scale-100',
-    '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-300',
-    '[&_svg]:ease-[cubic-bezier(0.16,1,0.3,1)]',
+    'transition-[background-color,color,border-color,opacity] duration-200',
+    'ease-[cubic-bezier(0.25,1,0.5,1)]',
+    'disabled:pointer-events-none disabled:opacity-45',
+    '[&_svg]:size-4 [&_svg]:shrink-0',
   ].join(' '),
   {
     variants: {
       variant: {
-        default:
-          'bg-primary text-primary-foreground shadow-soft hover:bg-primary/92 hover:shadow-float hover:-translate-y-px [&_svg]:hover:translate-x-0.5',
+        default: 'cta bg-primary text-primary-foreground shadow-soft hover:bg-primary/92',
         outline:
-          'border border-input bg-transparent hover:bg-accent hover:text-accent-foreground hover:border-foreground/25 hover:-translate-y-px',
+          'cta cta-quiet border border-input bg-transparent hover:border-foreground/25 hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground',
         quiet: 'text-muted-foreground hover:text-foreground',

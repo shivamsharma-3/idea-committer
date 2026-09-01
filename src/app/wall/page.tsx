@@ -54,10 +54,9 @@ export default async function WallPage({
     <div className="mx-auto w-full max-w-measure px-4 py-14 sm:px-6">
       <p className="eyebrow">The record</p>
       <h1 className="display mt-5 text-[clamp(2.5rem,8vw,5rem)]">The wall</h1>
-      <p className="mt-4 max-w-[40rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
-        Everyone here chose Cohort or Public before they started, knowing this is where it ends up
-        if they walk away. Private sprints are not listed and never will be. It is here because
-        the completion rate on the homepage would be a marketing number without it.
+      <p className="mt-5 max-w-[46ch] text-[1rem] leading-relaxed text-muted-foreground">
+        Everyone here chose Cohort or Public before starting, knowing this is where it ends up.
+        Private sprints are never listed.
       </p>
 
       {total > 0 && (

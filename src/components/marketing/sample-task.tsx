@@ -57,9 +57,8 @@ export function SampleTask() {
         <div className="mt-6 rounded-lg border-l-[3px] border-primary bg-primary/[0.05] p-4">
           <p className="eyebrow">What done looks like</p>
           <p className="mt-2 text-[0.875rem] leading-relaxed">
-            Live landing page accessible at the custom domain, displaying the hero section,
-            headline, description and CTA button, with the email capture form storing
-            submissions.
+            Live page at the custom domain with hero, headline, CTA, and an email form that
+            stores submissions.
           </p>
         </div>
 

@@ -25,10 +25,10 @@ const INTENSITY: Record<Phase, number> = {
 };
 
 const CHARACTER: Record<Phase, string> = {
-  HONEYMOON: 'Tiny tasks finished inside an hour. Neutral tone, no statistics, no mention of what quitting costs.',
-  BUILDING: 'Real development. Proof must match the deliverable. You may be told, once, how many people stop here.',
-  GRIND: 'The hardest work. Proof is checked exactly. Two missed days opens a review rather than a warning.',
-  FINISH_LINE: 'Acquisition only. Evidence must show it happened in public. No skips left, and no undo on a quit.',
+  HONEYMOON: 'Tiny tasks. Neutral tone, no pressure.',
+  BUILDING: 'Real development. Proof must match.',
+  GRIND: 'The hardest work. Two misses opens a review.',
+  FINISH_LINE: 'Acquisition only. No skips left.',
 };
 
 const STRICTNESS: Record<string, string> = {
@@ -74,7 +74,7 @@ export function PhaseCurve() {
 
   return (
     <div>
-      <div className="card-rich p-4 sm:p-6">
+      <div className="surface p-4 sm:p-6">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="w-full"
@@ -89,7 +89,7 @@ export function PhaseCurve() {
             </linearGradient>
             <linearGradient id="phase-stroke" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="hsl(var(--primary))" />
-              <stop offset="70%" stopColor="hsl(var(--primary-bright))" />
+              <stop offset="70%" stopColor="hsl(var(--primary))" />
               <stop offset="100%" stopColor="hsl(var(--ochre))" />
             </linearGradient>
           </defs>
@@ -119,16 +119,24 @@ export function PhaseCurve() {
             </g>
           ))}
 
-          <path d={area} fill="url(#phase-fill)" />
+          {/* The filled area fades in behind the line. */}
+          <path d={area} fill="url(#phase-fill)" className="fill-on-view" />
+
+          {/*
+            pathLength="1" normalises the stroke length, so one dash value
+            works regardless of the actual path geometry.
+          */}
           <path
             d={path}
+            pathLength="1"
             fill="none"
             stroke="url(#phase-stroke)"
             strokeWidth="2.5"
             strokeLinecap="round"
+            className="draw-on-view"
           />
 
-          {/* A dot at each phase's peak */}
+          {/* A dot at each phase's peak, appearing behind the line's advance. */}
           {points.map((point, index) => (
             <circle
               key={index}
@@ -138,12 +146,14 @@ export function PhaseCurve() {
               fill="hsl(var(--background))"
               stroke={index === points.length - 1 ? 'hsl(var(--ochre))' : 'hsl(var(--primary))'}
               strokeWidth="2.5"
+              className="fill-on-view"
+              style={{ animationDelay: `${320 + index * 130}ms` }}
             />
           ))}
         </svg>
       </div>
 
-      <dl className="mt-6 space-y-3">
+      <dl className="mt-6">
         {PHASE_ORDER.map((phase, index) => {
           const rules = rulesFor(phase);
           const fails = Number.isFinite(rules.missesBeforeFailure)
@@ -151,25 +161,26 @@ export function PhaseCurve() {
             : 'Review, not failure';
 
           return (
-            <div key={phase} className="card-rich flex gap-4 p-4">
-              <span className="marker">{String(index + 1).padStart(2, '0')}</span>
-              <div className="min-w-0">
-                <dt className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">
-                  {PHASE_LABEL[phase]}
-                </dt>
-                <dd>
-                  <p className="mt-2 text-[0.875rem] leading-relaxed text-muted-foreground">
-                    {CHARACTER[phase]}
-                  </p>
-                  <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground/80">
-                    <span className="text-primary">{STRICTNESS[rules.proofStrictness]}</span>
-                    <span>{fails}</span>
-                    <span>
-                      Undo {rules.undoWindowHours > 0 ? `${rules.undoWindowHours}h` : 'none'}
-                    </span>
-                  </p>
-                </dd>
-              </div>
+            <div
+              key={phase}
+              className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 border-b border-border/60 py-4 last:border-b-0"
+            >
+              <dt className="stat text-[0.75rem] text-muted-foreground">
+                {String(index + 1).padStart(2, '0')}
+              </dt>
+              <dd>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <span className="font-mono text-[0.75rem] uppercase tracking-[0.14em]">
+                    {PHASE_LABEL[phase]}
+                  </span>
+                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-primary">
+                    {STRICTNESS[rules.proofStrictness]}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[0.875rem] text-muted-foreground">
+                  {CHARACTER[phase]} <span className="text-foreground/70">{fails}.</span>
+                </p>
+              </dd>
             </div>
           );
         })}

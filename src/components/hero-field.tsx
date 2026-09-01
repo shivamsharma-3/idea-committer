@@ -58,7 +58,18 @@ function buildLattice(): Vec3[] {
   return points;
 }
 
-export function HeroField({ className }: { className?: string }) {
+export function HeroField({
+  className,
+  /**
+   * Multiplies the line and node alpha. The lattice was originally drawn to
+   * sit far behind a full-width hero; inside the smaller CTA panel it needs
+   * more weight to read at all.
+   */
+  intensity = 1,
+}: {
+  className?: string;
+  intensity?: number;
+}) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
 
   React.useEffect(() => {
@@ -205,7 +216,7 @@ export function HeroField({ className }: { className?: string }) {
         const nearness = (pa.scale + pb.scale) / 2;
 
         // Depth fade. Anything behind the origin is barely there.
-        const alpha = Math.max(0, (nearness - 0.62) * 0.5);
+        const alpha = Math.max(0, (nearness - 0.62) * 0.5) * intensity;
         if (alpha < 0.004) continue;
 
         context!.strokeStyle = `hsl(${inkColor} / ${alpha.toFixed(3)})`;
@@ -223,7 +234,7 @@ export function HeroField({ className }: { className?: string }) {
 
       for (const { index } of nodeOrder) {
         const p = projected[index]!;
-        const alpha = Math.max(0, (p.scale - 0.6) * 0.85);
+        const alpha = Math.max(0, (p.scale - 0.6) * 0.85) * intensity;
         if (alpha < 0.01) continue;
 
         // A few nodes carry the accent colour, so the scene is not monochrome
@@ -247,7 +258,7 @@ export function HeroField({ className }: { className?: string }) {
       visibility.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
     };
-  }, []);
+  }, [intensity]);
 
   return (
     <canvas
