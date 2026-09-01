@@ -140,8 +140,17 @@ export default async function LandingPage() {
               className="enter lg:col-span-5"
               style={{ '--reveal-delay': '200ms' } as React.CSSProperties}
             >
+              {/*
+                30rem tall, which is the footprint the lattice was drawn at -
+                the projection scales off min(width, height), so anything
+                smaller shrinks the structure itself rather than cropping it.
+                The negative inline margin lets it overflow its own column on
+                both sides at that size instead of being squeezed to fit; at
+                the widest breakpoint it still lands well inside the section,
+                so nothing is cut off by the frame.
+              */}
               <div
-                className="pointer-events-none relative mx-auto hidden h-[19rem] w-full max-w-[24rem] lg:block"
+                className="pointer-events-none relative -mx-16 hidden h-[30rem] lg:block"
                 aria-hidden
               >
                 {/*
@@ -149,20 +158,15 @@ export default async function LandingPage() {
                   over it. The scrim only worked against a flat ground - here
                   there is a mesh gradient behind it, and in dark mode it
                   painted a visible disc. Masking fades the wireframe into
-                  whatever is actually back there.
+                  whatever is actually back there. Held wide and soft so it
+                  feathers the outer nodes without clipping the structure.
                 */}
-                <div className="absolute inset-0 [-webkit-mask-image:radial-gradient(circle_at_center,black_54%,transparent_88%)] [mask-image:radial-gradient(circle_at_center,black_54%,transparent_88%)]">
-                  {/*
-                    The lattice was drawn to sit far behind a full-width hero,
-                    where its depth fade left the near links at about 0.44
-                    alpha. In this smaller masked box it needs the weight back
-                    to read as a structure at all.
-                  */}
-                  <HeroField intensity={1.4} />
+                <div className="absolute inset-0 [-webkit-mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)] [mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)]">
+                  <HeroField />
                 </div>
               </div>
 
-              <div className="lg:mt-6">
+              <div className="lg:-mt-10">
                 <Link
                   href="/ideas"
                   className="cta block-ink flex w-full items-center justify-between px-6 py-4"
