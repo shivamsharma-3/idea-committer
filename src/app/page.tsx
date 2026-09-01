@@ -86,6 +86,21 @@ export default async function LandingPage() {
       <section className="relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
 
+        {/*
+          The lattice sits behind the hero as a background layer, pulled in
+          from the right edge so the whole form stays inside the frame rather
+          than being cropped by it. Decorative and aria-hidden: the headline
+          never depends on it.
+        */}
+        <div
+          className="pointer-events-none absolute -top-[4%] right-[2%] hidden h-[30rem] w-[30rem] opacity-[0.62] lg:block xl:right-[6%] dark:opacity-45"
+          aria-hidden
+        >
+          <HeroField />
+          {/* Feathers the lattice into the page instead of cutting it off. */}
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_36%,hsl(var(--background))_78%)]" />
+        </div>
+
         <div className="relative mx-auto w-full max-w-measure px-6 pb-20 pt-20 sm:pb-28 sm:pt-28">
           <p className="eyebrow enter">A commitment device, not a to-do list</p>
 
@@ -97,7 +112,7 @@ export default async function LandingPage() {
           </h1>
 
           <div
-            className="enter mt-12 grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-center"
+            className="enter mt-12 grid max-w-[54rem] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] md:items-end"
             style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
           >
             <p className="max-w-[42ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
@@ -105,28 +120,16 @@ export default async function LandingPage() {
               unlocks.
             </p>
 
-            {/*
-              The lattice is contained inside the CTA panel rather than bleeding
-              off the page edge. It sits behind the button, clipped to the
-              panel, so it reads as depth belonging to the action instead of a
-              decoration escaping the frame.
-            */}
-            <div className="relative isolate flex min-h-[15rem] flex-col justify-end overflow-hidden rounded-2xl border border-border/70 bg-card/30 p-6 backdrop-blur-[2px]">
-              {/* The lattice lives inside the panel, clipped by it, so it
-                  reads as depth belonging to the action rather than as
-                  decoration escaping off the page edge. */}
-              <div className="pointer-events-none absolute inset-0 -z-10 scale-[1.45] opacity-90 dark:opacity-70">
-                <HeroField intensity={2.6} />
-              </div>
-              <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_38%,transparent_58%,hsl(var(--card)/0.55)_100%)]" />
-
-              <Link href="/ideas" className="cta block-ink flex items-center justify-between px-6 py-4">
+            <div>
+              <Link
+                href="/ideas"
+                className="cta block-ink flex w-full items-center justify-between px-6 py-4"
+              >
                 <span className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]">
                   Start with an idea
                 </span>
                 <ArrowRight className="size-4" data-arrow />
               </Link>
-
               <p className="mt-3 text-center font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
                 Free · No account needed
               </p>
