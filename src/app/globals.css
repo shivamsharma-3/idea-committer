@@ -383,16 +383,6 @@
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
-  /*
-    `.stagger` itself is inert. The animation lives under `.in-view` in the
-    scroll choreography block at the foot of this file - see the note there
-    for why it is transform-only and why it must not run at mount.
-
-    It used to be defined here as `fade-up` with a `both` fill and no trigger,
-    which meant six cells animated from opacity 0 while still four screens
-    below the fold, and stayed invisible on any path where the timeline did
-    not advance.
-  */
 }
 
 /* ---------------------------------------------------------------------------
@@ -922,83 +912,5 @@
     .in-view .rise {
       animation: none;
     }
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   SCROLL CHOREOGRAPHY
-   ---------------------------------------------------------------------------
-   The bigger entrance moves, all driven by `.in-view` from <InView>.
-
-   Every one of these is transform-only, and that is a hard constraint rather
-   than a stylistic one. The obvious way to write a heading reveal is a
-   clip-path wipe or a translate inside an overflow-hidden wrapper - both of
-   which render the text INVISIBLE at 0%. Any path where the class lands but
-   the animation never advances then leaves a blank page, which is a failure
-   this project has already paid for once. A transform frozen at 0% leaves the
-   heading tilted and sitting low: odd-looking, completely readable.
-
-   The tradeoff is that nothing here can fade. That is fine - the motion is
-   doing the work.
-   --------------------------------------------------------------------------- */
-
-@layer components {
-  /*
-    Headings hinge up into place around their own bottom edge, like a card
-    being stood upright. The perspective is on the element itself so it does
-    not need a 3D parent, and the low origin is what makes it read as hinging
-    rather than as a flat skew.
-  */
-  .hinge-in {
-    transform-origin: 50% 100%;
-  }
-
-  .in-view .hinge-in {
-    animation: hinge-up 1s var(--ease-out-expo) both;
-  }
-
-  /* The section rule drawing itself across to the right edge. */
-  .rule-draw {
-    transform-origin: left center;
-  }
-
-  .in-view .rule-draw {
-    animation: rule-across 1.2s var(--ease-out-expo) both;
-  }
-
-  /*
-    Children of a `.stagger` come in one after another. The index is passed as
-    `--i` from the markup, so the delay is arithmetic rather than a pile of
-    nth-child rules.
-  */
-  .in-view .stagger > * {
-    animation: slide-up var(--dur-slower) var(--ease-out-expo) both;
-    animation-delay: calc(var(--stagger-step, 65ms) * var(--i, 0));
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .in-view .hinge-in,
-    .in-view .rule-draw,
-    .in-view .stagger > * {
-      animation: none;
-    }
-  }
-}
-
-@keyframes hinge-up {
-  from {
-    transform: perspective(1000px) rotateX(-38deg) translate3d(0, 26px, 0);
-  }
-  to {
-    transform: perspective(1000px) rotateX(0deg) translate3d(0, 0, 0);
-  }
-}
-
-@keyframes rule-across {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }

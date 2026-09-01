@@ -3,6 +3,7 @@ import { ArrowRight, Ban, Eye, Layers, ShieldCheck, Sparkles, Timer } from 'luci
 import { loadStats } from '@/lib/stats';
 import { prisma } from '@/lib/prisma';
 import { HeroField } from '@/components/hero-field';
+import { ScrollObject } from '@/components/scroll-object';
 import { LiveCount } from '@/components/marketing/live-count';
 import { PhaseCurve } from '@/components/marketing/phase-curve';
 import { SampleTask } from '@/components/marketing/sample-task';
@@ -100,7 +101,15 @@ export default async function LandingPage() {
   const [stats, ideaCount] = await Promise.all([loadStats(), loadIdeaCount()]);
 
   return (
-    <div>
+    <div className="relative">
+      {/*
+        Travels the length of the page on scroll, behind everything. First in
+        the document so that every section paints over it - the sections are
+        positioned but carry no z-index of their own, so paint order here is
+        document order.
+      */}
+      <ScrollObject />
+
       {/* ================= HERO ================= */}
       <section className="relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
@@ -285,11 +294,10 @@ export default async function LandingPage() {
         lede="Most of these are things a habit app could ship tomorrow and never does, because every one of them makes the product harder to enjoy."
         wide
       >
-        <div className="stagger grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-          {DIFFERENCES.map((item, index) => (
+        <div className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+          {DIFFERENCES.map((item) => (
             <div
               key={item.label}
-              style={{ '--i': index } as React.CSSProperties}
               className="bg-card p-6 transition-colors duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-muted/50"
             >
               <span className={`grid size-9 place-items-center rounded-full ${item.tone}`}>

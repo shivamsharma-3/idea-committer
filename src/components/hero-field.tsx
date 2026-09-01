@@ -127,20 +127,6 @@ export function HeroField({
     }
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
-    // Scroll position, smoothed the same way. This turns the lattice on its
-    // vertical axis as the page moves, so it reads as attached to the document
-    // rather than as a loop playing on top of it. Small coefficient - it is a
-    // turn, not a spin.
-    let scroll = 0;
-    let easedScroll = 0;
-
-    function onScroll() {
-      scroll = window.scrollY;
-    }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    easedScroll = scroll;
-
     // Only paint while actually on screen and in a visible tab.
     let onScreen = true;
     const visibility = new IntersectionObserver(
@@ -180,10 +166,9 @@ export function HeroField({
 
       eased.x += (pointer.x - eased.x) * 0.045;
       eased.y += (pointer.y - eased.y) * 0.045;
-      easedScroll += (scroll - easedScroll) * 0.08;
 
-      const yaw = angle + eased.x * 0.32 + easedScroll * 0.0014;
-      const pitch = -0.18 + eased.y * 0.2 + easedScroll * 0.0003;
+      const yaw = angle + eased.x * 0.32;
+      const pitch = -0.18 + eased.y * 0.2;
 
       const cosY = Math.cos(yaw);
       const sinY = Math.sin(yaw);
@@ -268,14 +253,17 @@ export function HeroField({
       }
     }
 
-    frame = requestAnimationFrame(draw);
+    // Painted once synchronously rather than waiting on the first animation
+    // frame, so the lattice is on screen at first paint instead of appearing
+    // a frame or two later. draw() schedules the next frame itself, so this
+    // also starts the loop.
+    draw(performance.now());
 
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       visibility.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('scroll', onScroll);
     };
   }, [intensity]);
 
