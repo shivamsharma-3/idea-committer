@@ -176,9 +176,14 @@ export default async function LandingPage() {
                 </div>
               </div>
 
-              {/* Sized to its label rather than stretched across the column,
-                  to match the weight of the copy it sits beside. */}
-              <div className="lg:-mt-4">
+              {/*
+                Sized to its label rather than stretched across the column, and
+                centred under the object rather than pinned to the column's
+                left edge. The object's box carries a symmetric negative inline
+                margin, so the column's centre line is also the object's - the
+                button and the note below it sit on that axis.
+              */}
+              <div className="lg:-mt-4 lg:flex lg:flex-col lg:items-center">
                 <Link
                   href="/ideas"
                   className="cta block-ink inline-flex items-center gap-6 border border-transparent px-6 py-3.5"
@@ -192,7 +197,7 @@ export default async function LandingPage() {
                   </span>
                   <ArrowRight className="size-4" data-arrow />
                 </Link>
-                <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground lg:text-center">
                   Free · No account needed
                 </p>
               </div>
