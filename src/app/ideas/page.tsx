@@ -55,17 +55,38 @@ export default async function IdeasPage() {
   const { ideas, total } = await loadFirstPage();
 
   return (
-    <div className="mx-auto w-full max-w-measure">
-      <section className="relative isolate overflow-hidden border-b px-5 py-16 sm:px-8 sm:py-20"><div className="mesh grain pointer-events-none absolute inset-0 -z-10" />
-        <p className="eyebrow">The library</p>
-        <h1 className="display mt-5 text-[clamp(2.25rem,7vw,4.5rem)]">Pick <span className="text-rich">one thing</span></h1>
-        <p className="mt-6 max-w-[46ch] text-[1rem] leading-relaxed text-muted-foreground">
-          Everything here is buildable by one person and finishable. Pick one, have one
-          generated, or bring your own.
-        </p>
+    <div>
+      {/*
+        Full-bleed, with the measure applied to the content inside rather than
+        to the section. The whole page used to sit in one max-w-measure
+        wrapper, which meant the mesh ended in a hard vertical edge down each
+        side - two lines running the height of the hero with plain background
+        beyond them. A background gradient has to reach the viewport edge or
+        not be there at all.
+      */}
+      <section className="relative isolate overflow-hidden">
+        <div className="mesh grain pointer-events-none absolute inset-0 -z-10" />
+
+        {/*
+          And it fades out at the bottom rather than stopping on a border. The
+          hairline was the horizontal half of the same problem: a visible seam
+          where the gradient ran out.
+        */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-b from-transparent to-background" />
+
+        <div className="mx-auto w-full max-w-measure px-5 py-16 sm:px-8 sm:py-20">
+          <p className="eyebrow">The library</p>
+          <h1 className="display mt-5 text-[clamp(2.25rem,7vw,4.5rem)]">
+            Pick <span className="text-rich">one thing</span>
+          </h1>
+          <p className="mt-6 max-w-[46ch] text-[1rem] leading-relaxed text-muted-foreground">
+            Everything here is buildable by one person and finishable. Pick one, have one
+            generated, or bring your own.
+          </p>
+        </div>
       </section>
 
-      <section className="px-5 py-12 sm:px-8">
+      <section className="mx-auto w-full max-w-measure px-5 py-12 sm:px-8">
         <HomeTabs initialIdeas={ideas} initialTotal={total} />
       </section>
     </div>
