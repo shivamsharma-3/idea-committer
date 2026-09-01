@@ -58,6 +58,7 @@ export function IdeaCard({
 
   return (
     <article className="card-rich flex h-full flex-col p-5">
+      <span className="tilt-sheen" aria-hidden />
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="rounded-full bg-primary/12 px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-primary">
           {CATEGORY_LABEL[idea.category]}
@@ -67,7 +68,7 @@ export function IdeaCard({
         </span>
       </div>
 
-      <h3 className="display-lower mt-3 text-[1.125rem]">{idea.name}</h3>
+      <h3 className="display-lower tilt-lift mt-3 text-[1.1875rem]">{idea.name}</h3>
       <p className="mt-1.5 text-[0.875rem] leading-relaxed text-muted-foreground">
         {idea.description}
       </p>

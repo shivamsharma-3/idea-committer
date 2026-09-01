@@ -40,7 +40,7 @@ export default async function DashboardPage() {
     );
 
     return (
-      <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-16 sm:px-6">
+      <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6">
         <h1 className="display text-[clamp(2rem,6vw,3rem)]">Your sprint ended early.</h1>
         <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
           You cannot start a new sprint until{' '}
@@ -76,7 +76,7 @@ export default async function DashboardPage() {
   // ---- Setup started but never launched ------------------------------------
   if (!sprint && draft) {
     return (
-      <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-16 sm:px-6">
+      <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6">
         <h1 className="display text-[clamp(2rem,6vw,3rem)]">You stopped partway through setup.</h1>
         <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
           Your answers are saved. You left off at step {draft.setupStep} of 5.
@@ -91,7 +91,7 @@ export default async function DashboardPage() {
   // ---- Nothing running -----------------------------------------------------
   if (!sprint) {
     return (
-      <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-16 sm:px-6">
+      <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6">
         <h1 className="display text-[clamp(2rem,6vw,3rem)]">No sprint running.</h1>
         <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
           Pick something to build and we will turn it into a day-by-day plan.
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
   // ---- Launched, plan not generated yet ------------------------------------
   if (!sprint.plan) {
     return (
-      <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-16 sm:px-6">
+      <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6">
         <h1 className="display text-[clamp(2rem,6vw,3rem)]">Your plan is not built yet.</h1>
         <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
           Your sprint is set up and waiting on its execution plan.
@@ -126,7 +126,7 @@ export default async function DashboardPage() {
 
   // ---- Running -------------------------------------------------------------
   return (
-    <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-12 sm:px-6">
+    <div className="mx-auto w-full max-w-measure px-4 py-12 sm:px-6">
       <p className="eyebrow">{PHASE_LABEL[sprint.currentPhase]}</p>
       <h1 className="display-lower mt-4 max-w-[30ch] text-[clamp(1.5rem,4vw,2.25rem)]">{sprint.commitment}</h1>
       <p className="stat mt-5 text-[0.8125rem] text-muted-foreground">

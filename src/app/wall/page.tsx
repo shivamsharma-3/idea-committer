@@ -51,7 +51,7 @@ export default async function WallPage({
   const quitRate = total > 0 ? Math.round((quit / total) * 100) : null;
 
   return (
-    <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-14 sm:px-6">
+    <div className="mx-auto w-full max-w-measure px-4 py-14 sm:px-6">
       <p className="eyebrow">The record</p>
       <h1 className="display mt-5 text-[clamp(2.5rem,8vw,5rem)]">The wall</h1>
       <p className="mt-4 max-w-[40rem] text-[0.9375rem] leading-relaxed text-muted-foreground">

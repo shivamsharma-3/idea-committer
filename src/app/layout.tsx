@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { Archivo, Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 import { Measurement } from '@/components/measurement';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { env } from '@/lib/env';
 import './globals.css';
 
 /*
- * Three faces, each with one job:
- *   Archivo   display and headings, heavy and tight
- *   Inter     running text
- *   JetBrains every figure, label and piece of data
+ * Three faces:
+ *   Newsreader  the serif display. Warm, editorial, the voice of the product.
+ *   Inter       running text.
+ *   JetBrains   every figure, label and deadline.
  *
- * The mono is not decorative. Quit rates, day counts, scores and deadlines
- * are the substance of this product, and setting them in tabular monospace is
- * what stops them reading as marketing copy.
+ * The mono is the one addition to the original editorial pairing. Quit rates,
+ * day counts and scores are the substance here, and setting them in tabular
+ * monospace is what stops them reading as marketing copy.
  */
 const sans = Inter({
   subsets: ['latin'],
@@ -22,11 +22,11 @@ const sans = Inter({
   display: 'swap',
 });
 
-const display = Archivo({
+const serif = Newsreader({
   subsets: ['latin'],
-  variable: '--font-display',
+  variable: '--font-serif',
   display: 'swap',
-  weight: ['600', '700', '800'],
+  style: ['normal', 'italic'],
 });
 
 const mono = JetBrains_Mono({
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#faf8f5' },
-    { media: '(prefers-color-scheme: dark)', color: '#131211' },
+    { media: '(prefers-color-scheme: dark)', color: '#16150f' },
   ],
 };
 
@@ -75,10 +75,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${display.variable} ${mono.variable}`}
+      className={`${sans.variable} ${serif.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       <head>
+        {/*
+          Theme resolved before paint so a dark-mode visitor never sees a white
+          flash. Inline because it must run before React hydrates.
+        */}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem('ic-theme');var d=window.matchMedia('(prefers-color-scheme: dark)').matches;if(t==='dark'||(!t&&d))document.documentElement.classList.add('dark')}catch(e){}`,
@@ -107,17 +111,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 w-full max-w-[var(--measure)] items-center justify-between px-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-14 w-full max-w-measure items-center justify-between px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          {/* A small mark, so the header is not four words of text. */}
-          <span className="relative grid size-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-bright shadow-glow">
-            <span className="size-2 rounded-[2px] bg-primary-foreground transition-transform duration-300 group-hover:rotate-45" />
+          {/* A small seal. Gives the wordmark something to sit against. */}
+          <span className="grid size-7 place-items-center rounded-full border border-primary/30 bg-primary/10">
+            <span className="size-2 rounded-full bg-primary transition-transform duration-300 group-hover:scale-125" />
           </span>
-          <span className="display text-[0.9375rem] leading-none">Idea Committer</span>
+          <span className="display text-[1.0625rem] leading-none">Idea Committer</span>
         </Link>
 
-        <nav className="flex items-center gap-6 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground">
+        <nav className="flex items-center gap-6 text-[0.8125rem] text-muted-foreground">
           <Link href="/ideas" className="link-reveal hidden sm:inline">
             Ideas
           </Link>
@@ -136,14 +140,14 @@ function SiteHeader() {
 
 function SiteFooter() {
   return (
-    <footer className="relative isolate overflow-hidden border-t bg-surface-sunken/60">
-      <div className="mesh grain pointer-events-none absolute inset-0 -z-10 opacity-70" />
-      <div className="mx-auto w-full max-w-[var(--measure)] px-5 sm:px-8">
-        <div className="grid gap-8 py-14 sm:grid-cols-[1fr_auto]">
+    <footer className="relative mt-24 overflow-hidden border-t border-border/60">
+      <div className="mesh pointer-events-none absolute inset-0 opacity-70" />
+      <div className="relative mx-auto w-full max-w-measure px-6">
+        <div className="grid gap-10 py-14 sm:grid-cols-[1fr_auto]">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-bright">
-                <span className="size-2 rounded-[2px] bg-primary-foreground" />
+              <span className="grid size-7 place-items-center rounded-full border border-primary/30 bg-primary/10">
+                <span className="size-2 rounded-full bg-primary" />
               </span>
               <p className="display text-[1.25rem] leading-none">Idea Committer</p>
             </div>
@@ -152,7 +156,7 @@ function SiteFooter() {
             </p>
           </div>
 
-          <nav className="flex flex-wrap gap-x-8 gap-y-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground sm:justify-end">
+          <nav className="flex flex-wrap gap-x-8 gap-y-2 text-[0.8125rem] text-muted-foreground sm:justify-end">
             <Link href="/ideas" className="link-reveal">
               Ideas
             </Link>
@@ -171,7 +175,7 @@ function SiteFooter() {
           </nav>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t py-5">
+        <div className="flex flex-wrap items-center gap-x-7 gap-y-2 border-t border-border/60 py-5">
           {['No ads', 'No data selling', 'Private by default'].map((claim) => (
             <span
               key={claim}

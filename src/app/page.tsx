@@ -2,12 +2,11 @@ import Link from 'next/link';
 import { ArrowRight, Ban, Eye, Layers, ShieldCheck, Sparkles, Timer } from 'lucide-react';
 import { loadStats } from '@/lib/stats';
 import { prisma } from '@/lib/prisma';
-import { Reveal } from '@/components/ui/reveal';
+import { HeroField } from '@/components/hero-field';
 import { LiveCount } from '@/components/marketing/live-count';
 import { PhaseCurve } from '@/components/marketing/phase-curve';
 import { SampleTask } from '@/components/marketing/sample-task';
 import { FlowDiagram } from '@/components/marketing/flow-diagram';
-import { SprintJourney } from '@/components/three/sprint-journey';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,9 +17,9 @@ export const dynamic = 'force-dynamic';
  * if I sign up, and what does it cost me. Browsing lives at /ideas — a cold
  * visitor should not land in a filter bar.
  *
- * The 3D scene behind the hero is the corridor of days from an actual sprint,
- * missed day included. It is the argument, not decoration, and the page is
- * complete without it on any device that cannot or should not run it.
+ * The editorial ground from the original design, with the empty areas filled:
+ * a live 3D lattice behind the hero, drawn diagrams instead of bullet lists,
+ * and a real generated task shown in device chrome.
  */
 
 async function loadIdeaCount() {
@@ -34,49 +33,41 @@ async function loadIdeaCount() {
 const DIFFERENCES = [
   {
     icon: ShieldCheck,
-    tone: 'primary',
+    tone: 'text-primary bg-primary/10',
     label: 'Proof, not self-report',
     body: 'Most tools take your word for it. Here a task closes when the evidence matches the deliverable, and "I did it" is not evidence.',
   },
   {
     icon: Sparkles,
-    tone: 'indigo',
+    tone: 'text-primary bg-primary/10',
     label: 'The plan is written for you',
     body: 'Not a template. The tasks, tools and resources are generated from your idea, your skills, your budget and your hours.',
   },
   {
     icon: Layers,
-    tone: 'ochre',
+    tone: 'text-ochre bg-ochre/12',
     label: 'It gets harder on purpose',
     body: 'Tone and strictness escalate across four phases. Day two is gentle because you have earned nothing yet. Day thirty is not.',
   },
   {
     icon: Timer,
-    tone: 'moss',
+    tone: 'text-moss bg-moss/12',
     label: 'Three skips, and they are real',
     body: 'Illness, family emergency and mental health are approved instantly, without questions. "Not feeling it" gets a thirty-minute version of the task instead.',
   },
   {
     icon: Ban,
-    tone: 'clay',
+    tone: 'text-clay bg-clay/12',
     label: 'Building stops before the end',
     body: 'The last quarter is acquisition only. No more features. Named communities, exact post titles, real outreach. Shipping without users is not finishing.',
   },
   {
     icon: Eye,
-    tone: 'primary',
+    tone: 'text-primary bg-primary/10',
     label: 'Private unless you choose otherwise',
     body: 'Private is the default. Cohort shows nine other people your status. Public puts it on the internet. You choose before you start, and it cannot change after.',
   },
 ] as const;
-
-const TONE_CLASS: Record<string, string> = {
-  primary: 'bg-primary/12 text-primary',
-  ochre: 'bg-ochre/15 text-ochre',
-  clay: 'bg-clay/15 text-clay',
-  indigo: 'bg-indigo/15 text-indigo',
-  moss: 'bg-moss/15 text-moss',
-};
 
 export default async function LandingPage() {
   const [stats, ideaCount] = await Promise.all([loadStats(), loadIdeaCount()]);
@@ -84,32 +75,33 @@ export default async function LandingPage() {
   return (
     <div>
       {/* ================= HERO ================= */}
-      <section className="relative isolate overflow-hidden">
-        {/* Layer 1: the 3D corridor. Desktop only, reduced-motion safe. */}
-        <SprintJourney className="pointer-events-none absolute inset-0 -z-20 h-full w-full opacity-70 dark:opacity-90" />
+      <section className="relative overflow-hidden">
+        <div className="mesh pointer-events-none absolute inset-0" />
 
-        {/* Layer 2: gradient mesh and grain, so the hero is never flat even
-            where the scene does not run. */}
-        <div className="mesh grain pointer-events-none absolute inset-0 -z-10" />
+        {/* The lattice from the original design, bled off the right edge. */}
+        <div
+          className="pointer-events-none absolute -right-[14%] -top-[8%] hidden h-[40rem] w-[40rem] opacity-[0.62] lg:block dark:opacity-45"
+          aria-hidden
+        >
+          <HeroField />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_32%,hsl(var(--background))_74%)]" />
+        </div>
 
-        {/* Layer 3: a fade so the scene dissolves into the page below it. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-b from-transparent to-background" />
-
-        <div className="mx-auto w-full max-w-[var(--measure)] px-5 pb-20 pt-20 sm:px-8 sm:pb-28 sm:pt-28">
-          <p className="eyebrow reveal">A commitment device, not a to-do list</p>
+        <div className="relative mx-auto w-full max-w-measure px-6 pb-16 pt-20 sm:pb-24 sm:pt-28">
+          <p className="eyebrow enter">A commitment device, not a to-do list</p>
 
           <h1
-            className="display reveal mt-6 max-w-[14ch] text-[clamp(3rem,10vw,7.5rem)]"
+            className="display enter mt-6 max-w-[15ch] text-balance text-[clamp(2.75rem,8vw,5.5rem)] leading-[1.02]"
             style={{ '--reveal-delay': '60ms' } as React.CSSProperties}
           >
             Finish what you <span className="text-rich">keep starting</span>
           </h1>
 
           <div
-            className="reveal mt-10 grid max-w-[62rem] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-end"
+            className="enter mt-10 grid max-w-[58rem] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] md:items-end"
             style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
           >
-            <p className="max-w-[46ch] text-[1.125rem] leading-relaxed text-muted-foreground">
+            <p className="max-w-[46ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
               You do not need more motivation. You need a structure that makes quitting harder
               than continuing. Pick something real to build, get a day-by-day plan with a
               deliverable on every day, and prove each one before the next unlocks.
@@ -120,7 +112,7 @@ export default async function LandingPage() {
                 href="/ideas"
                 className="block-ink group flex w-full items-center justify-between rounded-xl px-6 py-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-float"
               >
-                <span className="font-mono text-[0.8125rem] uppercase tracking-[0.14em]">
+                <span className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]">
                   Start with an idea
                 </span>
                 <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
@@ -134,8 +126,8 @@ export default async function LandingPage() {
       </section>
 
       {/* ================= LIVE NUMBERS ================= */}
-      <section className="border-y bg-surface-sunken/60">
-        <div className="mx-auto grid w-full max-w-[var(--measure)] grid-cols-2 gap-px bg-border px-0 sm:grid-cols-4">
+      <section className="border-y border-border/60 bg-muted/30">
+        <div className="mx-auto grid w-full max-w-measure grid-cols-2 divide-x divide-border/60 sm:grid-cols-4">
           <LiveCount label="Ideas researched" value={ideaCount} accent="primary" />
           <LiveCount label="Sprints started" value={stats.started} />
           <LiveCount label="Completed" value={stats.completed} accent="moss" />
@@ -149,10 +141,10 @@ export default async function LandingPage() {
       </section>
 
       {/* ================= THE PROBLEM ================= */}
-      <Reveal as="section" className="mx-auto w-full max-w-[var(--measure)] px-5 py-20 sm:px-8 sm:py-28">
+      <section className="reveal mx-auto w-full max-w-measure px-6 py-20 sm:py-28">
         <p className="eyebrow">01 — The problem</p>
-        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16">
-          <h2 className="display-lower text-balance text-[clamp(1.875rem,4.5vw,3.25rem)]">
+        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16">
+          <h2 className="display-lower text-balance text-[clamp(1.875rem,4.2vw,3rem)]">
             Abandoning something is not a discipline failure. It is a{' '}
             <span className="text-clay">design failure</span>.
           </h2>
@@ -167,34 +159,31 @@ export default async function LandingPage() {
               anything. A goal tracker believes whatever you type into it. None of them notice
               the week you quietly stopped opening the file.
             </p>
-            <p className="rounded-lg border-l-[3px] border-primary bg-primary/[0.06] p-4 text-foreground">
+            <p className="rounded-xl border-l-2 border-primary bg-primary/[0.05] p-4 text-foreground">
               This one notices on the first day, tells you what it costs, and does not move on
               until the work exists.
             </p>
           </div>
         </div>
-      </Reveal>
+      </section>
 
       {/* ================= HOW IT WORKS ================= */}
-      <Reveal as="section" className="mx-auto w-full max-w-[var(--measure)] px-5 pb-20 sm:px-8 sm:pb-28">
+      <section className="reveal mx-auto w-full max-w-measure px-6 pb-20 sm:pb-28">
         <p className="eyebrow">02 — How it works</p>
-        <h2 className="display mt-6 text-[clamp(2.25rem,6vw,4.5rem)]">Five steps</h2>
+        <h2 className="display mt-5 text-[clamp(2rem,5vw,3.25rem)]">Five steps</h2>
         <div className="mt-10">
           <FlowDiagram />
         </div>
-      </Reveal>
+      </section>
 
       {/* ================= A REAL TASK ================= */}
-      <section className="relative border-y bg-surface-sunken/50">
-        <div className="dotfield pointer-events-none absolute inset-0 opacity-40" />
-        <Reveal
-          as="div"
-          className="relative mx-auto w-full max-w-[var(--measure)] px-5 py-20 sm:px-8 sm:py-28"
-        >
+      <section className="relative border-y border-border/60 bg-muted/25">
+        <div className="dotfield pointer-events-none absolute inset-0 opacity-50" />
+        <div className="reveal relative mx-auto w-full max-w-measure px-6 py-20 sm:py-28">
           <p className="eyebrow">03 — What a day looks like</p>
-          <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+          <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
             <div>
-              <h2 className="display-lower text-[clamp(1.75rem,4vw,2.5rem)]">
+              <h2 className="display-lower text-[clamp(1.75rem,3.6vw,2.375rem)]">
                 Every day is one task with one checkable outcome.
               </h2>
               <p className="mt-5 text-[0.9375rem] leading-relaxed text-muted-foreground">
@@ -203,21 +192,21 @@ export default async function LandingPage() {
                 &ldquo;Landing page looks good&rdquo; would fail that test. This does not.
               </p>
               <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
-                The strip at the top is the sprint so far — fourteen verified, one missed, today
-                in amber, the rest locked.
+                The strip along the top is the sprint so far — fourteen verified, one missed,
+                today in amber, the rest locked.
               </p>
             </div>
             <SampleTask />
           </div>
-        </Reveal>
+        </div>
       </section>
 
       {/* ================= THE PHASES ================= */}
-      <Reveal as="section" className="mx-auto w-full max-w-[var(--measure)] px-5 py-20 sm:px-8 sm:py-28">
+      <section className="reveal mx-auto w-full max-w-measure px-6 py-20 sm:py-28">
         <p className="eyebrow">04 — It escalates</p>
-        <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="mt-8 grid gap-12 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
           <div>
-            <h2 className="display-lower text-[clamp(1.75rem,4vw,2.5rem)]">
+            <h2 className="display-lower text-[clamp(1.75rem,3.6vw,2.375rem)]">
               Gentle at the start. <span className="text-ochre">Blunt at the end.</span>
             </h2>
             <p className="mt-5 text-[0.9375rem] leading-relaxed text-muted-foreground">
@@ -225,45 +214,40 @@ export default async function LandingPage() {
               day thirty is information. Tone, proof strictness and the cost of a missed day all
               scale across four phases.
             </p>
-            <p className="mt-5 rounded-lg border border-primary/25 bg-primary/[0.06] p-4 text-[0.875rem] leading-relaxed">
+            <p className="mt-5 rounded-xl border border-primary/25 bg-primary/[0.05] p-4 text-[0.875rem] leading-relaxed">
               One exception overrides all of it. If you write something that suggests you are
               struggling, every bit of this stops, the sprint pauses, and a person is alerted.
             </p>
           </div>
           <PhaseCurve />
         </div>
-      </Reveal>
+      </section>
 
       {/* ================= DIFFERENCES ================= */}
-      <Reveal as="section" className="mx-auto w-full max-w-[var(--measure)] px-5 pb-20 sm:px-8 sm:pb-28">
+      <section className="reveal mx-auto w-full max-w-measure px-6 pb-20 sm:pb-28">
         <p className="eyebrow">05 — Why this is different</p>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {DIFFERENCES.map((item) => (
             <div key={item.label} className="card-rich p-6">
-              <span
-                className={`grid size-10 place-items-center rounded-lg ${TONE_CLASS[item.tone]}`}
-              >
-                <item.icon className="size-5" />
+              <span className={`grid size-10 place-items-center rounded-full ${item.tone}`}>
+                <item.icon className="size-[1.125rem]" />
               </span>
-              <h3 className="display-lower mt-4 text-[1.0625rem]">{item.label}</h3>
+              <h3 className="display-lower mt-4 text-[1.125rem]">{item.label}</h3>
               <p className="mt-2.5 text-[0.875rem] leading-relaxed text-muted-foreground">
                 {item.body}
               </p>
             </div>
           ))}
         </div>
-      </Reveal>
+      </section>
 
       {/* ================= HONEST ================= */}
-      <section className="relative border-y bg-surface-sunken/50">
-        <Reveal
-          as="div"
-          className="mx-auto w-full max-w-[var(--measure)] px-5 py-20 sm:px-8 sm:py-28"
-        >
+      <section className="relative border-y border-border/60 bg-muted/25">
+        <div className="reveal mx-auto w-full max-w-measure px-6 py-20 sm:py-28">
           <p className="eyebrow">06 — What it costs you</p>
           <div className="mt-8 grid gap-12 lg:grid-cols-2">
             <div className="space-y-5 text-[0.9375rem] leading-relaxed">
-              <p className="display-lower text-[clamp(1.75rem,4vw,2.5rem)]">
+              <p className="display-lower text-[clamp(1.75rem,3.6vw,2.375rem)]">
                 Nothing, in money.
               </p>
               <p className="text-muted-foreground">
@@ -276,7 +260,7 @@ export default async function LandingPage() {
                 you walk away, that is on the record, in your own words, and you cannot start
                 again for ninety days.
               </p>
-              <p className="rounded-lg border-l-[3px] border-clay bg-clay/[0.06] p-4">
+              <p className="rounded-xl border-l-2 border-clay bg-clay/[0.06] p-4">
                 That is the mechanism. It is disclosed in writing before you launch.
               </p>
             </div>
@@ -292,21 +276,21 @@ export default async function LandingPage() {
                   'Any way to hide a quit you already published.',
                 ].map((line) => (
                   <li key={line} className="flex gap-3 text-[0.875rem] leading-relaxed">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-clay" />
+                    <span className="mt-[0.45rem] size-1.5 shrink-0 rounded-full bg-clay" />
                     <span className="text-muted-foreground">{line}</span>
                   </li>
                 ))}
               </ul>
             </div>
           </div>
-        </Reveal>
+        </div>
       </section>
 
       {/* ================= CTA ================= */}
-      <section className="relative isolate overflow-hidden">
-        <div className="mesh grain pointer-events-none absolute inset-0 -z-10" />
-        <div className="mx-auto w-full max-w-[var(--measure)] px-5 py-24 sm:px-8 sm:py-32">
-          <h2 className="display text-[clamp(2.5rem,8vw,6rem)]">
+      <section className="relative overflow-hidden">
+        <div className="mesh pointer-events-none absolute inset-0" />
+        <div className="relative mx-auto w-full max-w-measure px-6 py-24 sm:py-32">
+          <h2 className="display text-[clamp(2.25rem,6.5vw,4.75rem)] leading-[1.02]">
             Pick one thing.
             <br />
             <span className="text-rich">Finish it.</span>
@@ -317,7 +301,7 @@ export default async function LandingPage() {
               href="/ideas"
               className="block-ink group inline-flex items-center justify-between gap-10 rounded-xl px-7 py-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-float"
             >
-              <span className="font-mono text-[0.8125rem] uppercase tracking-[0.14em]">
+              <span className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]">
                 Browse {ideaCount > 0 ? `${ideaCount} researched ideas` : 'the idea library'}
               </span>
               <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
@@ -325,7 +309,7 @@ export default async function LandingPage() {
 
             <Link
               href="/wall"
-              className="inline-flex items-center justify-center gap-3 rounded-xl border px-7 py-5 font-mono text-[0.8125rem] uppercase tracking-[0.14em] transition-colors hover:bg-muted"
+              className="inline-flex items-center justify-center gap-3 rounded-xl border border-border px-7 py-5 font-mono text-[0.8125rem] uppercase tracking-[0.13em] transition-all duration-300 hover:-translate-y-0.5 hover:border-foreground/25 hover:bg-muted"
             >
               See who did not
             </Link>

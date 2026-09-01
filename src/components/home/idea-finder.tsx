@@ -9,6 +9,7 @@ import { getSessionId } from '@/lib/session-id';
 import { REFINEMENT_PROMPT } from '@/lib/ideas';
 import { LoadingPanel } from '@/components/ui/loader';
 import { Reveal } from '@/components/ui/reveal';
+import { Tilt } from '@/components/ui/tilt';
 import { cn } from '@/lib/utils';
 
 /**
@@ -154,7 +155,7 @@ export function IdeaFinder() {
 
   return (
     <div>
-      <div className="card-rich mesh grain p-6 sm:p-8">
+      <div className="card-rich mesh p-6 sm:p-8">
         <h2 className="display-lower text-[1.5rem]">
           Do not know what to build yet?
         </h2>
@@ -209,8 +210,10 @@ export function IdeaFinder() {
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ideas.map((idea, index) => (
-              <Reveal key={idea.name} delay={index * 50}>
-                <IdeaCard idea={idea} onChoose={choose} />
+              <Reveal key={idea.name} delay={index * 60}>
+                <Tilt className="h-full">
+                  <IdeaCard idea={idea} onChoose={choose} />
+                </Tilt>
               </Reveal>
             ))}
           </div>
@@ -221,7 +224,7 @@ export function IdeaFinder() {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-0 backdrop-blur-[3px] sm:items-center sm:p-6"
-          style={{ animation: 'rise-in var(--dur-fast) var(--ease-mech) both' }}
+          style={{ animation: 'fade-in var(--dur-fast) var(--ease-out-quart) both' }}
           onClick={(event) => {
             if (event.target === event.currentTarget) setOpen(false);
           }}
@@ -232,8 +235,8 @@ export function IdeaFinder() {
             aria-modal="true"
             aria-label="Find your idea"
             tabIndex={-1}
-            className="w-full max-w-[34rem] rounded-2xl border bg-card p-6 shadow-deep outline-none sm:p-7"
-            style={{ animation: 'rise-in var(--dur-slow) var(--ease-mech) both' }}
+            className="w-full max-w-[34rem] rounded-2xl border border-border bg-card p-6 shadow-deep outline-none sm:p-7"
+            style={{ animation: 'scale-in var(--dur-slow) var(--ease-spring) both' }}
           >
             <div className="flex items-center justify-between">
               <div className="flex gap-1" aria-hidden>

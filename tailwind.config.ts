@@ -6,6 +6,7 @@ const config: Config = {
   theme: {
     container: { center: true, padding: '1.5rem', screens: { '2xl': '1100px' } },
     extend: {
+      maxWidth: { measure: '72rem' },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
@@ -14,7 +15,6 @@ const config: Config = {
         foreground: 'hsl(var(--foreground))',
         primary: {
           DEFAULT: 'hsl(var(--primary))',
-          bright: 'hsl(var(--primary-bright))',
           foreground: 'hsl(var(--primary-foreground))',
         },
         secondary: {
@@ -33,43 +33,33 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
-        surface: {
-          DEFAULT: 'hsl(var(--surface))',
-          sunken: 'hsl(var(--surface-sunken))',
-        },
-        // The v3 palette. Named by hue so a colour choice in markup reads as
-        // a deliberate pick rather than as "accent-3".
-        ochre: {
-          DEFAULT: 'hsl(var(--ochre))',
-          soft: 'hsl(var(--ochre-soft))',
-        },
-        clay: 'hsl(var(--clay))',
-        indigo: 'hsl(var(--indigo))',
-        moss: 'hsl(var(--moss))',
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
         },
+        // Supporting hues, used for meaning rather than decoration.
+        ochre: 'hsl(var(--ochre))',
+        clay: 'hsl(var(--clay))',
+        moss: 'hsl(var(--moss))',
       },
-      // Square everywhere. Kept as tokens so a future variant can reintroduce
-      // radius in one place rather than across a hundred class names.
       borderRadius: {
-        none: '0',
-        sm: 'var(--radius-sm)',
-        md: 'var(--radius-sm)',
         lg: 'var(--radius)',
-        xl: 'var(--radius)',
-        '2xl': 'var(--radius-lg)',
-        '3xl': 'var(--radius-lg)',
-        full: '9999px',
+        md: 'calc(var(--radius) - 2px)',
+        sm: 'calc(var(--radius) - 4px)',
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        // v2: a heavy grotesque for display, monospace for every figure.
-        display: ['var(--font-display)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-serif)', 'ui-serif', 'Georgia', 'serif'],
+        // Data only: figures, labels, deadlines. Not for prose.
         mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
-      maxWidth: { measure: 'var(--measure)' },
+      keyframes: {
+        'fade-up': {
+          from: { opacity: '0', transform: 'translateY(6px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
+      },
+      animation: { 'fade-up': 'fade-up 0.4s ease-out both' },
     },
   },
   plugins: [require('tailwindcss-animate')],

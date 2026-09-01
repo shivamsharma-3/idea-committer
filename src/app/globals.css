@@ -3,173 +3,118 @@
 @tailwind utilities;
 
 /*
-  DESIGN SYSTEM v3 — "atlas"
-  ---------------------------------------------------------------------------
-  v1 was soft editorial. v2 was Swiss structural. Both were restrained, and
-  restraint on an empty canvas reads as unstyled rather than as minimal: good
-  type sitting on nothing.
+  Design language: paper, ink, and one calm accent.
 
-  v3 keeps the typography and brings back everything else that makes a page
-  feel made — a real palette rather than one muted accent, layered and
-  coloured depth, texture, gradient grounds, illustration, and a WebGL scene
-  on the landing page that is the product's own argument rather than
-  decoration.
-
-  Rule of thumb throughout: no large area is ever flat and empty. If a region
-  has no content it gets a gradient, a texture, an illustration or a rule.
-
-  v1 is on design/v1-editorial, v2 on design/v2-structural.
+  The product is a commitment device with a public record of people who walked
+  away. "Premium" here has to read as precise and expensive, not playful -
+  closer to a Swiss watch catalogue than a startup landing page. So: real
+  depth, real motion, and almost no colour. Every animation is short, eased
+  hard out, and does something informative. Nothing bounces for fun.
 */
 
 @layer base {
   :root {
-    /* ---- Ground -------------------------------------------------------- */
-    --background: 38 34% 97%;
-    --surface: 0 0% 100%;
-    --surface-sunken: 36 26% 94%;
-    --foreground: 25 18% 11%;
+    --background: 40 30% 98%;
+    --foreground: 30 8% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 25 18% 11%;
+    --card-foreground: 30 8% 12%;
 
-    --muted: 36 24% 93%;
-    --muted-foreground: 28 10% 40%;
+    --muted: 38 18% 94%;
+    --muted-foreground: 30 6% 42%;
 
-    --accent: 36 30% 91%;
-    --accent-foreground: 25 18% 15%;
+    --accent: 38 22% 92%;
+    --accent-foreground: 30 8% 16%;
 
-    /* ---- A real palette -------------------------------------------------
-       Five hues that work together, not one accent used at five percent.
-       Teal leads, ochre carries warmth, clay marks risk and cost, indigo adds
-       depth in gradients, moss signals completion. */
-    --primary: 174 52% 26%;
-    --primary-bright: 172 58% 36%;
-    --primary-foreground: 40 40% 98%;
+    /* Deep sage. Primary actions, progress, completion. Used sparingly. */
+    --primary: 166 24% 30%;
+    --primary-foreground: 40 30% 98%;
 
-    --ochre: 33 82% 50%;
-    --ochre-soft: 36 88% 62%;
+    --secondary: 38 18% 94%;
+    --secondary-foreground: 30 8% 20%;
 
-    --clay: 12 64% 52%;
-    --indigo: 250 44% 42%;
-    --moss: 152 44% 34%;
+    --destructive: 8 45% 45%;
+    --destructive-foreground: 40 30% 98%;
 
-    --secondary: 36 24% 93%;
-    --secondary-foreground: 25 18% 18%;
+    --border: 34 14% 88%;
+    --input: 34 14% 88%;
+    --ring: 166 24% 30%;
 
-    --destructive: 8 62% 48%;
-    --destructive-foreground: 40 40% 98%;
+    --radius: 0.75rem;
 
-    --border: 32 20% 87%;
-    --input: 32 20% 85%;
-    --ring: 174 52% 32%;
-
-    /* Soft, not square, not pill. */
-    --radius: 0.875rem;
-    --radius-sm: 0.5rem;
-    --radius-lg: 1.25rem;
-
-    /* ---- Motion --------------------------------------------------------- */
+    /* ---- Motion tokens --------------------------------------------------
+       One easing curve does most of the work: a hard decelerate that starts
+       fast and settles without overshoot. Things should feel like they were
+       already moving before you looked. */
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-    --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    /* The single permitted overshoot, for elements that appear from nothing. */
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
     --dur-fast: 160ms;
-    --dur-base: 280ms;
-    --dur-slow: 520ms;
-    --dur-slower: 900ms;
+    --dur-base: 260ms;
+    --dur-slow: 480ms;
+    --dur-slower: 800ms;
 
-    /* ---- Depth ----------------------------------------------------------
-       Shadows are tinted with the ink hue rather than pure black, which is
-       what stops them looking like a grey smudge on a warm ground. */
-    --shadow-xs: 0 1px 2px hsl(25 30% 20% / 0.05);
+    /* ---- Elevation -------------------------------------------------------
+       Layered rather than single-blur. A real object casts a tight contact
+       shadow and a wide ambient one; one blurry drop shadow reads as cheap. */
     --shadow-sm:
-      0 1px 2px hsl(25 30% 20% / 0.05),
-      0 2px 6px -2px hsl(25 30% 20% / 0.07);
+      0 1px 2px -1px hsl(30 20% 20% / 0.08),
+      0 1px 1px hsl(30 20% 20% / 0.04);
     --shadow-md:
-      0 1px 2px hsl(25 30% 20% / 0.04),
-      0 6px 16px -4px hsl(25 30% 20% / 0.1),
-      0 12px 32px -12px hsl(25 30% 20% / 0.1);
+      0 1px 2px -1px hsl(30 20% 20% / 0.06),
+      0 4px 12px -4px hsl(30 20% 20% / 0.1);
     --shadow-lg:
-      0 2px 4px hsl(25 30% 20% / 0.04),
-      0 12px 28px -8px hsl(25 30% 20% / 0.12),
-      0 32px 64px -24px hsl(25 30% 20% / 0.16);
+      0 1px 2px -1px hsl(30 20% 20% / 0.05),
+      0 8px 20px -8px hsl(30 20% 20% / 0.12),
+      0 24px 48px -24px hsl(30 20% 20% / 0.14);
     --shadow-xl:
-      0 4px 8px hsl(25 30% 20% / 0.05),
-      0 24px 48px -12px hsl(25 30% 20% / 0.16),
-      0 48px 96px -32px hsl(25 30% 20% / 0.22);
+      0 2px 4px -2px hsl(30 20% 20% / 0.06),
+      0 16px 32px -12px hsl(30 20% 20% / 0.14),
+      0 40px 80px -32px hsl(30 20% 20% / 0.2);
 
-    /* Coloured glows, for elements that should feel lit rather than raised. */
-    --glow-primary: 0 0 0 1px hsl(var(--primary) / 0.16), 0 10px 40px -10px hsl(var(--primary) / 0.35);
-    --glow-ochre: 0 0 0 1px hsl(var(--ochre) / 0.2), 0 10px 40px -10px hsl(var(--ochre) / 0.4);
-
-    /* ---- Grounds --------------------------------------------------------
-       Gradient meshes used behind large sections so nothing is ever a flat
-       expanse of one colour. */
-    --mesh-warm:
-      radial-gradient(60rem 40rem at 12% 8%, hsl(var(--ochre) / 0.1), transparent 62%),
-      radial-gradient(50rem 38rem at 88% 22%, hsl(var(--primary) / 0.12), transparent 60%),
-      radial-gradient(46rem 36rem at 60% 96%, hsl(var(--indigo) / 0.08), transparent 62%);
-
-    --measure: 78rem;
+    --glow: 0 0 0 1px hsl(var(--primary) / 0.12), 0 8px 32px -8px hsl(var(--primary) / 0.24);
   }
 
   .dark {
-    /* A blue-black rather than a neutral one. Neutral near-black is the
-       single most common reason a dark theme looks cheap. */
-    --background: 250 22% 6%;
-    --surface: 250 20% 9%;
-    --surface-sunken: 250 24% 5%;
-    --foreground: 40 28% 93%;
+    --background: 30 8% 7%;
+    --foreground: 38 18% 92%;
 
-    --card: 250 20% 9%;
-    --card-foreground: 40 28% 93%;
+    --card: 30 8% 10%;
+    --card-foreground: 38 18% 92%;
 
-    --muted: 250 16% 14%;
-    --muted-foreground: 40 12% 62%;
+    --muted: 30 6% 15%;
+    --muted-foreground: 34 8% 62%;
 
-    --accent: 250 16% 16%;
-    --accent-foreground: 40 28% 93%;
+    --accent: 30 6% 17%;
+    --accent-foreground: 38 18% 92%;
 
-    --primary: 172 56% 48%;
-    --primary-bright: 170 70% 58%;
-    --primary-foreground: 250 24% 7%;
+    --primary: 166 26% 58%;
+    --primary-foreground: 30 8% 9%;
 
-    --ochre: 36 88% 60%;
-    --ochre-soft: 40 92% 68%;
+    --secondary: 30 6% 15%;
+    --secondary-foreground: 38 18% 92%;
 
-    --clay: 12 70% 60%;
-    --indigo: 252 62% 66%;
-    --moss: 152 48% 48%;
+    --destructive: 8 45% 55%;
+    --destructive-foreground: 30 8% 10%;
 
-    --secondary: 250 16% 14%;
-    --secondary-foreground: 40 28% 93%;
+    --border: 30 6% 19%;
+    --input: 30 6% 21%;
+    --ring: 166 26% 58%;
 
-    --destructive: 8 70% 62%;
-    --destructive-foreground: 250 24% 7%;
-
-    --border: 250 14% 19%;
-    --input: 250 14% 22%;
-    --ring: 172 56% 52%;
-
-    --shadow-xs: 0 1px 2px hsl(250 40% 2% / 0.5);
-    --shadow-sm: 0 1px 2px hsl(250 40% 2% / 0.5), 0 2px 8px -2px hsl(250 40% 2% / 0.5);
-    --shadow-md:
-      0 2px 8px -2px hsl(250 40% 2% / 0.6),
-      0 12px 32px -12px hsl(250 40% 2% / 0.7);
+    /* Dark surfaces need light from above, not shadow below. */
+    --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.4);
+    --shadow-md: 0 2px 8px -2px hsl(0 0% 0% / 0.5), 0 1px 2px hsl(0 0% 0% / 0.3);
     --shadow-lg:
-      0 12px 28px -8px hsl(250 40% 2% / 0.7),
-      0 32px 64px -24px hsl(250 40% 2% / 0.8);
+      0 8px 24px -8px hsl(0 0% 0% / 0.6),
+      0 24px 48px -24px hsl(0 0% 0% / 0.5);
     --shadow-xl:
-      0 24px 48px -12px hsl(250 40% 2% / 0.8),
-      0 48px 96px -32px hsl(250 40% 2% / 0.9);
+      0 16px 40px -12px hsl(0 0% 0% / 0.7),
+      0 40px 80px -32px hsl(0 0% 0% / 0.6);
 
-    --glow-primary: 0 0 0 1px hsl(var(--primary) / 0.24), 0 10px 48px -8px hsl(var(--primary) / 0.4);
-    --glow-ochre: 0 0 0 1px hsl(var(--ochre) / 0.28), 0 10px 48px -8px hsl(var(--ochre) / 0.42);
-
-    --mesh-warm:
-      radial-gradient(60rem 40rem at 12% 8%, hsl(var(--indigo) / 0.22), transparent 62%),
-      radial-gradient(50rem 38rem at 88% 22%, hsl(var(--primary) / 0.16), transparent 60%),
-      radial-gradient(46rem 36rem at 60% 96%, hsl(var(--ochre) / 0.1), transparent 62%);
+    --glow: 0 0 0 1px hsl(var(--primary) / 0.2), 0 8px 32px -8px hsl(var(--primary) / 0.3);
   }
 
   * {
@@ -178,91 +123,457 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1, 'ss01' 1;
+    font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
     text-rendering: optimizeLegibility;
+    /*
+      `clip`, not `hidden`. Both stop the hero lattice bleeding a horizontal
+      scrollbar, but `hidden` turns body into a scroll container, which breaks
+      position: sticky on the header and hijacks window.scrollTo.
+    */
     overflow-x: clip;
   }
 
-  .tabular-nums,
-  [data-numeric],
-  time,
-  output {
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum' 1;
-  }
-
   :focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 3px;
-    border-radius: var(--radius-sm);
+    @apply outline-none ring-2 ring-ring/60 ring-offset-2 ring-offset-background;
+    transition: box-shadow var(--dur-fast) var(--ease-out-quart);
   }
 
   ::selection {
-    background: hsl(var(--primary) / 0.22);
+    @apply bg-primary/15;
   }
 
+  /* A thin, unobtrusive scrollbar. The default one is the loudest element on
+     most pages and nobody ever designed it. */
   @supports selector(::-webkit-scrollbar) {
     ::-webkit-scrollbar {
-      width: 12px;
-      height: 12px;
+      width: 10px;
+      height: 10px;
     }
     ::-webkit-scrollbar-track {
-      background: hsl(var(--surface-sunken));
+      background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-      background: hsl(var(--primary) / 0.4);
+      background: hsl(var(--foreground) / 0.15);
       border: 3px solid transparent;
       border-radius: 999px;
       background-clip: content-box;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: hsl(var(--primary) / 0.7);
+      background: hsl(var(--foreground) / 0.28);
       background-clip: content-box;
     }
   }
 }
 
 @layer components {
-  /* ---- Type (kept from v2 — this part worked) --------------------------- */
+  /*
+    Sections are separated by a single top rule rather than by cards, so the
+    page reads as one continuous document instead of a tray of boxes.
+  */
+  .hairline {
+    @apply border-t border-border/70;
+  }
+
+  .rule {
+    @apply h-px w-full bg-border/70;
+  }
 
   .display {
-    @apply font-display font-bold uppercase;
-    letter-spacing: -0.035em;
-    line-height: 0.92;
+    @apply font-serif font-normal tracking-[-0.025em];
   }
 
+  .prose-quiet {
+    @apply text-[15px] leading-[1.7] text-muted-foreground;
+  }
+
+  /* ---- Surfaces --------------------------------------------------------- */
+
+  /*
+    A card that behaves like a physical object: a hairline top highlight where
+    light would catch the edge, and layered shadow underneath.
+  */
+  .surface {
+    @apply relative rounded-xl border border-border bg-card;
+    box-shadow: var(--shadow-sm);
+    transition:
+      box-shadow var(--dur-base) var(--ease-out-quart),
+      border-color var(--dur-base) var(--ease-out-quart),
+      transform var(--dur-base) var(--ease-out-quart);
+  }
+
+  .surface::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding-top: 1px;
+    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.6), transparent 40%);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+
+  .dark .surface::before {
+    background: linear-gradient(to bottom, hsl(0 0% 100% / 0.12), transparent 40%);
+  }
+
+  .surface-raised {
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* ---- 3D tilt ---------------------------------------------------------- */
+
+  /*
+    The parent establishes perspective; the child rotates inside it. Split in
+    two so the shadow and the highlight can live on different layers and not
+    inherit the rotation's foreshortening.
+  */
+  .tilt-root {
+    perspective: 1000px;
+    perspective-origin: center;
+  }
+
+  .tilt-body {
+    transform-style: preserve-3d;
+    transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))
+      translateZ(0);
+    transition: transform var(--dur-slow) var(--ease-out-expo);
+    will-change: transform;
+  }
+
+  .tilt-root[data-active='true'] .tilt-body {
+    /* While the pointer is down/over, follow it immediately rather than
+       easing - a lag here feels like input latency, not smoothness. */
+    transition: transform 80ms linear;
+  }
+
+  /* Content that should float above the card face as it tilts. */
+  .tilt-lift {
+    transform: translateZ(28px);
+  }
+
+  /*
+    A soft specular highlight that tracks the pointer. This is what actually
+    sells the 3D; rotation alone reads as a skew.
+  */
+  .tilt-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-base) var(--ease-out-quart);
+    background: radial-gradient(
+      600px circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+      hsl(var(--primary) / 0.09),
+      transparent 42%
+    );
+  }
+
+  .tilt-root:hover .tilt-sheen,
+  .tilt-root:focus-within .tilt-sheen {
+    opacity: 1;
+  }
+
+  /* ---- Text ------------------------------------------------------------- */
+
+  /* Ink-to-slightly-lighter-ink. A coloured gradient on a headline would be
+     the single most dated thing on the page. */
+  .text-gradient {
+    background: linear-gradient(
+      170deg,
+      hsl(var(--foreground)) 30%,
+      hsl(var(--foreground) / 0.62)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* ---- Loading ---------------------------------------------------------- */
+
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+    background: hsl(var(--muted));
+  }
+
+  .shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--foreground) / 0.05),
+      transparent
+    );
+    animation: shimmer 1.8s var(--ease-in-out) infinite;
+  }
+
+  /* An underline that grows from the left on hover, instead of appearing. */
+  .link-underline {
+    position: relative;
+    text-decoration: none;
+  }
+
+  .link-underline::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    height: 1px;
+    width: 100%;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform var(--dur-base) var(--ease-out-expo);
+  }
+
+  .link-underline:hover::after,
+  .link-underline:focus-visible::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .shadow-soft {
+    box-shadow: var(--shadow-md);
+  }
+  .shadow-float {
+    box-shadow: var(--shadow-lg);
+  }
+  .shadow-deep {
+    box-shadow: var(--shadow-xl);
+  }
+  .shadow-glow {
+    box-shadow: var(--glow);
+  }
+
+  /*
+    A very fine noise wash. At 2.5% opacity it is invisible as texture but
+    stops large flat areas from banding, which is the main thing that makes a
+    minimal page look cheap on a wide gamut display.
+  */
+  .grain::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .stagger > * {
+    animation: fade-up var(--dur-slow) var(--ease-out-expo) both;
+  }
+  .stagger > *:nth-child(1) { animation-delay: 0ms; }
+  .stagger > *:nth-child(2) { animation-delay: 60ms; }
+  .stagger > *:nth-child(3) { animation-delay: 120ms; }
+  .stagger > *:nth-child(4) { animation-delay: 180ms; }
+  .stagger > *:nth-child(5) { animation-delay: 240ms; }
+  .stagger > *:nth-child(6) { animation-delay: 300ms; }
+}
+
+/* ---------------------------------------------------------------------------
+   Keyframes
+   --------------------------------------------------------------------------- */
+
+/* Transform only. See the note on .reveal for why opacity is excluded. */
+@keyframes slide-up {
+  from { transform: translate3d(0, 16px, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+/* Used by the loader: a slow orbit that never quite repeats visibly. */
+@keyframes orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.35; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* Draws an SVG stroke on. Pairs with pathLength="1". */
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes progress-indeterminate {
+  0% { transform: translateX(-100%) scaleX(0.4); }
+  50% { transform: translateX(0%) scaleX(0.7); }
+  100% { transform: translateX(100%) scaleX(0.4); }
+}
+
+/* ---------------------------------------------------------------------------
+   Reduced motion. Not a downgrade path - an equally finished one.
+   --------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  /* Tilt is decorative and disorienting for anyone who asked for less motion,
+     so it is removed outright rather than merely sped up. */
+  .tilt-body {
+    transform: none !important;
+  }
+  .tilt-sheen {
+    display: none;
+  }
+}
+
+/* The sprint report prints cleanly straight from the browser. */
+@media print {
+  .no-print,
+  .grain::after {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   UPGRADE LAYER
+   ---------------------------------------------------------------------------
+   Everything below is added on top of the editorial base above, not instead
+   of it. The base was right; what it lacked was content in the empty areas
+   and any use of colour beyond one sage accent.
+
+   Three additions:
+     1. Monospace for data. Quit rates, day counts and scores are the
+        substance of this product and reading them in body text wastes them.
+     2. Two supporting hues. Ochre for the acquisition phase and warmth, clay
+        for cost and risk. Still a restrained palette — sage still leads.
+     3. Grounds and illustration helpers, so no large region is ever a flat
+        empty rectangle.
+   --------------------------------------------------------------------------- */
+
+@layer base {
+  :root {
+    /* Supporting hues. Used for meaning, never for decoration: ochre marks
+       the acquisition phase and anything time-pressured, clay marks cost,
+       risk and the wall. */
+    --ochre: 32 74% 46%;
+    --clay: 12 54% 48%;
+    --moss: 156 38% 34%;
+
+    /* A warm wash for large sections. Extremely low opacity by design — the
+       paper ground should still read as paper. */
+    --mesh-warm:
+      radial-gradient(48rem 32rem at 8% 0%, hsl(var(--ochre) / 0.07), transparent 60%),
+      radial-gradient(42rem 30rem at 92% 18%, hsl(var(--primary) / 0.09), transparent 58%);
+  }
+
+  .dark {
+    --ochre: 36 82% 60%;
+    --clay: 12 62% 60%;
+    --moss: 156 42% 50%;
+
+    --mesh-warm:
+      radial-gradient(48rem 32rem at 8% 0%, hsl(var(--ochre) / 0.09), transparent 60%),
+      radial-gradient(42rem 30rem at 92% 18%, hsl(var(--primary) / 0.14), transparent 58%);
+  }
+}
+
+@layer components {
+  /* ---- Type ------------------------------------------------------------- */
+
+  /* The serif display, in sentence case rather than caps. */
   .display-lower {
-    @apply font-display font-bold;
-    letter-spacing: -0.03em;
-    line-height: 1;
-    text-transform: none;
+    @apply font-serif font-normal tracking-[-0.025em];
+    line-height: 1.05;
   }
 
+  /* Section label. Sage rather than grey, so sections announce themselves. */
   .eyebrow {
-    @apply font-mono text-[0.6875rem] uppercase tracking-[0.16em];
-    color: hsl(var(--primary));
+    @apply font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-primary;
   }
 
   .eyebrow-muted {
     @apply font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground;
   }
 
+  /* Every figure in the product. */
   .stat {
     @apply font-mono font-medium tabular-nums;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
   }
 
-  /* Headline that carries the palette rather than sitting in flat ink. */
+  /* A headline that carries the accent instead of sitting in flat ink. */
   .text-rich {
     background: linear-gradient(
-      118deg,
-      hsl(var(--foreground)) 18%,
-      hsl(var(--primary)) 58%,
-      hsl(var(--indigo)) 92%
+      165deg,
+      hsl(var(--foreground)) 34%,
+      hsl(var(--primary)) 96%
     );
     -webkit-background-clip: text;
     background-clip: text;
@@ -275,42 +586,21 @@
     background-image: var(--mesh-warm);
   }
 
-  /* Fine paper grain. Kills banding on large gradient areas, which is the
-     main thing that makes a big coloured ground look cheap. */
-  .grain::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.035;
-    mix-blend-mode: multiply;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  .dark .grain::after {
-    mix-blend-mode: screen;
-    opacity: 0.05;
-  }
-
-  /* A faint dotted field, for sections that would otherwise be blank. */
+  /* Faint dot field for regions that would otherwise be blank paper. */
   .dotfield {
-    background-image: radial-gradient(hsl(var(--foreground) / 0.11) 1px, transparent 1px);
+    background-image: radial-gradient(hsl(var(--foreground) / 0.08) 1px, transparent 1px);
     background-size: 22px 22px;
   }
 
   /* ---- Surfaces --------------------------------------------------------- */
 
+  /* The editorial card: same physical treatment as .surface, plus a lit top
+     edge on hover so it responds to the pointer. */
   .card-rich {
-    @apply relative overflow-hidden rounded-[var(--radius)] border bg-card;
-    box-shadow: var(--shadow-sm);
-    transition:
-      box-shadow var(--dur-base) var(--ease-out-quart),
-      border-color var(--dur-base) var(--ease-out-quart),
-      transform var(--dur-base) var(--ease-out-quart);
+    @apply surface overflow-hidden;
   }
 
-  /* The lit top edge. One line, and the card stops looking like a rectangle. */
-  .card-rich::before {
+  .card-rich::after {
     content: '';
     position: absolute;
     inset-inline: 0;
@@ -319,78 +609,61 @@
     background: linear-gradient(
       90deg,
       transparent,
-      hsl(var(--primary) / 0.5),
+      hsl(var(--primary) / 0.55),
       hsl(var(--ochre) / 0.4),
       transparent
     );
     opacity: 0;
     transition: opacity var(--dur-base) var(--ease-out-quart);
+    pointer-events: none;
   }
 
   .card-rich:hover {
     box-shadow: var(--shadow-lg);
-    border-color: hsl(var(--primary) / 0.4);
-    transform: translateY(-3px);
+    border-color: hsl(var(--primary) / 0.32);
+    transform: translateY(-2px);
   }
 
-  .card-rich:hover::before {
+  .card-rich:hover::after {
     opacity: 1;
   }
 
-  /* Frosted panel, for anything overlaying the 3D scene. */
-  .glass {
-    background: hsl(var(--surface) / 0.72);
-    backdrop-filter: blur(18px) saturate(1.35);
-    -webkit-backdrop-filter: blur(18px) saturate(1.35);
-    border: 1px solid hsl(var(--foreground) / 0.09);
-    box-shadow: var(--shadow-lg);
-  }
-
-  .dark .glass {
-    background: hsl(var(--surface) / 0.6);
-    border-color: hsl(0 0% 100% / 0.09);
-  }
-
-  /* Solid ink block, for the one primary action per screen. */
-  .block-ink {
-    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-bright)));
-    color: hsl(var(--primary-foreground));
-    box-shadow: var(--glow-primary);
-  }
-
-  /* ---- Illustration helpers --------------------------------------------- */
-
-  /* Device chrome for product screenshots, so a UI shot reads as a product
-     rather than as a stray image. */
+  /* Device chrome, so a UI screenshot reads as a product rather than as a
+     stray block of text on the page. */
   .device {
-    @apply relative overflow-hidden rounded-[var(--radius-lg)] border;
-    background: hsl(var(--surface));
+    @apply relative overflow-hidden rounded-xl border border-border bg-card;
     box-shadow: var(--shadow-xl);
   }
 
   .device-bar {
-    @apply flex items-center gap-1.5 border-b px-4 py-2.5;
+    @apply flex items-center gap-1.5 border-b border-border px-4 py-2.5;
     background: hsl(var(--muted));
   }
 
   .device-dot {
     @apply size-2.5 rounded-full;
-    background: hsl(var(--foreground) / 0.18);
+    background: hsl(var(--foreground) / 0.16);
   }
 
-  /* A numbered marker used down the left of ordered lists. */
+  /* Numbered marker for ordered lists and diagrams. */
   .marker {
-    @apply grid size-9 shrink-0 place-items-center rounded-full font-mono text-[0.75rem] font-medium;
-    background: hsl(var(--primary) / 0.12);
+    @apply grid size-9 shrink-0 place-items-center rounded-full font-mono text-[0.75rem];
+    background: hsl(var(--primary) / 0.1);
     color: hsl(var(--primary));
-    border: 1px solid hsl(var(--primary) / 0.28);
+    border: 1px solid hsl(var(--primary) / 0.24);
+  }
+
+  /* The single primary action per screen. */
+  .block-ink {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    box-shadow: var(--glow);
   }
 
   /* ---- Links ------------------------------------------------------------ */
 
   .link {
-    @apply relative font-medium no-underline;
-    color: hsl(var(--primary));
+    @apply relative font-medium text-primary no-underline;
     background-image: linear-gradient(currentColor, currentColor);
     background-size: 100% 1px;
     background-repeat: no-repeat;
@@ -417,117 +690,44 @@
     background-size: 100% 1.5px;
   }
 
-  /* ---- Loading ---------------------------------------------------------- */
+  /* ---- Reveal -----------------------------------------------------------
+     A plain on-mount animation, deliberately NOT scroll-driven.
 
-  .shimmer {
-    position: relative;
-    overflow: hidden;
-    background: hsl(var(--muted));
-  }
+     Two earlier versions tied this to the viewport - one via
+     IntersectionObserver, one via animation-timeline: view() - and both could
+     leave a section sitting at opacity 0: the observer if its effect never
+     ran, the scroll timeline if the page did not scroll as expected. Either
+     way the visitor sees an empty page.
 
-  .shimmer::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.16), transparent);
-    animation: sweep 1.6s var(--ease-out-quart) infinite;
-  }
-
-  /* ---- Reveal (CSS only — never hides content permanently) --------------- */
-
+     Content below the fold now animates while it is still off-screen and is
+     settled by the time you reach it. Slightly less clever, and it cannot
+     hide the page. */
   .reveal {
-    animation: rise-in var(--dur-slow) var(--ease-out-expo) var(--reveal-delay, 0ms) both;
+    /*
+      fill-mode `none`, not `both`. With `both` the element holds the 0%
+      keyframe - opacity 0 - whenever the animation is not actively running,
+      so anything that stops it starting leaves the section invisible. With
+      `none` the element falls back to its natural styles, which are fully
+      visible, and the fade only applies while the animation is genuinely
+      playing. Failure mode: no animation. Not: no content.
+    */
+    animation: slide-up var(--dur-slow) var(--ease-out-expo) none;
   }
 
-  @supports (animation-timeline: view()) {
-    .reveal {
-      animation: rise-in both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 28%;
-    }
+  /*
+    For elements that are guaranteed on screen at load (the hero), where a
+    staggered delay is worth the `both` fill because there is no scroll
+    dependency and therefore nothing that can strand them.
+  */
+  .enter {
+    animation: fade-up var(--dur-slower) var(--ease-out-expo) var(--reveal-delay, 0ms) both;
   }
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-  .text-pretty {
-    text-wrap: pretty;
-  }
-
-  .shadow-xs { box-shadow: var(--shadow-xs); }
   .shadow-soft { box-shadow: var(--shadow-sm); }
   .shadow-mid { box-shadow: var(--shadow-md); }
   .shadow-float { box-shadow: var(--shadow-lg); }
   .shadow-deep { box-shadow: var(--shadow-xl); }
-  .shadow-glow { box-shadow: var(--glow-primary); }
-  .shadow-glow-ochre { box-shadow: var(--glow-ochre); }
-
-  .stagger > * {
-    animation: rise-in var(--dur-slow) var(--ease-out-expo) both;
-  }
-  .stagger > *:nth-child(1) { animation-delay: 0ms; }
-  .stagger > *:nth-child(2) { animation-delay: 70ms; }
-  .stagger > *:nth-child(3) { animation-delay: 140ms; }
-  .stagger > *:nth-child(4) { animation-delay: 210ms; }
-  .stagger > *:nth-child(5) { animation-delay: 280ms; }
-  .stagger > *:nth-child(6) { animation-delay: 350ms; }
-}
-
-/* ---------------------------------------------------------------------------
-   Keyframes
-   --------------------------------------------------------------------------- */
-
-@keyframes rise-in {
-  from { opacity: 0; transform: translate3d(0, 16px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-@keyframes sweep {
-  100% { transform: translateX(100%); }
-}
-
-@keyframes float-slow {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-10px) rotate(0.6deg); }
-}
-
-@keyframes pulse-ring {
-  0% { transform: scale(0.9); opacity: 0.7; }
-  70% { transform: scale(1.5); opacity: 0; }
-  100% { transform: scale(1.5); opacity: 0; }
-}
-
-@keyframes draw-line {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-
-@keyframes drift {
-  from { background-position: 0% 50%; }
-  to { background-position: 100% 50%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-  .card-rich:hover {
-    transform: none;
-  }
-}
-
-@media print {
-  .no-print {
-    display: none !important;
-  }
-  body {
-    background: #fff;
-  }
+  .shadow-glow { box-shadow: var(--glow); }
 }

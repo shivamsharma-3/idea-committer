@@ -17,7 +17,7 @@ const STEPS = [
 
 export function FlowDiagram() {
   return (
-    <div className="card-rich mesh grain p-6 sm:p-8">
+    <div className="card-rich mesh p-6 sm:p-8">
       <ol className="relative grid gap-6 sm:grid-cols-5 sm:gap-3">
         {/* The connecting spine, behind the nodes. */}
         <span

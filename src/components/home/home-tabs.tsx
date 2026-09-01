@@ -60,8 +60,8 @@ export function HomeTabs({
               'flex items-baseline gap-2 rounded-full border px-4 py-2.5 text-left',
               'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
               active === tab.id
-                ? 'border-transparent bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow'
-                : 'text-muted-foreground hover:border-primary/40 hover:bg-primary/[0.06] hover:text-foreground',
+                ? 'border-primary/30 bg-primary text-primary-foreground shadow-glow'
+                : 'border-border text-muted-foreground hover:border-primary/35 hover:bg-primary/[0.05] hover:text-foreground',
             )}
           >
             <span className="stat text-[0.6875rem] opacity-60">{tab.n}</span>
@@ -80,7 +80,7 @@ export function HomeTabs({
           hidden={active !== 'library'}
         >
           {active === 'library' && (
-            <div style={{ animation: 'rise-in var(--dur-base) var(--ease-mech) both' }}>
+            <div style={{ animation: 'fade-up var(--dur-base) var(--ease-out-expo) both' }}>
               <IdeaLibrary initialIdeas={initialIdeas} initialTotal={initialTotal} />
             </div>
           )}
@@ -93,7 +93,7 @@ export function HomeTabs({
           hidden={active !== 'finder'}
         >
           {active === 'finder' && (
-            <div style={{ animation: 'rise-in var(--dur-base) var(--ease-mech) both' }}>
+            <div style={{ animation: 'fade-up var(--dur-base) var(--ease-out-expo) both' }}>
               <IdeaFinder />
             </div>
           )}
@@ -101,7 +101,7 @@ export function HomeTabs({
 
         <div role="tabpanel" id="panel-own" aria-labelledby="tab-own" hidden={active !== 'own'}>
           {active === 'own' && (
-            <div style={{ animation: 'rise-in var(--dur-base) var(--ease-mech) both' }}>
+            <div style={{ animation: 'fade-up var(--dur-base) var(--ease-out-expo) both' }}>
               <OwnIdea />
             </div>
           )}

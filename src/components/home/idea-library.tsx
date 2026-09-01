@@ -7,6 +7,7 @@ import { IdeaCard, type IdeaCardData } from './idea-card';
 import { Button } from '@/components/ui/button';
 import { getSessionId } from '@/lib/session-id';
 import { Reveal } from '@/components/ui/reveal';
+import { Tilt } from '@/components/ui/tilt';
 
 /**
  * Tab A. Filter, sort, search, grid.
@@ -206,8 +207,10 @@ export function IdeaLibrary({
       ) : (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ideas.map((idea, index) => (
-            <Reveal key={idea.id ?? idea.name} delay={Math.min(index, 8) * 40}>
-              <IdeaCard idea={idea} onChoose={choose} choosing={choosing === idea.id} />
+            <Reveal key={idea.id ?? idea.name} delay={Math.min(index, 8) * 45}>
+              <Tilt className="h-full">
+                <IdeaCard idea={idea} onChoose={choose} choosing={choosing === idea.id} />
+              </Tilt>
             </Reveal>
           ))}
         </div>

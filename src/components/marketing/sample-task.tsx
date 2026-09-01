@@ -21,7 +21,7 @@ export function SampleTask() {
       </div>
 
       {/* Progress strip: 14 done, one missed, today, the rest ahead. */}
-      <div className="flex gap-[3px] border-b bg-surface-sunken px-4 py-3">
+      <div className="flex gap-[3px] border-b border-border bg-muted/40 px-4 py-3">
         {Array.from({ length: 31 }, (_, i) => {
           const state =
             i === 11 ? 'missed' : i < 14 ? 'done' : i === 14 ? 'today' : 'ahead';
@@ -106,7 +106,7 @@ export function SampleTask() {
         </div>
       </div>
 
-      <figcaption className="border-t bg-surface-sunken px-5 py-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+      <figcaption className="border-t bg-muted/40 px-5 py-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
         Example — produced by the planner, unedited
       </figcaption>
     </figure>

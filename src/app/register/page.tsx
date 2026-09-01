@@ -22,7 +22,7 @@ export default async function RegisterPage({
   const { score } = await searchParams;
 
   return (
-    <div className="mx-auto w-full max-w-[var(--measure)] px-4 py-16 sm:px-6 sm:py-24">
+    <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6 sm:py-24">
       <p className="eyebrow">Registration</p>
       <h1 className="display mt-5 text-[clamp(2.25rem,7vw,3.5rem)]">Start your sprint</h1>
       <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">

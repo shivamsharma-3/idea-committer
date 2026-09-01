@@ -6,38 +6,37 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 /*
- * v2 buttons are blocks, not pills. Square, bordered or filled solid, with
- * monospace uppercase labels so they read as controls rather than as prose.
- * The press state is a colour inversion rather than a lift - nothing in this
- * system floats.
+ * The press is the important part. A button that only changes colour on hover
+ * feels like a link; one that gives 1px of travel and a fractional scale on
+ * :active feels like it was pushed. Both are subtle enough to register as
+ * quality rather than as animation.
  */
 const buttonVariants = cva(
   [
-    'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg',
-    'font-mono text-[0.75rem] uppercase tracking-[0.12em] select-none',
-    'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-    'active:translate-y-px active:scale-[0.99]',
-    'disabled:pointer-events-none disabled:opacity-40 disabled:active:translate-y-0',
-    '[&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-300',
+    'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md',
+    'text-sm font-medium select-none',
+    'transition-[background-color,color,border-color,opacity,box-shadow,transform]',
+    'duration-200 ease-[cubic-bezier(0.25,1,0.5,1)]',
+    'active:translate-y-px active:scale-[0.985]',
+    'disabled:pointer-events-none disabled:opacity-45 disabled:active:translate-y-0 disabled:active:scale-100',
+    '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-300',
+    '[&_svg]:ease-[cubic-bezier(0.16,1,0.3,1)]',
   ].join(' '),
   {
     variants: {
       variant: {
         default:
-          'bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow hover:-translate-y-0.5 hover:shadow-float [&_svg]:hover:translate-x-0.5',
-        ink: 'bg-foreground text-background shadow-soft hover:-translate-y-0.5 hover:shadow-float',
-        primary:
-          'bg-gradient-to-br from-primary to-primary-bright text-primary-foreground shadow-glow hover:-translate-y-0.5',
+          'bg-primary text-primary-foreground shadow-soft hover:bg-primary/92 hover:shadow-float hover:-translate-y-px [&_svg]:hover:translate-x-0.5',
         outline:
-          'border bg-transparent hover:border-primary/50 hover:bg-primary/[0.06] hover:-translate-y-0.5',
-        ghost: 'hover:bg-muted',
+          'border border-input bg-transparent hover:bg-accent hover:text-accent-foreground hover:border-foreground/25 hover:-translate-y-px',
+        ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground',
         quiet: 'text-muted-foreground hover:text-foreground',
       },
       size: {
-        default: 'h-11 px-5',
-        sm: 'h-8 px-3 text-[0.6875rem]',
-        lg: 'h-14 px-7 text-[0.8125rem]',
+        default: 'h-10 px-4 py-2',
+        sm: 'h-8 rounded px-3 text-[0.8125rem]',
+        lg: 'h-12 rounded-lg px-6 text-base',
         icon: 'h-9 w-9',
       },
     },

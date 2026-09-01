@@ -59,7 +59,7 @@ export function ScoreView({
 
         <div>
           <p className="eyebrow">Overall</p>
-          <p className="stat mt-2 text-[4.5rem] leading-none text-rich">
+          <p className="display mt-2 text-[4.5rem] leading-none text-rich">
             {total}
             <span className="text-[1.75rem] text-muted-foreground">/50</span>
           </p>
@@ -109,7 +109,7 @@ export function ScoreView({
           {warnings.map((warning) => (
             <div
               key={warning.dimension}
-              className="rounded-xl border-l-[3px] border-clay bg-clay/[0.06] p-4"
+              className="rounded-xl border-l-2 border-clay bg-clay/[0.06] p-4"
             >
               <p className="flex items-center gap-2 text-[0.875rem] font-medium">
                 <AlertTriangle className="size-4 text-clay" />

@@ -15,31 +15,47 @@ import { cn } from '@/lib/utils';
  */
 
 /**
- * A square reticle that steps 90 degrees at a time rather than spinning
- * smoothly. Discrete movement reads as a machine working through something;
- * a smooth spinner reads as waiting. The distinction matters when the wait is
- * minutes long.
+ * Three rings on separate axes, rotating at different rates. Reads as a solid
+ * object turning rather than a spinner, which is the point: something is being
+ * assembled, not merely loading.
  */
-export function Reticle({ size = 56, className }: { size?: number; className?: string }) {
-  const bracket = 'absolute h-3 w-3 border-primary';
+export function Orbit({ size = 72, className }: { size?: number; className?: string }) {
   return (
     <div
       className={cn('relative shrink-0', className)}
-      style={{ width: size, height: size, animation: 'step-rotate 2.4s steps(1) infinite' }}
+      style={{ width: size, height: size, perspective: size * 3 }}
       aria-hidden
     >
-      <span className={cn(bracket, 'left-0 top-0 border-l-2 border-t-2')} />
-      <span className={cn(bracket, 'right-0 top-0 border-r-2 border-t-2')} />
-      <span className={cn(bracket, 'bottom-0 right-0 border-b-2 border-r-2')} />
-      <span className={cn(bracket, 'bottom-0 left-0 border-b-2 border-l-2')} />
+      <div
+        className="absolute inset-0"
+        style={{ transformStyle: 'preserve-3d', animation: 'orbit 9s linear infinite' }}
+      >
+        {[
+          { rx: 68, ry: 0, dur: '2.4s', opacity: 0.9 },
+          { rx: 0, ry: 66, dur: '3.2s', opacity: 0.55 },
+          { rx: 44, ry: 44, dur: '4.6s', opacity: 0.35 },
+        ].map((ring, index) => (
+          <span
+            key={index}
+            className="absolute inset-0 rounded-full border border-primary"
+            style={{
+              transform: `rotateX(${ring.rx}deg) rotateY(${ring.ry}deg)`,
+              opacity: ring.opacity,
+              animation: `orbit ${ring.dur} cubic-bezier(0.65, 0, 0.35, 1) infinite`,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* The still centre. Gives the eye somewhere to rest. */}
       <span
-        className="absolute left-1/2 top-1/2 block bg-primary"
+        className="absolute left-1/2 top-1/2 block rounded-full bg-primary"
         style={{
-          width: size * 0.16,
-          height: size * 0.16,
-          marginLeft: size * -0.08,
-          marginTop: size * -0.08,
-          animation: 'pulse-square 1.2s steps(2) infinite',
+          width: size * 0.1,
+          height: size * 0.1,
+          marginLeft: size * -0.05,
+          marginTop: size * -0.05,
+          animation: 'breathe 2.6s cubic-bezier(0.65, 0, 0.35, 1) infinite',
         }}
       />
     </div>
@@ -50,13 +66,15 @@ export function Reticle({ size = 56, className }: { size?: number; className?: s
 export function IndeterminateBar({ className }: { className?: string }) {
   return (
     <div
-      className={cn('h-1 w-full overflow-hidden rounded-full bg-border', className)}
+      className={cn('h-px w-full overflow-hidden bg-border', className)}
       role="progressbar"
       aria-label="Working"
     >
       <div
-        className="h-full w-1/4 rounded-full bg-gradient-to-r from-primary to-primary-bright"
-        style={{ animation: 'bar-scan 1.4s cubic-bezier(0.2, 0, 0, 1) infinite' }}
+        className="h-full w-full bg-primary"
+        style={{
+          animation: 'progress-indeterminate 1.9s cubic-bezier(0.65, 0, 0.35, 1) infinite',
+        }}
       />
     </div>
   );
@@ -90,8 +108,8 @@ export function LoadingSteps({
   return (
     <p
       key={index}
-      className={cn('font-mono text-[0.75rem] leading-relaxed text-muted-foreground', className)}
-      style={{ animation: 'rise-in var(--dur-base) var(--ease-mech) both' }}
+      className={cn('text-[0.9375rem] text-muted-foreground', className)}
+      style={{ animation: 'fade-up var(--dur-slow) var(--ease-out-expo) both' }}
       aria-live="polite"
     >
       {steps[index]}
@@ -119,8 +137,13 @@ export function LoadingPanel({
       className={cn('flex flex-col items-center py-10 text-center', className)}
       aria-busy="true"
     >
-      <Reticle />
-      <p className="display-lower mt-7 text-[1.5rem]">{title}</p>
+      <Orbit />
+      <p
+        className="display mt-7 text-[1.375rem] leading-snug"
+        style={{ animation: 'fade-up var(--dur-slow) var(--ease-out-expo) both' }}
+      >
+        {title}
+      </p>
       <div className="mt-2 min-h-[3rem] max-w-[30rem]">
         <LoadingSteps steps={steps} interval={interval} />
       </div>
@@ -131,5 +154,5 @@ export function LoadingPanel({
 
 /** Content-shaped skeleton. Matches the layout it replaces, so nothing jumps. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('shimmer rounded-lg', className)} />;
+  return <div className={cn('shimmer rounded-md', className)} />;
 }

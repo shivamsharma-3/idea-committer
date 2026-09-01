@@ -55,7 +55,7 @@ export default async function IdeasPage() {
   const { ideas, total } = await loadFirstPage();
 
   return (
-    <div className="mx-auto w-full max-w-[var(--measure)]">
+    <div className="mx-auto w-full max-w-measure">
       <section className="relative isolate overflow-hidden border-b px-5 py-16 sm:px-8 sm:py-20"><div className="mesh grain pointer-events-none absolute inset-0 -z-10" />
         <p className="eyebrow">The library</p>
         <h1 className="display mt-5 text-[clamp(2.25rem,7vw,4.5rem)]">Pick <span className="text-rich">one thing</span></h1>
