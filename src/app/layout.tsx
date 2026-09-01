@@ -151,10 +151,17 @@ function SiteHeader() {
   );
 }
 
+/*
+ * Flat and recessed, not another mesh panel. The closing CTA above it is also
+ * a full-bleed mesh section with the same top hairline, so the two ran
+ * together as one continuous band and the page appeared to end twice.
+ *
+ * The muted ground is the one the stats strip uses near the top, which gives
+ * the page a single consistent treatment for its utility bands.
+ */
 function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden border-t border-border/60">
-      <div className="mesh pointer-events-none absolute inset-0 opacity-70" />
+    <footer className="relative overflow-hidden border-t border-border/60 bg-muted/25">
       <div className="relative mx-auto w-full max-w-measure px-6">
         <div className="grid gap-10 py-14 sm:grid-cols-[1fr_auto]">
           <div>

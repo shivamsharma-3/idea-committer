@@ -107,7 +107,9 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
       subject: args.content.subject,
       html: args.content.html,
       text: args.content.text,
-      replyTo: args.replyTo ?? undefined,
+      // Per-message address first (check-ins carry one that encodes the
+      // sprint and day), otherwise the account-wide fallback.
+      replyTo: args.replyTo ?? env.emailReplyTo ?? undefined,
       headers,
     });
 

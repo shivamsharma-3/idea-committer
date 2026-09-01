@@ -39,6 +39,15 @@ export const env = {
   get emailReplyToDomain() {
     return optional('EMAIL_REPLY_TO_DOMAIN');
   },
+  /**
+   * Where replies land when a message has no machine-readable reply address of
+   * its own. The From address must belong to a domain the provider has
+   * verified, which rules out a personal mailbox on a free provider - this is
+   * how a human still receives the answer.
+   */
+  get emailReplyTo() {
+    return optional('EMAIL_REPLY_TO');
+  },
   get resendWebhookSecret() {
     return optional('RESEND_WEBHOOK_SECRET');
   },
