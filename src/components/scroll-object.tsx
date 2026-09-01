@@ -17,11 +17,11 @@ import * as React from 'react';
  * and grows into the route - so it reads as something that came out of the
  * object in the hero rather than as a second, unrelated decoration.
  *
- * Behind it, particles. The object sheds them continuously, faster the faster
- * it is moving, and each one drifts, twinkles and dies. This replaced a single
- * gradient stroke tracing the route: the line was a tidy diagram of where the
- * object had been, which is not the same thing as looking like it is leaving
- * something behind.
+ * Behind it, two things. A line tracing the route it came in on, and a long
+ * tail of particles shed from its own vertices - each drifting, twinkling and
+ * dying. The line alone was a tidy diagram of where the object had been; the
+ * particles alone had nothing tying them to a path. Together the line reads as
+ * the trajectory and the sparks as what is coming off it.
  *
  * The particles are the one stateful part. Everything else is a pure function
  * of scroll progress, so scrubbing backwards works and nothing needs resetting
@@ -43,9 +43,22 @@ const FOCAL = 3;
  */
 const EMERGE_UNTIL = 0.08;
 
-/** Recycled pool. Fixed so the cost per frame has a ceiling. */
-const MAX_PARTICLES = 120;
-const PARTICLE_TTL = [900, 2100] as const;
+/**
+ * Trail geometry. The product of these two is how much of the page's progress
+ * the line spans - 0.22 here, so roughly a fifth of the route trails behind.
+ * Much past that and the route's own weave doubles back on itself and the line
+ * stops reading as a trajectory and starts reading as a scribble.
+ */
+const TRAIL_POINTS = 44;
+const TRAIL_STEP = 0.005;
+
+/**
+ * Recycled pool, fixed so the cost per frame has a ceiling. Long lives need a
+ * big pool: at speed the spawn rate would ask for ~560 at once, and the cap is
+ * what bounds the tail rather than the lifetime.
+ */
+const MAX_PARTICLES = 240;
+const PARTICLE_TTL = [1700, 3900] as const;
 
 function mulberry32(seed: number) {
   return () => {
@@ -210,12 +223,14 @@ export function ScrollObject() {
         y,
         // Cast off roughly opposite the object's travel, with enough jitter
         // that the spray does not read as a straight ribbon.
-        vx: -driftX * 0.22 + (random() - 0.5) * 0.34,
-        vy: -driftY * 0.22 + (random() - 0.5) * 0.34,
+        vx: -driftX * 0.26 + (random() - 0.5) * 0.4,
+        vy: -driftY * 0.26 + (random() - 0.5) * 0.4,
         age: 0,
         ttl: PARTICLE_TTL[0] + random() * (PARTICLE_TTL[1] - PARTICLE_TTL[0]),
-        size: 0.7 + random() * 1.7,
+        size: 0.8 + random() * 2,
         phase: random() * Math.PI * 2,
+        // Weighted toward ink rather than the accent, which is what makes the
+        // tail read as dark specks catching the light instead of a green haze.
         warm: random(),
       };
 
@@ -284,6 +299,31 @@ export function ScrollObject() {
       context!.lineCap = 'round';
       context!.lineJoin = 'round';
 
+      // ---- The line -------------------------------------------------------
+      // The route sampled behind the current position. Pure function of
+      // progress, so there is nothing to accumulate and scrubbing backwards
+      // works; it runs through pointAt so it launches from the lattice with
+      // everything else.
+      const tail = pointAt(Math.max(0, eased - TRAIL_POINTS * TRAIL_STEP), origin);
+
+      context!.beginPath();
+      for (let i = TRAIL_POINTS; i >= 0; i -= 1) {
+        const past = pointAt(Math.max(0, eased - i * TRAIL_STEP), origin);
+        if (i === TRAIL_POINTS) context!.moveTo(past.x, past.y);
+        else context!.lineTo(past.x, past.y);
+      }
+
+      // Anchored to the trail's real endpoints. A gradient assuming the tail
+      // sits to the left inverts every time the route weaves back the other
+      // way, which is twice a page.
+      const stroke = context!.createLinearGradient(tail.x, tail.y, cx, cy);
+      stroke.addColorStop(0, `hsl(${ink} / 0)`);
+      stroke.addColorStop(0.55, `hsl(${ink} / ${Math.min(1, 0.16 * emerged * lift).toFixed(3)})`);
+      stroke.addColorStop(1, `hsl(${sage} / ${Math.min(1, 0.62 * emerged * lift).toFixed(3)})`);
+      context!.strokeStyle = stroke;
+      context!.lineWidth = compact ? 1.2 : 1.8;
+      context!.stroke();
+
       // ---- Sparks ---------------------------------------------------------
       // Rate follows speed, so a fast scroll throws a wide spray and an idle
       // page still gives off the occasional ember.
@@ -304,17 +344,20 @@ export function ScrollObject() {
         particle.x += particle.vx * delta * 0.06;
         particle.y += particle.vy * delta * 0.06;
         // A touch of drag, so they slow into stillness instead of sailing off.
-        particle.vx *= 0.995;
-        particle.vy *= 0.995;
+        particle.vx *= 0.997;
+        particle.vy *= 0.997;
 
         const life = 1 - particle.age / particle.ttl;
         // The twinkle. Two thirds steady, one third pulsing, so they glitter
         // without strobing.
         const twinkle = 0.66 + 0.34 * Math.sin(particle.phase + now * 0.009);
-        const alpha = life * life * twinkle * presence * lift * 0.85;
+        // life-squared rather than linear, so a spark holds its weight for
+        // most of its life and then goes quickly - a linear fade over this
+        // long a lifetime leaves the whole tail sitting at half strength.
+        const alpha = life * life * twinkle * presence * lift * 1.15;
         if (alpha < 0.012) continue;
 
-        const hue = particle.warm > 0.45 ? sage : ink;
+        const hue = particle.warm > 0.62 ? sage : ink;
         const radius = particle.size * (0.45 + life * 0.55);
 
         // Brighter sparks get a halo, which is what separates a sparkle from
