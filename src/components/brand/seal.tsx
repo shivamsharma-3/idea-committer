@@ -1,16 +1,20 @@
 /**
- * The mark: a milled seal with a check struck through the centre.
+ * The mark: an hourglass inside a ruled ring.
  *
- * A seal is the classic symbol of a binding commitment, which is literally
- * what this product issues — the Sprint Agreement is signed and it cannot be
- * edited afterwards. The milled edge is the coin/seal reference; the check is
- * the other half of the product, which is that nothing counts until it has
- * been verified.
+ * The product is a fixed window of time with work accumulating inside it, so
+ * an hourglass is the literal object rather than a metaphor - the sprint has a
+ * hard end date, and the sand does not go back up. The lower chamber is the
+ * only filled shape: what has already been done is the part that counts.
  *
- * Drawn rather than lettered so it stays legible at 24px in the header.
+ * It replaced a seal struck with a checkmark. A seal says "signed" and a check
+ * says "approved", and between them they described a form being processed
+ * rather than a deadline being run down.
+ *
+ * Engraved rather than illustrated: two concentric rules, one weight of line,
+ * no fills except the one that carries meaning. Drawn on a 48px grid and
+ * checked at 24px, where the header renders it - the neck is deliberately wide
+ * enough to stay open at that size instead of closing into a blob.
  */
-
-const TICKS = 32;
 
 export function Seal({
   size = 28,
@@ -19,19 +23,6 @@ export function Seal({
   size?: number;
   className?: string;
 }) {
-  // Milled edge: short radial strokes around the circumference.
-  const ticks = Array.from({ length: TICKS }, (_, i) => {
-    const angle = (i / TICKS) * Math.PI * 2;
-    const inner = 21;
-    const outer = 23.5;
-    return {
-      x1: 24 + Math.cos(angle) * inner,
-      y1: 24 + Math.sin(angle) * inner,
-      x2: 24 + Math.cos(angle) * outer,
-      y2: 24 + Math.sin(angle) * outer,
-    };
-  });
-
   return (
     <svg
       viewBox="0 0 48 48"
@@ -42,25 +33,40 @@ export function Seal({
       aria-label="Idea Committer"
       fill="none"
     >
-      {/* Milled edge */}
-      <g stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.45">
-        {ticks.map((tick, index) => (
-          <line key={index} x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} />
-        ))}
-      </g>
+      {/* The ring: two rules, the inner lighter, as on an engraved coin. */}
+      <circle cx="24" cy="24" r="20" stroke="currentColor" strokeWidth="1.6" opacity="0.9" />
+      <circle cx="24" cy="24" r="16.5" stroke="currentColor" strokeWidth="0.9" opacity="0.3" />
 
-      {/* Seal body */}
-      <circle cx="24" cy="24" r="19.5" stroke="currentColor" strokeWidth="1.6" opacity="0.9" />
-      <circle cx="24" cy="24" r="16" stroke="currentColor" strokeWidth="1" opacity="0.35" />
-
-      {/* The struck check */}
+      {/* Plates, top and bottom. */}
       <path
-        d="M16.5 24.4 L21.6 29.4 L31.8 18.8"
+        d="M16.5 14 H31.5 M16.5 34 H31.5"
         stroke="currentColor"
-        strokeWidth="2.6"
+        strokeWidth="1.9"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
+
+      {/* The glass: two funnels meeting at a neck that stays open at 24px. */}
+      <path
+        d="M18.4 14 C18.4 19.2 24 22.5 24 24 C24 25.5 18.4 28.8 18.4 34"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M29.6 14 C29.6 19.2 24 22.5 24 24 C24 25.5 29.6 28.8 29.6 34"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+
+      {/* What has already been done. The only filled shape in the mark. */}
+      <path
+        d="M20.1 32.6 C21 29.6 23.2 27.3 24 27.3 C24.8 27.3 27 29.6 27.9 32.6 Z"
+        fill="currentColor"
+      />
+
+      {/* A grain mid-fall, so the glass reads as running rather than stopped. */}
+      <circle cx="24" cy="26" r="0.8" fill="currentColor" />
     </svg>
   );
 }
