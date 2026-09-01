@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { Budget, Difficulty } from '@prisma/client';
+import { Budget } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { scoreIdea } from '@/lib/scoring';
+import { experienceSchema } from '@/lib/experience';
 import { moderateText } from '@/lib/moderation';
 import { track } from '@/lib/analytics';
 
@@ -15,8 +16,8 @@ const schema = z.object({
   /** Either a free-text idea, or a library idea id, or both. */
   idea: z.string().trim().min(20).max(500).optional(),
   ideaLibraryId: z.string().uuid().optional(),
-  /** Asked before scoring a library idea. */
-  experienceLevel: z.nativeEnum(Difficulty).optional(),
+  /** Asked before scoring anything, library idea or not. */
+  experienceLevel: experienceSchema.optional(),
   dailyHours: z.number().int().min(1).max(16).optional(),
   budget: z.nativeEnum(Budget).optional(),
 });

@@ -3,6 +3,7 @@ import { Pace, Phase, ToolChoice, type Budget, type IdeaLibrary } from '@prisma/
 import { chatJson } from './openai';
 import { env } from './env';
 import { BASE_CONTRACT } from './tone';
+import { avoidsCode, EXPERIENCE_BRIEF, EXPERIENCE_LABEL, type ExperienceLevel } from './experience';
 import {
   MAX_SPRINT_DAYS,
   MAX_TASKS,
@@ -43,6 +44,12 @@ export type PlanInput = {
   dailyHours: number | null;
   budget: Budget | null;
   pace: Exclude<Pace, 'AI_RECOMMENDED'>;
+  /**
+   * How they build. Changes which tools the plan may reach for - most sharply
+   * for NO_CODE_AI, where a task whose only route is hand-written code is not
+   * a hard task but an impossible one.
+   */
+  experienceLevel?: ExperienceLevel | null;
 };
 
 export type GeneratedTask = {
@@ -81,6 +88,20 @@ const PACE_GUIDE: Record<Exclude<Pace, 'AI_RECOMMENDED'>, string> = {
 };
 
 function describeInput(input: PlanInput): string {
+  const builder = input.experienceLevel
+    ? [
+        `BUILDER PROFILE: ${EXPERIENCE_LABEL[input.experienceLevel]}`,
+        `WHAT THAT MEANS: ${EXPERIENCE_BRIEF[input.experienceLevel]}`,
+        ...(avoidsCode(input.experienceLevel)
+          ? [
+              'HARD CONSTRAINT: every task must be completable without writing code by hand. ' +
+                'Name the AI or no-code tool that does it. A task that can only be done in an ' +
+                'editor is not a stretch for this person, it is a dead end.',
+            ]
+          : []),
+      ]
+    : ['BUILDER PROFILE: not stated. Assume a typical solo builder.'];
+
   return [
     `IDEA: ${input.ideaText}`,
     input.idea

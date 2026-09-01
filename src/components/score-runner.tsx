@@ -5,8 +5,13 @@ import Link from 'next/link';
 import { ScoreView, type ScoreWarning } from './score-view';
 import { Button } from '@/components/ui/button';
 import { getSessionId } from '@/lib/session-id';
-import { DIFFICULTY_LABEL } from '@/lib/ideas';
 import type { Scores } from '@/lib/scoring';
+import {
+  EXPERIENCE_HELP,
+  EXPERIENCE_LABEL,
+  EXPERIENCE_LEVELS,
+  type ExperienceLevel,
+} from '@/lib/experience';
 import type { Difficulty } from '@prisma/client';
 import { LoadingPanel } from '@/components/ui/loader';
 import { cn } from '@/lib/utils';
@@ -23,8 +28,12 @@ type Result = {
 /**
  * Runs the scoring call and renders the result.
  *
- * A library idea is pre-validated, so it only needs two extra answers before
- * scoring. A custom idea has nothing to ask about and scores immediately.
+ * Both paths ask the same two questions first. Custom ideas used to skip
+ * straight to scoring on the reasoning that there was "nothing to ask about",
+ * which had it exactly backwards: a typed idea is the one we know nothing
+ * about. The scorer then marked it down for the very context the flow had
+ * declined to collect, which is how a proven business model came back at
+ * 12/50 with "no user skills, time commitment, or budget are provided".
  */
 export function ScoreRunner({
   ideaText,
@@ -39,17 +48,14 @@ export function ScoreRunner({
     primarySkill: string | null;
   } | null;
 }) {
-  const needsGate = Boolean(library);
-  const [experience, setExperience] = React.useState<Difficulty | null>(null);
+  const [experience, setExperience] = React.useState<ExperienceLevel | null>(null);
   const [hours, setHours] = React.useState<number | null>(null);
-  const [status, setStatus] = React.useState<'gate' | 'loading' | 'done' | 'error'>(
-    needsGate ? 'gate' : 'loading',
-  );
+  const [status, setStatus] = React.useState<'gate' | 'loading' | 'done' | 'error'>('gate');
   const [result, setResult] = React.useState<Result | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const run = React.useCallback(
-    async (extra: { experienceLevel?: Difficulty; dailyHours?: number } = {}) => {
+    async (extra: { experienceLevel?: ExperienceLevel; dailyHours?: number } = {}) => {
       setStatus('loading');
       setError(null);
 
@@ -76,50 +82,54 @@ export function ScoreRunner({
     [ideaText, library],
   );
 
-  // Custom ideas score on arrival; library ideas wait for the two answers.
-  const started = React.useRef(false);
-  React.useEffect(() => {
-    if (needsGate || started.current) return;
-    started.current = true;
-    void run();
-  }, [needsGate, run]);
-
-  if (status === 'gate' && library) {
-    const skillLabel = library.primarySkill ?? 'this kind of work';
+  if (status === 'gate') {
+    const skillLabel = library?.primarySkill ?? 'this kind of work';
     return (
       <div className="max-w-[34rem]">
         <p className="eyebrow">Before we score it</p>
-        <h1 className="display-lower mt-4 text-[2rem]">{library.name}</h1>
-        <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {library.description}
-        </p>
+        <h1 className="display-lower mt-4 text-[2rem]">{library ? library.name : ideaText}</h1>
+        {library && (
+          <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+            {library.description}
+          </p>
+        )}
         <p className="mt-4 text-[0.875rem] text-muted-foreground">
-          This one is already validated, so we only need two things about you. Both feed straight
+          Two things about you before we score it. Both change the score and both feed straight
           into the plan, so answer them the way things actually are.
         </p>
 
         <fieldset className="mt-8">
-          <legend className="eyebrow">
-            Your experience with {skillLabel}
-          </legend>
+          <legend className="eyebrow">How you build</legend>
           <div className="mt-3 grid gap-2">
-            {(['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as Difficulty[]).map((level) => (
+            {EXPERIENCE_LEVELS.map((level) => (
               <button
                 key={level}
                 type="button"
                 aria-pressed={experience === level}
                 onClick={() => setExperience(level)}
                 className={cn(
-                  'rounded-xl border px-4 py-3.5 text-left text-[0.9375rem] transition-all duration-300 hover:-translate-y-px',
+                  'rounded-xl border px-4 py-3 text-left transition-all duration-300 hover:-translate-y-px',
                   experience === level
                     ? 'border-transparent bg-gradient-to-br from-primary to-primary text-primary-foreground shadow-glow'
                     : 'hover:bg-muted',
                 )}
               >
-                {DIFFICULTY_LABEL[level]}
+                <span className="block text-[0.9375rem]">{EXPERIENCE_LABEL[level]}</span>
+                <span
+                  className={cn(
+                    'mt-0.5 block text-[0.8125rem] leading-snug',
+                    experience === level ? 'text-primary-foreground/75' : 'text-muted-foreground',
+                  )}
+                >
+                  {EXPERIENCE_HELP[level]}
+                </span>
               </button>
             ))}
           </div>
+          <p className="mt-2 text-[0.75rem] text-muted-foreground">
+            Building with AI is its own route, not a lesser one. It changes which tools the plan
+            reaches for, not how much it asks of you. Judged against {skillLabel}.
+          </p>
         </fieldset>
 
         <fieldset className="mt-7">
