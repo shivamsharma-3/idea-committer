@@ -948,3 +948,42 @@
     transform: scaleX(1);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   SECTION SEAMS
+   ---------------------------------------------------------------------------
+   A full-bleed hairline draws a hard rule right across the page and chops it
+   into slabs. These fade out toward both margins instead, so the seam reads at
+   the centre where the eye is and dissolves at the edges.
+   --------------------------------------------------------------------------- */
+
+@layer components {
+  .seam-top,
+  .seam-bottom {
+    position: relative;
+  }
+
+  .seam-top::before,
+  .seam-bottom::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--border) / 0.85) 22%,
+      hsl(var(--border) / 0.85) 78%,
+      transparent
+    );
+  }
+
+  .seam-top::before {
+    top: 0;
+  }
+
+  .seam-bottom::after {
+    bottom: 0;
+  }
+}

@@ -161,7 +161,7 @@ function SiteHeader() {
  */
 function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden border-t border-border/60 bg-muted/25">
+    <footer className="seam-top relative overflow-hidden bg-muted/25">
       <div className="relative mx-auto w-full max-w-measure px-6">
         <div className="grid gap-10 py-14 sm:grid-cols-[1fr_auto]">
           <div>

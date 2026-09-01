@@ -201,7 +201,7 @@ export default async function LandingPage() {
       </section>
 
       {/* ================= LIVE NUMBERS ================= */}
-      <section className="border-y border-border/60 bg-muted/25">
+      <section className="seam-top seam-bottom bg-muted/25">
         <div className="mx-auto grid w-full max-w-measure grid-cols-2 divide-x divide-border/60 sm:grid-cols-4">
           <LiveCount label="Ideas researched" value={ideaCount} accent="primary" />
           <LiveCount label="Sprints started" value={stats.started} />
@@ -361,7 +361,7 @@ export default async function LandingPage() {
         6rem of margin above itself, so the page appeared to end twice with a
         blank band in between.
       */}
-      <section className="relative overflow-hidden border-t border-border/60">
+      <section className="seam-top relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
         <div className="relative mx-auto w-full max-w-measure px-6 py-20 sm:py-24">
           <div className="grid items-end gap-x-12 gap-y-10 lg:grid-cols-12">
