@@ -742,107 +742,184 @@
 /* ---------------------------------------------------------------------------
    CALLS TO ACTION
    ---------------------------------------------------------------------------
-   One treatment, used by every CTA on the site, so the primary action always
-   behaves identically. A light sweep crosses the button on hover and the
-   arrow steps forward. Nothing scales — scaling a wide button distorts its
-   type, which is the usual tell of a cheap hover.
+   One treatment, used by every CTA on the site.
+
+   The button does not move. What happens on hover is that a solid ground
+   wipes across it from the left and the label inverts - a switch being
+   thrown, which is the right gesture for a commitment product. A control that
+   lifts toward the pointer is the most common cheap hover on the web, and it
+   made these read as generic.
+
+   Everything here is transform and colour, so it composites on the GPU and
+   there is no layout work on hover.
    --------------------------------------------------------------------------- */
 
 @layer components {
   .cta {
     @apply relative isolate overflow-hidden rounded-xl;
     transition:
-      transform var(--dur-base) var(--ease-out-expo),
-      box-shadow var(--dur-base) var(--ease-out-expo),
+      color var(--dur-base) var(--ease-out-expo),
       border-color var(--dur-base) var(--ease-out-expo);
   }
 
-  .cta::after {
-    content: '';
+  /*
+    The wipe. Scales from the left edge rather than sliding across, so it
+    reads as the button filling rather than as an object passing through.
+
+    A real child element rather than a ::before. Both work; an element is the
+    safer of the two here because these controls render as <a>, <button> and
+    Radix Slot pass-throughs, and a generated box that has to survive all
+    three is a thing to check rather than assume.
+
+    `.cta` is isolated, so a negative z-index keeps the fill above the
+    control's own background and below its label.
+  */
+  .cta-fill {
     position: absolute;
     inset: 0;
     z-index: -1;
-    transform: translateX(-120%) skewX(-16deg);
-    background: linear-gradient(
-      90deg,
-      transparent,
-      hsl(0 0% 100% / 0.16),
-      transparent
-    );
-    transition: transform var(--dur-slower) var(--ease-out-expo);
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: hsl(var(--foreground));
+    transition: transform var(--dur-slow) var(--ease-out-expo);
+    pointer-events: none;
+  }
+
+  .cta:hover .cta-fill,
+  .cta:focus-visible .cta-fill {
+    transform: scaleX(1);
   }
 
   .cta:hover,
   .cta:focus-visible {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
+    color: hsl(var(--background));
   }
 
-  .cta:hover::after,
-  .cta:focus-visible::after {
-    transform: translateX(120%) skewX(-16deg);
+  /* A press registers as the fill settling, not as a bounce. */
+  .cta:active .cta-fill {
+    transition-duration: var(--dur-fast);
   }
 
-  .cta:active {
-    transform: translateY(0);
-  }
-
-  /* The arrow inside any CTA. */
+  /* The arrow steps forward as the ground arrives under it. */
   .cta [data-arrow] {
-    transition: transform var(--dur-base) var(--ease-out-expo);
+    transition: transform var(--dur-slow) var(--ease-out-expo);
   }
 
   .cta:hover [data-arrow],
   .cta:focus-visible [data-arrow] {
-    transform: translateX(4px);
+    transform: translateX(6px);
   }
 
-  /* Outline variant: the sweep would be invisible on a transparent ground, so
-     it fills faintly instead. */
-  .cta-quiet::after {
-    background: linear-gradient(
-      90deg,
-      transparent,
-      hsl(var(--primary) / 0.1),
-      transparent
-    );
+  /* The label shifts a hair. This is what makes the fill feel like it is
+     pushing the type rather than sliding underneath it. */
+  .cta [data-label] {
+    transition: transform var(--dur-slow) var(--ease-out-expo);
+  }
+
+  .cta:hover [data-label],
+  .cta:focus-visible [data-label] {
+    transform: translateX(2px);
+  }
+
+  /* Outline variant. Same wipe; the border resolves to the fill so the edge
+     does not survive as a stale outline around a solid block. */
+  .cta-quiet:hover,
+  .cta-quiet:focus-visible {
+    border-color: hsl(var(--foreground));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cta-fill {
+      transition-duration: 1ms;
+    }
+
+    .cta [data-arrow],
+    .cta [data-label] {
+      transition: none;
+    }
+
+    .cta:hover [data-arrow],
+    .cta:focus-visible [data-arrow],
+    .cta:hover [data-label],
+    .cta:focus-visible [data-label] {
+      transform: none;
+    }
   }
 }
 
 /* ---------------------------------------------------------------------------
    SCROLL-DRAWN GRAPH
    ---------------------------------------------------------------------------
-   The phase curve draws itself as the section enters the viewport.
+   The phase curve draws itself when its section scrolls into view, and only
+   then. An <InView> wrapper adds `.in-view`, and that class is what starts
+   the animation.
 
-   Base state is FULLY DRAWN (dash-offset 0) and the animation runs with
-   fill-mode none, so a paused document timeline — which is what a background
-   tab does — leaves a finished graph rather than an empty box. The animation
-   is the flourish; the chart is the content.
+   Two earlier attempts are worth recording. A plain mount animation ran while
+   the section was still four screens below the fold, so by the time you got
+   there it was long finished. `animation-timeline: view()` was the right idea
+   but did the same thing whenever the document timeline was paused, which is
+   what a background tab does.
+
+   Base state is FULLY DRAWN. If the observer never fires - no JS, an old
+   engine - the chart is simply there. The animation is the flourish; the
+   chart is the content.
    --------------------------------------------------------------------------- */
 
 @layer components {
   .draw-on-view {
     stroke-dasharray: 1;
     stroke-dashoffset: 0;
-    animation: draw-line 1.4s var(--ease-out-expo) none;
+  }
+
+  .in-view .draw-on-view {
+    animation: draw 1.5s var(--ease-out-expo) both;
   }
 
   .fill-on-view {
     opacity: 1;
-    animation: fade-in 1.1s var(--ease-out-quart) 260ms none;
   }
 
-  @supports (animation-timeline: view()) {
-    .draw-on-view {
-      animation: draw-line linear none;
-      animation-timeline: view();
-      animation-range: entry 10% cover 42%;
-    }
+  .in-view .fill-on-view {
+    animation: fade-in 1.1s var(--ease-out-quart) both;
+  }
 
-    .fill-on-view {
-      animation: fade-in linear none;
-      animation-timeline: view();
-      animation-range: entry 18% cover 48%;
+  @media (prefers-reduced-motion: reduce) {
+    .in-view .draw-on-view,
+    .in-view .fill-on-view {
+      animation: none;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   SCROLL ENTRANCES
+   ---------------------------------------------------------------------------
+   Same contract as the graph: the BASE state is the finished state, and
+   `.in-view` starts a movement toward it. Transform only - never opacity - so
+   an entrance that never fires, or one frozen at 0% by a paused document
+   timeline, leaves readable content sitting a few pixels low rather than an
+   invisible page. That failure mode cost a full afternoon once; it is not
+   worth a fade.
+
+   `.rise-2` and `.rise-3` stagger siblings within one section.
+   --------------------------------------------------------------------------- */
+
+@layer components {
+  .in-view .rise {
+    animation: slide-up var(--dur-slower) var(--ease-out-expo) both;
+  }
+
+  .in-view .rise-2 {
+    animation-delay: 90ms;
+  }
+
+  .in-view .rise-3 {
+    animation-delay: 180ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .in-view .rise {
+      animation: none;
     }
   }
 }

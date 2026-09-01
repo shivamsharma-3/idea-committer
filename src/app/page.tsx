@@ -70,6 +70,25 @@ const DIFFERENCES = [
   },
 ] as const;
 
+const TASK_ANATOMY = [
+  {
+    label: 'Deliverable',
+    body: 'Something that exists afterwards, not an amount of time spent.',
+  },
+  {
+    label: 'Proof',
+    body: 'Which formats close it: a screenshot, a live URL, a recording.',
+  },
+  {
+    label: 'Tool',
+    body: 'Named, and free wherever a free option genuinely does the job.',
+  },
+  {
+    label: 'Lock',
+    body: 'Tomorrow does not open until today has been verified.',
+  },
+] as const;
+
 const NOT_ON_OFFER = [
   'Streaks you can protect by doing nothing.',
   'Leaderboards or comparison to anyone else.',
@@ -86,53 +105,75 @@ export default async function LandingPage() {
       <section className="relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
 
-        {/*
-          The lattice sits behind the hero as a background layer, pulled in
-          from the right edge so the whole form stays inside the frame rather
-          than being cropped by it. Decorative and aria-hidden: the headline
-          never depends on it.
-        */}
-        <div
-          className="pointer-events-none absolute -top-[4%] right-[2%] hidden h-[30rem] w-[30rem] opacity-[0.62] lg:block xl:right-[6%] dark:opacity-45"
-          aria-hidden
-        >
-          <HeroField />
-          {/* Feathers the lattice into the page instead of cutting it off. */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_36%,hsl(var(--background))_78%)]" />
-        </div>
+        <div className="relative mx-auto w-full max-w-measure px-6 pb-20 pt-20 sm:pb-24 sm:pt-24">
+          <div className="grid items-center gap-x-12 gap-y-14 lg:grid-cols-12">
+            {/* ---- The argument ---- */}
+            <div className="lg:col-span-7">
+              <p className="eyebrow enter">A commitment device, not a to-do list</p>
 
-        <div className="relative mx-auto w-full max-w-measure px-6 pb-20 pt-20 sm:pb-28 sm:pt-28">
-          <p className="eyebrow enter">A commitment device, not a to-do list</p>
-
-          <h1
-            className="display enter mt-6 max-w-[14ch] text-balance text-[clamp(2.75rem,7.5vw,5.25rem)] leading-[1.03]"
-            style={{ '--reveal-delay': '60ms' } as React.CSSProperties}
-          >
-            Finish what you <span className="text-rich">keep starting</span>
-          </h1>
-
-          <div
-            className="enter mt-12 grid max-w-[54rem] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] md:items-end"
-            style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
-          >
-            <p className="max-w-[42ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
-              A day-by-day plan with one deliverable on every day. Prove each one before the next
-              unlocks.
-            </p>
-
-            <div>
-              <Link
-                href="/ideas"
-                className="cta block-ink flex w-full items-center justify-between px-6 py-4"
+              <h1
+                className="display enter mt-6 max-w-[13ch] text-balance text-[clamp(2.75rem,7vw,5rem)] leading-[1.03]"
+                style={{ '--reveal-delay': '60ms' } as React.CSSProperties}
               >
-                <span className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]">
-                  Start with an idea
-                </span>
-                <ArrowRight className="size-4" data-arrow />
-              </Link>
-              <p className="mt-3 text-center font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-                Free · No account needed
+                Finish what you <span className="text-rich">keep starting</span>
+              </h1>
+
+              <p
+                className="enter mt-8 max-w-[42ch] text-[1.0625rem] leading-relaxed text-muted-foreground"
+                style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
+              >
+                A day-by-day plan with one deliverable on every day. Prove each one before the
+                next unlocks.
               </p>
+            </div>
+
+            {/*
+              ---- The object, and the action beneath it ----
+
+              The icosahedron has a column of its own rather than floating over
+              the page as an absolute layer, which is what kept putting it half
+              out of frame or on top of the button. It owns the right five
+              columns; the call to action sits directly under it, at the right
+              edge of the measure.
+            */}
+            <div
+              className="enter lg:col-span-5"
+              style={{ '--reveal-delay': '200ms' } as React.CSSProperties}
+            >
+              <div
+                className="pointer-events-none relative mx-auto hidden h-[19rem] w-full max-w-[24rem] lg:block"
+                aria-hidden
+              >
+                {/*
+                  A radial mask on the canvas, not a background-coloured scrim
+                  over it. The scrim only worked against a flat ground - here
+                  there is a mesh gradient behind it, and in dark mode it
+                  painted a visible disc. Masking fades the wireframe into
+                  whatever is actually back there.
+                */}
+                <div className="absolute inset-0 [-webkit-mask-image:radial-gradient(circle_at_center,black_54%,transparent_88%)] [mask-image:radial-gradient(circle_at_center,black_54%,transparent_88%)]">
+                  <HeroField />
+                </div>
+              </div>
+
+              <div className="lg:mt-6">
+                <Link
+                  href="/ideas"
+                  className="cta block-ink flex w-full items-center justify-between px-6 py-4"
+                >
+                  <span className="cta-fill" aria-hidden />
+                  <span
+                    className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]"
+                    data-label
+                  >
+                    Start with an idea
+                  </span>
+                  <ArrowRight className="size-4" data-arrow />
+                </Link>
+                <p className="mt-3 text-center font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                  Free · No account needed
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -164,13 +205,18 @@ export default async function LandingPage() {
         }
         lede="A to-do list closes when you tick it. A goal tracker believes whatever you type. Neither notices the week you stopped opening the file."
       >
-        <p className="max-w-[46ch] rounded-xl border-l-2 border-primary bg-primary/[0.05] p-5 text-[1rem] leading-relaxed">
+        <p className="rise rise-3 border-l-2 border-primary bg-primary/[0.05] px-6 py-5 text-[1.0625rem] leading-relaxed sm:px-8 sm:py-6">
           This one notices on the first day, and does not move on until the work exists.
         </p>
       </Section>
 
       {/* ================= 02 — HOW IT WORKS ================= */}
-      <Section eyebrow="02 — How it works" heading="Five steps" wide>
+      <Section
+        eyebrow="02 — How it works"
+        heading="Five steps"
+        lede="From an idea you have actually scored to a plan you cannot quietly walk away from."
+        wide
+      >
         <FlowDiagram />
       </Section>
 
@@ -178,9 +224,31 @@ export default async function LandingPage() {
       <Section
         eyebrow="03 — What a day looks like"
         heading="One task. One checkable outcome."
-        lede="A real task from a generated plan, unedited. The deliverable is written so a reviewer can hold it against a screenshot and say yes or no."
+        lede="A real task from a generated plan, unedited. Nothing on this card was written for this page."
         aside={<SampleTask />}
-      />
+      >
+        <div className="space-y-7">
+          <p className="text-[1rem] leading-relaxed text-muted-foreground">
+            Every day carries a deliverable written so a reviewer can hold it against a
+            screenshot and answer yes or no. That is the whole trick: a task you can argue your
+            way out of is a task you will argue your way out of.
+          </p>
+
+          <ul>
+            {TASK_ANATOMY.map((item) => (
+              <li
+                key={item.label}
+                className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-baseline gap-4 border-b border-border/60 py-3.5 last:border-b-0"
+              >
+                <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                  {item.label}
+                </span>
+                <span className="text-[0.875rem] leading-relaxed">{item.body}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Section>
 
       {/* ================= 04 — THE PHASES ================= */}
       <Section
@@ -190,20 +258,36 @@ export default async function LandingPage() {
             Gentle at the start. <span className="text-ochre">Blunt at the end.</span>
           </>
         }
-        lede="Pressure on day two is noise. Pressure on day thirty is information. Tone, proof strictness and the cost of a missed day all scale."
+        lede="Pressure on day two is noise. Pressure on day thirty is information."
         aside={<PhaseCurve />}
       >
-        <p className="rounded-xl border border-primary/25 bg-primary/[0.05] p-4 text-[0.875rem] leading-relaxed">
-          One exception overrides all of it. If you write something that suggests you are
-          struggling, this stops, the sprint pauses, and a person is alerted.
-        </p>
+        <div className="space-y-7">
+          <p className="text-[1rem] leading-relaxed text-muted-foreground">
+            Tone, proof strictness and the cost of a missed day all scale with how far in you
+            are. Day two is gentle because you have earned nothing yet. Day thirty is not,
+            because by then you have.
+          </p>
+
+          <p className="border border-primary/25 bg-primary/[0.05] px-5 py-4 text-[0.875rem] leading-relaxed">
+            One exception overrides all of it. If you write something that suggests you are
+            struggling, this stops, the sprint pauses, and a person is alerted.
+          </p>
+        </div>
       </Section>
 
       {/* ================= 05 — DIFFERENCES ================= */}
-      <Section eyebrow="05 — Why this is different" heading="Six things it does differently" wide>
-        <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+      <Section
+        eyebrow="05 — Why this is different"
+        heading="Six things it does differently"
+        lede="Most of these are things a habit app could ship tomorrow and never does, because every one of them makes the product harder to enjoy."
+        wide
+      >
+        <div className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
           {DIFFERENCES.map((item) => (
-            <div key={item.label} className="bg-card p-6">
+            <div
+              key={item.label}
+              className="bg-card p-6 transition-colors duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-muted/50"
+            >
               <span className={`grid size-9 place-items-center rounded-full ${item.tone}`}>
                 <item.icon className="size-[1.0625rem]" />
               </span>
@@ -220,9 +304,9 @@ export default async function LandingPage() {
       <Section
         eyebrow="06 — What it costs you"
         heading="Nothing, in money."
-        lede="No card, ever. What it costs is the right to change your mind quietly: your commitment and privacy level are fixed once you start."
+        lede="No card, ever. What it costs is the right to change your mind quietly."
         aside={
-          <div className="surface p-6 sm:p-8">
+          <div className="surface p-6">
             <p className="eyebrow-muted">Not on offer</p>
             <ul className="mt-5 space-y-3.5">
               {NOT_ON_OFFER.map((line) => (
@@ -235,37 +319,57 @@ export default async function LandingPage() {
           </div>
         }
       >
-        <p className="rounded-xl border-l-2 border-clay bg-clay/[0.06] p-5 text-[0.9375rem] leading-relaxed">
-          Walk away from a public sprint and it goes on the record, in your own words, with a
-          ninety-day cooldown. That is the mechanism, disclosed before you launch.
-        </p>
+        <div className="space-y-7">
+          <p className="text-[1rem] leading-relaxed text-muted-foreground">
+            Your commitment level and your privacy level are both fixed the moment you start.
+            Neither can be lowered afterwards, which is the only reason either one means
+            anything.
+          </p>
+
+          <p className="border-l-2 border-clay bg-clay/[0.06] px-5 py-4 text-[0.9375rem] leading-relaxed">
+            Walk away from a public sprint and it goes on the record, in your own words, with a
+            ninety-day cooldown. That is the mechanism, disclosed before you launch.
+          </p>
+        </div>
       </Section>
 
       {/* ================= CTA ================= */}
+      {/*
+        Tighter than it was. This ran at py-32 with the footer adding another
+        6rem of margin above itself, so the page appeared to end twice with a
+        blank band in between.
+      */}
       <section className="relative overflow-hidden border-t border-border/60">
         <div className="mesh pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto w-full max-w-measure px-6 py-24 sm:py-32">
-          <h2 className="display max-w-[12ch] text-[clamp(2.25rem,6vw,4.25rem)] leading-[1.03]">
-            Pick one thing. <span className="text-rich">Finish it.</span>
-          </h2>
+        <div className="relative mx-auto w-full max-w-measure px-6 py-20 sm:py-24">
+          <div className="grid items-end gap-x-12 gap-y-10 lg:grid-cols-12">
+            <h2 className="display text-[clamp(2.25rem,5.5vw,4rem)] leading-[1.03] lg:col-span-6">
+              Pick one thing. <span className="text-rich">Finish it.</span>
+            </h2>
 
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/ideas"
-              className="cta block-ink inline-flex items-center justify-between gap-10 px-7 py-5"
-            >
-              <span className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]">
-                Browse {ideaCount > 0 ? `${ideaCount} ideas` : 'the library'}
-              </span>
-              <ArrowRight className="size-4" data-arrow />
-            </Link>
+            <div className="flex flex-col gap-3 sm:flex-row lg:col-span-5 lg:col-start-8">
+              <Link
+                href="/ideas"
+                className="cta block-ink inline-flex flex-1 items-center justify-between gap-8 px-6 py-4"
+              >
+                <span className="cta-fill" aria-hidden />
+                <span
+                  className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]"
+                  data-label
+                >
+                  Browse {ideaCount > 0 ? `${ideaCount} ideas` : 'the library'}
+                </span>
+                <ArrowRight className="size-4" data-arrow />
+              </Link>
 
-            <Link
-              href="/wall"
-              className="cta cta-quiet inline-flex items-center justify-center gap-3 border border-border px-7 py-5 font-mono text-[0.8125rem] uppercase tracking-[0.13em] hover:border-foreground/25"
-            >
-              See who did not
-            </Link>
+              <Link
+                href="/wall"
+                className="cta cta-quiet inline-flex items-center justify-center border border-border px-6 py-4 font-mono text-[0.8125rem] uppercase tracking-[0.13em]"
+              >
+                <span className="cta-fill" aria-hidden />
+                <span data-label>See who did not</span>
+              </Link>
+            </div>
           </div>
         </div>
       </section>

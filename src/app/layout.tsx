@@ -4,6 +4,7 @@ import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 import { Measurement } from '@/components/measurement';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Seal } from '@/components/brand/seal';
+import { ScrollProgress } from '@/components/scroll-progress';
 import { env } from '@/lib/env';
 import './globals.css';
 
@@ -113,6 +114,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
+      <ScrollProgress />
       <div className="mx-auto flex h-14 w-full max-w-measure items-center justify-between px-6">
         <Link href="/" className="group flex items-center gap-2.5">
           {/* A small seal. Gives the wordmark something to sit against. */}
@@ -142,7 +144,7 @@ function SiteHeader() {
 
 function SiteFooter() {
   return (
-    <footer className="relative mt-24 overflow-hidden border-t border-border/60">
+    <footer className="relative overflow-hidden border-t border-border/60">
       <div className="mesh pointer-events-none absolute inset-0 opacity-70" />
       <div className="relative mx-auto w-full max-w-measure px-6">
         <div className="grid gap-10 py-14 sm:grid-cols-[1fr_auto]">

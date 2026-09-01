@@ -6,16 +6,14 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 /*
- * The press is the important part. A button that only changes colour on hover
- * feels like a link; one that gives 1px of travel and a fractional scale on
- * :active feels like it was pushed. Both are subtle enough to register as
- * quality rather than as animation.
- */
-/*
- * `.cta` (globals.css) owns the lift and the sweep, and only the two solid
- * variants opt into it. Ghost, link and quiet stay quiet on purpose: a page
- * where every control animates has no emphasis left to give the one that
- * matters.
+ * `.cta` (globals.css) owns the hover treatment: a solid ground that wipes in
+ * from the left while the label inverts. Only the two solid variants opt into
+ * it. Ghost, link and quiet stay quiet on purpose - a page where every control
+ * animates has no emphasis left to give the one that matters.
+ *
+ * The wipe lives on a real `.cta-fill` span rather than a pseudo-element, so
+ * it behaves the same whether this renders as a <button>, an <a>, or whatever
+ * a Slot pass-through hands it.
  */
 const buttonVariants = cva(
   [
@@ -29,9 +27,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'cta bg-primary text-primary-foreground shadow-soft hover:bg-primary/92',
-        outline:
-          'cta cta-quiet border border-input bg-transparent hover:border-foreground/25 hover:bg-accent hover:text-accent-foreground',
+        default: 'cta bg-primary text-primary-foreground shadow-soft',
+        outline: 'cta cta-quiet border border-input bg-transparent',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground',
         quiet: 'text-muted-foreground hover:text-foreground',
@@ -54,10 +51,35 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, children, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button';
+    const wipes = variant == null || variant === 'default' || variant === 'outline';
+    const fill = wipes ? <span className="cta-fill" aria-hidden /> : null;
+    const classes = cn(buttonVariants({ variant, size, className }));
+
+    // Slot renders the single child in place of the button, so the fill has to
+    // go inside that child rather than beside it.
+    if (asChild && React.isValidElement(children)) {
+      const child = children as React.ReactElement<{ children?: React.ReactNode }>;
+      return (
+        <Comp className={classes} ref={ref} {...props}>
+          {React.cloneElement(
+            child,
+            undefined,
+            <>
+              {fill}
+              {child.props.children}
+            </>,
+          )}
+        </Comp>
+      );
+    }
+
     return (
-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+      <Comp className={classes} ref={ref} {...props}>
+        {fill}
+        {children}
+      </Comp>
     );
   },
 );

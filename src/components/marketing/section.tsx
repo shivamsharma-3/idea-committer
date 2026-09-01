@@ -1,22 +1,28 @@
 import * as React from 'react';
+import { InView } from '@/components/in-view';
 import { cn } from '@/lib/utils';
 
 /**
  * One shell for every landing-page section.
  *
- * The page previously built each section by hand, so the padding, the column
- * split and the heading treatment drifted between them — which is what read
- * as "ups and downs" rather than as one designed page. Now there is exactly
- * one structure and one vertical rhythm:
+ * The page used to build each section by hand, so padding, column splits and
+ * heading treatment drifted between them - which read as "ups and downs"
+ * rather than as one designed page.
  *
- *     eyebrow
- *     heading            aside (optional, right column)
- *     lede
- *     children
+ * The structure is now fixed, and the important property is that every row
+ * spans the full measure. The first version put the heading in a single
+ * narrow column and left the right half of the page empty, which is the thing
+ * that made it look unfinished. So:
  *
- * Two layouts only. With an `aside` it is a two-column split at the same
- * ratio every time; with `wide` the content runs full width beneath the
- * heading. Nothing else.
+ *     ─── eyebrow ───────────────────────────────── rule to the right edge ───
+ *
+ *     Heading, six columns              Lede, five columns, offset right
+ *
+ *     Body: full width, or a 6 / 5 split against an aside
+ *
+ * A twelve-column grid with a real gutter between 6 and 8 - the empty seventh
+ * column is the gutter, and it is what keeps the two blocks from reading as
+ * one run of text.
  */
 export function Section({
   eyebrow,
@@ -29,54 +35,58 @@ export function Section({
 }: {
   eyebrow: string;
   heading: React.ReactNode;
+  /**
+   * Sits opposite the heading. Worth supplying on every section: without it
+   * the top row is half empty, which is the exact problem this shell exists
+   * to solve.
+   */
   lede?: string;
   children?: React.ReactNode;
-  /** Right-hand column. Diagrams, charts, product shots. */
+  /** Right-hand column, five wide. Diagrams, charts, product shots. */
   aside?: React.ReactNode;
-  /** Content runs full width under the heading instead of beside it. */
+  /** Children run the full measure beneath the heading row. */
   wide?: boolean;
   className?: string;
 }) {
-  const header = (
-    <div className={cn(!aside && !wide && 'max-w-[46ch]')}>
-      <p className="eyebrow">{eyebrow}</p>
-      <h2 className="display-lower mt-5 text-balance text-[clamp(1.75rem,3.6vw,2.5rem)]">
-        {heading}
-      </h2>
-      {lede && (
-        <p className="mt-5 max-w-[52ch] text-[1rem] leading-relaxed text-muted-foreground">
-          {lede}
-        </p>
-      )}
-      {children && <div className="mt-7">{children}</div>}
-    </div>
-  );
-
   return (
-    <section className={cn('reveal mx-auto w-full max-w-measure px-6 py-20 sm:py-24', className)}>
+    <InView
+      as="section"
+      className={cn('mx-auto w-full max-w-measure px-6 py-20 sm:py-24', className)}
+    >
+      {/* The rule runs to the right edge, so the header occupies the full
+          measure even when the label is three words long. */}
+      <div className="rise flex items-center gap-5">
+        <p className="eyebrow shrink-0">{eyebrow}</p>
+        <span className="h-px flex-1 bg-border" aria-hidden />
+      </div>
+
+      <div className="mt-9 grid gap-x-12 gap-y-6 lg:grid-cols-12">
+        <h2 className="rise rise-2 display-lower text-balance text-[clamp(1.75rem,3.6vw,2.5rem)] lg:col-span-6">
+          {heading}
+        </h2>
+
+        {lede && (
+          <p className="rise rise-3 self-end text-[1rem] leading-relaxed text-muted-foreground lg:col-span-5 lg:col-start-8">
+            {lede}
+          </p>
+        )}
+      </div>
+
       {aside ? (
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-16">
-          {header}
-          <div>{aside}</div>
-        </div>
-      ) : wide ? (
-        <>
-          <div className="max-w-[46ch]">
-            <p className="eyebrow">{eyebrow}</p>
-            <h2 className="display-lower mt-5 text-balance text-[clamp(1.75rem,3.6vw,2.5rem)]">
-              {heading}
-            </h2>
-            {lede && (
-              <p className="mt-5 max-w-[52ch] text-[1rem] leading-relaxed text-muted-foreground">
-                {lede}
-              </p>
-            )}
+        <div className="mt-12 grid gap-x-12 gap-y-10 lg:grid-cols-12">
+          {/* Text takes the wider half. The aside is a supporting exhibit and
+              should not out-weigh the argument it illustrates. */}
+          {children && <div className="lg:col-span-6">{children}</div>}
+          {/* Without a left column there is nothing to sit beside, so the
+              aside takes the whole measure rather than stranding six empty
+              columns next to it. */}
+          <div className={cn(children ? 'lg:col-span-5 lg:col-start-8' : 'lg:col-span-12')}>
+            {aside}
           </div>
-          {children && <div className="mt-10">{children}</div>}
-        </>
+        </div>
       ) : (
-        header
+        children && <div className={cn('mt-12', !wide && 'lg:mt-10')}>{children}</div>
       )}
-    </section>
+    </InView>
   );
 }
