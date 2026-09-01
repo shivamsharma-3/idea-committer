@@ -308,7 +308,7 @@ function formatEvidence(signals: Signal[]): string {
   if (signals.length === 0) return '';
 
   const lines = signals
-    .slice(0, 16)
+    .slice(0, 10)
     .map((signal, index) => `${index + 1}. [${signal.source}] ${signal.title}\n   ${signal.text}\n   ${signal.url}`);
 
   return [
@@ -339,10 +339,10 @@ export async function runDailyResearch(): Promise<ResearchResult> {
   const existing = await prisma.ideaLibrary.findMany({
     select: { name: true, description: true },
     orderBy: { createdAt: 'desc' },
-    // 40, not 120. The avoid-list shares a token budget with the evidence
-    // block now, and evidence earns its tokens more than a long list of names
-    // the model only needs to not repeat.
-    take: 40,
+    // 25, not 120. The avoid-list shares a token budget with the evidence
+    // block, and evidence earns its tokens more than a long list of names the
+    // model only needs to avoid repeating.
+    take: 25,
   });
 
   const avoid = existing.map((idea) => idea.name).join('; ');
@@ -359,7 +359,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
       ]
         .filter(Boolean)
         .join('\n\n'),
-      maxTokens: 2_800,
+      maxTokens: 2_400,
       temperature: 0.95,
       timeoutMs: 90_000,
     },
