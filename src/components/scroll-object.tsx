@@ -178,21 +178,12 @@ export function ScrollObject() {
     /** Under this, the object and its spark count are scaled down for phones. */
     let compact = false;
 
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      if (!width || !height) return;
-      compact = width < 768;
-      canvas!.width = Math.floor(width * dpr);
-      canvas!.height = Math.floor(height * dpr);
-      context!.setTransform(dpr, 0, 0, dpr, 0, 0);
-      measureSections();
-    }
-
     // ---- The page's own sections, in document space ----------------------
     // Only their centres are needed: they decide *when* the object moves on,
     // while the waypoints decide where it goes.
+    //
+    // Declared ahead of resize(), which calls measureSections(): `let` does not
+    // hoist, so the setup call has to come after these.
     let centres: number[] = [];
     let measuredHeight = 0;
 
@@ -207,7 +198,24 @@ export function ScrollObject() {
       measuredHeight = document.documentElement.scrollHeight;
     }
 
-    measureSections();
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      if (!width || !height) return;
+      compact = width < 768;
+      canvas!.width = Math.floor(width * dpr);
+      canvas!.height = Math.floor(height * dpr);
+      context!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      measureSections();
+    }
+
+    // This call is load-bearing. Without it `width` and `height` stay 0 until a
+    // window resize event happens to fire, and draw() bails on `!width` every
+    // frame - a correctly mounted, correctly sized canvas that never draws
+    // anything. That is exactly how the object vanished when this component was
+    // rewritten around the section waypoints and the call was dropped.
+    resize();
     window.addEventListener('resize', resize, { passive: true });
 
     /**
