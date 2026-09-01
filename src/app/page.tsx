@@ -105,7 +105,7 @@ export default async function LandingPage() {
       <section className="relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
 
-        <div className="relative mx-auto w-full max-w-measure px-6 pb-20 pt-14 sm:pb-24 sm:pt-16">
+        <div className="relative mx-auto w-full max-w-measure px-6 pb-24 pt-20 sm:pb-28 sm:pt-24">
           {/*
             Top-aligned, not centred. The object's column is around 520px tall
             and the copy's is around 300, so centring pushed the eyebrow ~110px
@@ -146,16 +146,19 @@ export default async function LandingPage() {
               style={{ '--reveal-delay': '200ms' } as React.CSSProperties}
             >
               {/*
-                30rem tall, which is the footprint the lattice was drawn at -
-                the projection scales off min(width, height), so anything
-                smaller shrinks the structure itself rather than cropping it.
-                The negative inline margin lets it overflow its own column on
-                both sides at that size instead of being squeezed to fit; at
-                the widest breakpoint it still lands well inside the section,
-                so nothing is cut off by the frame.
+                Two boxes on purpose. The outer one is what the grid sees -
+                26rem, fixed - and the inner canvas is deliberately larger than
+                it and overflows in every direction. The projection scales off
+                min(width, height), so this is the only way to grow the model
+                without the button under it moving or the hero getting taller.
+                Measured scale goes 202 -> 242 while the layout box shrinks.
+
+                Horizontal overflow is held to 2rem a side: the canvas has to
+                stay inside the viewport at the widest breakpoint, and the copy
+                on the left has to stay clear of it.
               */}
               <div
-                className="pointer-events-none relative -mx-16 hidden h-[30rem] lg:-mt-10 lg:block"
+                className="pointer-events-none relative -mx-16 hidden h-[26rem] lg:-mt-10 lg:block"
                 aria-hidden
               >
                 {/*
@@ -164,28 +167,32 @@ export default async function LandingPage() {
                   there is a mesh gradient behind it, and in dark mode it
                   painted a visible disc. Masking fades the wireframe into
                   whatever is actually back there. Held wide and soft so it
-                  feathers the outer nodes without clipping the structure.
+                  feathers the outer nodes without clipping the structure, and
+                  it is also what makes the vertical overflow invisible where
+                  it passes behind the header.
                 */}
-                <div className="absolute inset-0 [-webkit-mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)] [mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)]">
+                <div className="absolute -inset-y-20 -inset-x-8 [-webkit-mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)] [mask-image:radial-gradient(circle_at_center,black_62%,transparent_97%)]">
                   <HeroField />
                 </div>
               </div>
 
-              <div className="lg:-mt-10">
+              {/* Sized to its label rather than stretched across the column,
+                  to match the weight of the copy it sits beside. */}
+              <div className="lg:-mt-4">
                 <Link
                   href="/ideas"
-                  className="cta block-ink flex w-full items-center justify-between px-6 py-4"
+                  className="cta block-ink inline-flex items-center gap-6 border border-transparent px-6 py-3.5"
                 >
                   <span className="cta-fill" aria-hidden />
                   <span
-                    className="font-mono text-[0.8125rem] uppercase tracking-[0.13em]"
+                    className="font-mono text-[0.78125rem] uppercase tracking-[0.13em]"
                     data-label
                   >
                     Start with an idea
                   </span>
                   <ArrowRight className="size-4" data-arrow />
                 </Link>
-                <p className="mt-3 text-center font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
                   Free · No account needed
                 </p>
               </div>
@@ -297,10 +304,11 @@ export default async function LandingPage() {
         lede="Most of these are things a habit app could ship tomorrow and never does, because every one of them makes the product harder to enjoy."
         wide
       >
-        <div className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-          {DIFFERENCES.map((item) => (
+        <div className="stagger grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+          {DIFFERENCES.map((item, index) => (
             <div
               key={item.label}
+              style={{ '--i': index } as React.CSSProperties}
               className="bg-card p-6 transition-colors duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-muted/50"
             >
               <span className={`grid size-9 place-items-center rounded-full ${item.tone}`}>

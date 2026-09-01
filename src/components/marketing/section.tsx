@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { InView } from '@/components/in-view';
+import { Parallax } from '@/components/parallax';
 import { cn } from '@/lib/utils';
 
 /**
@@ -57,11 +58,11 @@ export function Section({
           measure even when the label is three words long. */}
       <div className="rise flex items-center gap-5">
         <p className="eyebrow shrink-0">{eyebrow}</p>
-        <span className="h-px flex-1 bg-border" aria-hidden />
+        <span className="rule-draw h-px flex-1 bg-border" aria-hidden />
       </div>
 
       <div className="mt-9 grid gap-x-12 gap-y-6 lg:grid-cols-12">
-        <h2 className="rise rise-2 display-lower text-balance text-[clamp(1.75rem,3.6vw,2.5rem)] lg:col-span-6">
+        <h2 className="hinge-in display-lower text-balance text-[clamp(1.75rem,3.6vw,2.5rem)] lg:col-span-6">
           {heading}
         </h2>
 
@@ -80,8 +81,10 @@ export function Section({
           {/* Without a left column there is nothing to sit beside, so the
               aside takes the whole measure rather than stranding six empty
               columns next to it. */}
+          {/* Only the exhibit drifts. Parallax on a column of running text
+              makes it drift out of line with the paragraph it answers. */}
           <div className={cn(children ? 'lg:col-span-5 lg:col-start-8' : 'lg:col-span-12')}>
-            {aside}
+            <Parallax speed={46}>{aside}</Parallax>
           </div>
         </div>
       ) : (
