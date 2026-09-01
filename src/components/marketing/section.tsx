@@ -51,7 +51,7 @@ export function Section({
   return (
     <InView
       as="section"
-      className={cn('mx-auto w-full max-w-measure px-6 py-20 sm:py-24', className)}
+      className={cn('mx-auto w-full max-w-measure px-6 py-14 sm:py-20 lg:py-24', className)}
     >
       {/* The rule runs to the right edge, so the header occupies the full
           measure even when the label is three words long. */}

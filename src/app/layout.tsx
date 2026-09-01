@@ -117,19 +117,28 @@ function SiteHeader() {
       <ScrollProgress />
       <div className="mx-auto flex h-14 w-full max-w-measure items-center justify-between px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          {/* A small seal. Gives the wordmark something to sit against. */}
+          {/* A small seal. Gives the wordmark something to sit against, and
+              stands in for it on phones where the two together do not leave
+              room for the navigation. */}
           <Seal
             size={26}
-            className="text-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:rotate-[18deg]"
+            className="shrink-0 text-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:rotate-[18deg]"
           />
-          <span className="display text-[1.0625rem] leading-none">Idea Committer</span>
+          <span className="display hidden text-[1.0625rem] leading-none sm:inline">
+            Idea Committer
+          </span>
         </Link>
 
-        <nav className="flex items-center gap-6 text-[0.8125rem] text-muted-foreground">
-          <Link href="/ideas" className="link-reveal hidden sm:inline">
+        {/*
+          Every destination is reachable at every width. Ideas and The wall
+          used to be `hidden sm:inline`, which left a phone with one link in
+          the header and no route to the two pages the site is actually about.
+        */}
+        <nav className="flex items-center gap-4 text-[0.75rem] text-muted-foreground sm:gap-6 sm:text-[0.8125rem]">
+          <Link href="/ideas" className="link-reveal">
             Ideas
           </Link>
-          <Link href="/wall" className="link-reveal hidden sm:inline">
+          <Link href="/wall" className="link-reveal">
             The wall
           </Link>
           <Link href="/dashboard" className="link-reveal">

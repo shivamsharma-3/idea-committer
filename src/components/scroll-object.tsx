@@ -3,33 +3,49 @@
 import * as React from 'react';
 
 /**
- * A wireframe solid that travels the length of the page as you scroll.
+ * A wireframe solid that travels the length of the page as you scroll, shedding
+ * sparks as it goes.
  *
  * One fixed canvas behind the whole document. Scroll progress - 0 at the top,
  * 1 at the bottom - drives everything: where the object sits in the viewport,
- * how far it has tumbled, and how big it is. Scrolling does not move it past
+ * how far it has tumbled, and how big it is. Scrolling does not slide it past
  * you like a parallax layer; it flies it along a route, weaving across the
- * measure and back, trailing the path it came in on.
+ * measure and back.
  *
- * The route is a pure function of progress, which is what makes the trail
- * cheap: rather than recording where the object has been, the trail is just
- * the same function sampled at a few points behind the current one. Nothing to
- * accumulate, nothing to reset on resize, and scrubbing backwards works for
- * free.
+ * It does not simply appear somewhere. For the first stretch of the page it is
+ * pinned to the centre of the hero's lattice and barely there, then peels off
+ * and grows into the route - so it reads as something that came out of the
+ * object in the hero rather than as a second, unrelated decoration.
  *
- * Entirely decorative. It is drawn well under half opacity behind everything
- * else, sits under `pointer-events: none`, and is skipped outright for anyone
- * who asked for reduced motion. If none of it runs, the page is exactly the
- * page.
+ * Behind it, particles. The object sheds them continuously, faster the faster
+ * it is moving, and each one drifts, twinkles and dies. This replaced a single
+ * gradient stroke tracing the route: the line was a tidy diagram of where the
+ * object had been, which is not the same thing as looking like it is leaving
+ * something behind.
+ *
+ * The particles are the one stateful part. Everything else is a pure function
+ * of scroll progress, so scrubbing backwards works and nothing needs resetting
+ * on resize; the particle pool is fixed-size and recycled, so it cannot grow
+ * without bound however long the page is scrubbed.
+ *
+ * Entirely decorative: behind everything, `pointer-events: none`, and skipped
+ * outright under reduced motion. If none of it runs, the page is the page.
  */
 
 const NODES = 30;
 const LINK_DISTANCE = 0.78;
 const FOCAL = 3;
 
-/** Trail samples behind the object, and how far back in progress each step is. */
-const TRAIL_POINTS = 30;
-const TRAIL_STEP = 0.0055;
+/**
+ * Progress over which the object separates from the hero lattice. About 8% of
+ * a page this length is a third of a screen of scrolling - long enough to read
+ * as detaching, short enough to be done by the time the hero has gone.
+ */
+const EMERGE_UNTIL = 0.08;
+
+/** Recycled pool. Fixed so the cost per frame has a ceiling. */
+const MAX_PARTICLES = 120;
+const PARTICLE_TTL = [900, 2100] as const;
 
 function mulberry32(seed: number) {
   return () => {
@@ -74,14 +90,14 @@ function buildSolid() {
 
 /**
  * The route, in viewport fractions. Two sine terms at different rates, so the
- * path never quite repeats over a page and the object does not appear to be
+ * path never quite repeats over a page and the object does not look like it is
  * orbiting one spot.
  *
- * The bands are chosen against the object's own extent, not by eye. At its
- * nearest the solid projects to about a 135px half-extent, so a vertical band
- * of 0.25-0.75 keeps its top edge at y=90 on a 900px viewport - clear of the
- * 57px sticky header, which an earlier 0.48+/-0.27 band clipped into by 3px.
- * Horizontally 0.17-0.83 leaves it 109px inside a 1440px viewport.
+ * The bands are derived from the object's own extent rather than eyeballed. At
+ * its nearest the solid projects to about a 135px half-extent, so a vertical
+ * band of 0.25-0.75 keeps its top edge at y=90 on a 900px viewport, clear of
+ * the 57px sticky header. Horizontally 0.17-0.83 leaves it 109px inside a
+ * 1440px viewport.
  */
 function routeAt(progress: number) {
   const tau = Math.PI * 2;
@@ -92,6 +108,25 @@ function routeAt(progress: number) {
     depth: 0.82 + 0.36 * Math.sin(progress * tau * 1.15),
   };
 }
+
+/** Ease-out cubic. Fast off the mark, settling into the route. */
+function easeOut(t: number) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  ttl: number;
+  size: number;
+  /** Twinkle offset, so they do not all pulse in unison. */
+  phase: number;
+  /** 0 = ink, 1 = accent. */
+  warm: number;
+};
 
 export function ScrollObject() {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -105,15 +140,19 @@ export function ScrollObject() {
     if (!context) return;
 
     const { points, links } = buildSolid();
+    const random = mulberry32(90210);
 
     let width = 0;
     let height = 0;
+    /** Under this, the object and its spark count are scaled down for phones. */
+    let compact = false;
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
       if (!width || !height) return;
+      compact = width < 768;
       canvas!.width = Math.floor(width * dpr);
       canvas!.height = Math.floor(height * dpr);
       context!.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -137,11 +176,64 @@ export function ScrollObject() {
     const readVar = (name: string, fallback: string) =>
       getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
+    // Looked up lazily and retried while missing, because this component and
+    // the hero's canvas mount in the same commit and the order is not ours to
+    // depend on. Null below `lg`, where the hero object is not rendered.
+    let originEl: Element | null = null;
+
+    function originPoint(): { x: number; y: number } | null {
+      if (!originEl) originEl = document.querySelector('[data-hero-object]');
+      if (!originEl) return null;
+      const rect = originEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+
+    /** Where the object is at a given progress, with the launch blended in. */
+    function pointAt(progress: number, origin: { x: number; y: number } | null) {
+      const route = routeAt(progress);
+      const x = route.x * width;
+      const y = route.y * height;
+      if (!origin) return { x, y };
+      const t = easeOut(Math.min(1, progress / EMERGE_UNTIL));
+      return { x: origin.x + (x - origin.x) * t, y: origin.y + (y - origin.y) * t };
+    }
+
     const projected = points.map(() => ({ x: 0, y: 0, scale: 0, depth: 0 }));
+
+    const particles: Particle[] = [];
+    let nextParticle = 0;
+
+    function shed(x: number, y: number, driftX: number, driftY: number) {
+      const particle: Particle = {
+        x,
+        y,
+        // Cast off roughly opposite the object's travel, with enough jitter
+        // that the spray does not read as a straight ribbon.
+        vx: -driftX * 0.22 + (random() - 0.5) * 0.34,
+        vy: -driftY * 0.22 + (random() - 0.5) * 0.34,
+        age: 0,
+        ttl: PARTICLE_TTL[0] + random() * (PARTICLE_TTL[1] - PARTICLE_TTL[0]),
+        size: 0.7 + random() * 1.7,
+        phase: random() * Math.PI * 2,
+        warm: random(),
+      };
+
+      if (particles.length < MAX_PARTICLES) {
+        particles.push(particle);
+      } else {
+        // Overwrite the oldest slot rather than shifting the array.
+        particles[nextParticle % MAX_PARTICLES] = particle;
+        nextParticle += 1;
+      }
+    }
 
     let frame = 0;
     let spin = 0;
     let last = performance.now();
+    let previous: { x: number; y: number } | null = null;
+    /** Carries the fractional part of the spawn count between frames. */
+    let spawnDebt = 0;
 
     function draw(now: number) {
       frame = requestAnimationFrame(draw);
@@ -151,51 +243,98 @@ export function ScrollObject() {
 
       if (document.hidden || !width || !height) return;
 
-      // Chases the real scroll position rather than snapping to it, so a
-      // flick of the wheel arcs the object along the route instead of
-      // teleporting it.
+      // Chases the real scroll position rather than snapping to it, so a flick
+      // of the wheel arcs the object along the route instead of teleporting it.
       eased += (target - eased) * 0.07;
       spin += delta * 0.00012;
 
+      const origin = originPoint();
+
+      // How far the object has separated. 0 = still inside the lattice.
+      const emerged = origin ? easeOut(Math.min(1, eased / EMERGE_UNTIL)) : 1;
+
       const here = routeAt(eased);
-      const cx = here.x * width;
-      const cy = here.y * height;
-      const size = Math.min(width, height) * 0.085 * here.depth;
+      const { x: cx, y: cy } = pointAt(eased, origin);
+
+      // It grows out of the lattice rather than arriving at full size, and
+      // starts faint - though not from nothing. A speck sitting inside the
+      // wireframe is what makes it read as having come from there.
+      const spread = Math.min(width, height) * (compact ? 0.115 : 0.085);
+      const size = spread * here.depth * (0.16 + 0.84 * emerged);
+      const presence = 0.22 + 0.78 * emerged;
+
+      // Per-frame travel, used both to aim the spray and to decide how much of
+      // it there is.
+      const driftX = previous ? cx - previous.x : 0;
+      const driftY = previous ? cy - previous.y : 0;
+      const speed = Math.hypot(driftX, driftY);
+      previous = { x: cx, y: cy };
 
       const ink = readVar('--foreground', '30 8% 12%');
       const sage = readVar('--primary', '166 24% 30%');
+
+      // Dark mode needs materially more alpha for the same apparent weight:
+      // light ink on a near-black ground reads far fainter than dark ink on
+      // cream at the same value, and the canvas itself is held at a lower
+      // opacity there to keep it off the text.
+      const dark = document.documentElement.classList.contains('dark');
+      const lift = dark ? 1.75 : 1;
 
       context!.clearRect(0, 0, width, height);
       context!.lineCap = 'round';
       context!.lineJoin = 'round';
 
-      // ---- The trail: the route sampled behind the current position ------
-      const tailAt = routeAt(Math.max(0, eased - TRAIL_POINTS * TRAIL_STEP));
-      const tailX = tailAt.x * width;
-      const tailY = tailAt.y * height;
-
-      context!.beginPath();
-      for (let i = TRAIL_POINTS; i >= 0; i -= 1) {
-        const past = routeAt(Math.max(0, eased - i * TRAIL_STEP));
-        const px = past.x * width;
-        const py = past.y * height;
-        if (i === TRAIL_POINTS) context!.moveTo(px, py);
-        else context!.lineTo(px, py);
+      // ---- Sparks ---------------------------------------------------------
+      // Rate follows speed, so a fast scroll throws a wide spray and an idle
+      // page still gives off the occasional ember.
+      const rate = (compact ? 0.5 : 1) * (0.35 + Math.min(3.2, speed * 0.075)) * emerged;
+      spawnDebt += rate;
+      while (spawnDebt >= 1) {
+        spawnDebt -= 1;
+        // Shed from a real vertex rather than the centre, so the spray starts
+        // at the object's surface and inherits its silhouette.
+        const from = projected[Math.floor(random() * projected.length)]!;
+        shed(from.x || cx, from.y || cy, driftX, driftY);
       }
 
-      // Anchored to the trail's actual endpoints. A gradient assuming the tail
-      // sits to the left inverts every time the route weaves back the other
-      // way, which is twice a page.
-      const trail = context!.createLinearGradient(tailX, tailY, cx, cy);
-      trail.addColorStop(0, `hsl(${sage} / 0)`);
-      trail.addColorStop(1, `hsl(${sage} / 0.5)`);
-      context!.strokeStyle = trail;
-      context!.lineWidth = 1.4;
-      context!.stroke();
+      for (const particle of particles) {
+        particle.age += delta;
+        if (particle.age >= particle.ttl) continue;
+
+        particle.x += particle.vx * delta * 0.06;
+        particle.y += particle.vy * delta * 0.06;
+        // A touch of drag, so they slow into stillness instead of sailing off.
+        particle.vx *= 0.995;
+        particle.vy *= 0.995;
+
+        const life = 1 - particle.age / particle.ttl;
+        // The twinkle. Two thirds steady, one third pulsing, so they glitter
+        // without strobing.
+        const twinkle = 0.66 + 0.34 * Math.sin(particle.phase + now * 0.009);
+        const alpha = life * life * twinkle * presence * lift * 0.85;
+        if (alpha < 0.012) continue;
+
+        const hue = particle.warm > 0.45 ? sage : ink;
+        const radius = particle.size * (0.45 + life * 0.55);
+
+        // Brighter sparks get a halo, which is what separates a sparkle from
+        // a dot. Only the top third, to keep the fill count down.
+        if (particle.warm > 0.7) {
+          context!.fillStyle = `hsl(${hue} / ${(alpha * 0.28).toFixed(3)})`;
+          context!.beginPath();
+          context!.arc(particle.x, particle.y, radius * 3.4, 0, Math.PI * 2);
+          context!.fill();
+        }
+
+        context!.fillStyle = `hsl(${hue} / ${Math.min(1, alpha).toFixed(3)})`;
+        context!.beginPath();
+        context!.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
+        context!.fill();
+      }
 
       // ---- The solid ------------------------------------------------------
-      // Yaw runs off scroll, so the tumble is something the reader drives;
-      // the constant spin only keeps it from looking frozen while idle.
+      // Yaw runs off scroll, so the tumble is something the reader drives; the
+      // constant spin only keeps it from looking frozen while idle.
       const yaw = eased * 16 + spin;
       const pitch = Math.sin(eased * Math.PI * 2 * 1.3) * 0.55;
 
@@ -233,7 +372,7 @@ export function ScrollObject() {
         const nearness = (pa.scale + pb.scale) / 2;
         const t = Math.min(1, Math.max(0, (nearness - 0.75) / 0.6));
 
-        context!.strokeStyle = `hsl(${ink} / ${(0.12 + t * 0.42).toFixed(3)})`;
+        context!.strokeStyle = `hsl(${ink} / ${Math.min(1, (0.12 + t * 0.42) * presence * lift).toFixed(3)})`;
         context!.lineWidth = 0.6 + t * 0.7;
         context!.beginPath();
         context!.moveTo(pa.x, pa.y);
@@ -243,7 +382,7 @@ export function ScrollObject() {
 
       for (const slot of projected) {
         const t = Math.min(1, Math.max(0, (slot.scale - 0.75) / 0.6));
-        context!.fillStyle = `hsl(${ink} / ${(0.18 + t * 0.45).toFixed(3)})`;
+        context!.fillStyle = `hsl(${ink} / ${Math.min(1, (0.18 + t * 0.45) * presence * lift).toFixed(3)})`;
         context!.beginPath();
         context!.arc(slot.x, slot.y, 0.9 + t * 1.3, 0, Math.PI * 2);
         context!.fill();
@@ -251,9 +390,9 @@ export function ScrollObject() {
 
       // A single lit vertex, so the tumble has something to read against.
       const lead = projected.reduce((best, slot) => (slot.depth < best.depth ? slot : best));
-      context!.fillStyle = `hsl(${sage} / 0.85)`;
+      context!.fillStyle = `hsl(${sage} / ${Math.min(1, 0.85 * presence * lift).toFixed(3)})`;
       context!.beginPath();
-      context!.arc(lead.x, lead.y, 2.6, 0, Math.PI * 2);
+      context!.arc(lead.x, lead.y, compact ? 2 : 2.6, 0, Math.PI * 2);
       context!.fill();
     }
 
@@ -273,7 +412,7 @@ export function ScrollObject() {
     <canvas
       ref={canvasRef}
       aria-hidden
-      className="pointer-events-none fixed inset-0 h-full w-full opacity-[0.55] dark:opacity-40"
+      className="pointer-events-none fixed inset-0 h-full w-full opacity-[0.55] dark:opacity-[0.75]"
       // First in the document and at z-index 0, so every section after it
       // paints on top. Text must never have to compete with this.
       style={{ zIndex: 0 }}

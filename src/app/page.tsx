@@ -114,24 +114,33 @@ export default async function LandingPage() {
       <section className="relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
 
-        <div className="relative mx-auto w-full max-w-measure px-6 pb-24 pt-20 sm:pb-28 sm:pt-24">
+        <div className="relative mx-auto w-full max-w-measure px-6 pb-16 pt-14 sm:pb-28 sm:pt-24">
           {/*
             ---- The object ----
 
-            An absolute layer again rather than a grid cell, because the button
-            has to sit ON it. In the column version the object could only ever
-            push the button below itself; here the two overlap, which is what
-            gives the right-hand side a single mass instead of two stacked
-            ones.
+            An absolute layer rather than a grid cell, because the button has
+            to sit ON it. In the column version the object could only ever push
+            the button below itself; here the two overlap, which is what gives
+            the right-hand side a single mass instead of two stacked ones.
 
-            It runs from above the copy's first line down past the button, and
-            bleeds a little past the measure on the right. The radial mask is
-            what keeps that bleed from reading as a crop - the wireframe is
-            already transparent by the time it reaches the edge.
+            At lg it runs from above the copy's first line down past the button
+            and bleeds a little past the measure on the right. The radial mask
+            keeps that bleed from reading as a crop - the wireframe is already
+            transparent by the time it reaches the edge.
+
+            From md it is smaller and centred on the hero instead. Tablets used
+            to get nothing here at all, which left the right half of a 768px
+            hero completely empty - the same dead column the sections were
+            rebuilt to avoid. Below md the copy runs full width and there is no
+            gap to fill, so it stays hidden.
           */}
           <div
-            className="pointer-events-none absolute -top-4 right-[-7%] hidden h-[36rem] w-[62%] lg:block"
+            className="pointer-events-none absolute right-[-4%] top-1/2 hidden h-[20rem] w-[46%] -translate-y-1/2 md:block lg:right-[-7%] lg:top-[-1rem] lg:h-[36rem] lg:w-[62%] lg:translate-y-0"
             aria-hidden
+            /* The travelling object launches from this box's centre. Marked
+               rather than hard-coded, so the two cannot drift apart if the
+               hero is ever laid out differently. */
+            data-hero-object
           >
             <div className="absolute inset-0 [-webkit-mask-image:radial-gradient(circle_at_center,black_56%,transparent_93%)] [mask-image:radial-gradient(circle_at_center,black_56%,transparent_93%)]">
               <HeroField />
