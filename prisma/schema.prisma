@@ -12,7 +12,12 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Pooled at runtime: a serverless app opens and drops connections constantly,
+  // and Postgres runs out of slots long before it runs out of capacity.
+  url       = env("DATABASE_URL")
+  // Direct for migrations. A connection pooler cannot carry the session-level
+  // statements a schema change needs, so DDL through the pooler fails.
+  directUrl = env("DIRECT_URL")
 }
 
 // ---------------------------------------------------------------------------
