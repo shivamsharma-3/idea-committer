@@ -152,7 +152,13 @@ export default async function LandingPage() {
                   whatever is actually back there.
                 */}
                 <div className="absolute inset-0 [-webkit-mask-image:radial-gradient(circle_at_center,black_54%,transparent_88%)] [mask-image:radial-gradient(circle_at_center,black_54%,transparent_88%)]">
-                  <HeroField />
+                  {/*
+                    The lattice was drawn to sit far behind a full-width hero,
+                    where its depth fade left the near links at about 0.44
+                    alpha. In this smaller masked box it needs the weight back
+                    to read as a structure at all.
+                  */}
+                  <HeroField intensity={1.4} />
                 </div>
               </div>
 
