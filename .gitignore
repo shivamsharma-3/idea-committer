@@ -11,3 +11,4 @@ next-env.d.ts
 # Local probe scripts, not part of the app.
 probe-*.ts
 e2e-*.ts
+vercel-env-*.env
