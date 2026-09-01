@@ -299,6 +299,12 @@ function sourceLabel(url: string): string {
 /**
  * Renders gathered signals as a numbered evidence block.
  *
+ * Ten items, not sixteen. The free tier allows 8,000 tokens a minute across
+ * input and output combined; at sixteen the survey needed roughly 7,800 of
+ * them, so it sat on the ceiling and failed intermittently with 413 - fine on
+ * one local run, dead on the first real one in production. Ten leaves real
+ * headroom.
+ *
  * Numbered so the model can point at one, and capped so the whole prompt stays
  * inside the free tier's payload ceiling - the reason this pipeline feeds the
  * model excerpts it fetched rather than letting a search-enabled model browse
