@@ -9,6 +9,7 @@ import {
 import { chatJson } from './openai';
 import { prisma } from './prisma';
 import { env } from './env';
+import { gatherSignals, type Signal } from './sources';
 import { BASE_CONTRACT } from './tone';
 import { DIFFICULTY_SYNONYMS, looseEnum, parseEach } from './llm-parse';
 
@@ -63,6 +64,12 @@ const candidateSchema = z.object({
   buyer: z.string().min(3).max(160),
   signal: z.string().min(15).max(400),
   priceModel: z.string().min(3).max(200),
+  /**
+   * The URL of the observation this came from, copied from the evidence block
+   * verbatim. Empty when a candidate was reasoned rather than observed, which
+   * is what separates a sourced idea from an invented one downstream.
+   */
+  sourceUrl: z.string().max(300).default(''),
 });
 
 type Candidate = z.infer<typeof candidateSchema>;
@@ -74,12 +81,20 @@ You are proposing candidate businesses for a library used by solo builders who c
 Propose ${CANDIDATES} candidates. For each:
 - name: what it is, under 12 words.
 - premise: what gets built and what it does, 1-2 sentences.
-- niche: the specific group it is for. "Small businesses" is a failure. "Independent driving instructors in the UK" is correct.
+- niche: the specific group it is for. The test: could you name three actual businesses or people in it, and say where they gather online? If not, it is too broad. A whole industry is too broad; a role within one region is about right.
 - buyer: who actually pays, and out of which budget.
-- signal: the observable reason to believe demand exists - the kind of complaint that recurs in that community, the manual workaround people currently use, the adjacent paid tool that does not quite fit. Describe the pattern. Do NOT cite specific revenue figures, named companies, or URLs.
+- signal: the observable reason to believe demand exists. When a candidate came from the EVIDENCE below, quote the relevant phrase. Otherwise describe the recurring pattern. Do NOT invent revenue figures or company names.
+- sourceUrl: if this candidate came from a numbered evidence item, copy that item's URL exactly. If it did not, use an empty string. Never write a URL that is not in the evidence.
 - priceModel: how it charges and roughly how much.
 
 Rules:
+- NEVER reuse an example from these instructions as an answer. Illustrations of
+  the required shape are not candidates, and repeating one means you proposed
+  nothing.
+- EVIDENCE FIRST. Where evidence is supplied, most candidates should trace back to something in it - a complaint someone actually posted, a gap beside something that just shipped. Reason unaided only to fill out the spread.
+- Copy URLs, never compose them. An invented URL is worse than none.
+- At least half of the candidates must carry a sourceUrl from the evidence. A
+  run where nothing traces back to an observation has ignored the evidence.
 - Every candidate must be buildable solo, from nothing, by someone with ordinary skills.
 - Vary the niches hard. Do not give nine SaaS tools. Include services, content, templates and physical-adjacent options.
 - Avoid anything requiring a marketplace with two sides, regulatory approval, inventory, or a network effect to be useful on day one.
@@ -185,6 +200,14 @@ const entrySchema = z.object({
   /** Where a human should go to confirm this, not a claimed citation. */
   verifyAt: z.string().max(200),
   firstStep: z.string().min(10).max(300),
+  /**
+   * Echoed straight back from the input. The write-up pass renames entries,
+   * and the publish step used to re-find the originating candidate by fuzzy
+   * name match - so any tidy-up that moved the name past the similarity
+   * threshold silently dropped the source link. Carrying it through the pass
+   * removes the guess.
+   */
+  sourceUrl: z.string().max(300).default(''),
 });
 
 const WRITEUP_SYSTEM = `${BASE_CONTRACT}
@@ -198,6 +221,7 @@ For each:
 - requiredSkills: 2-4 lowercase skills, from the ordinary vocabulary (coding, writing, design, marketing, sales, video, data, research, no-code, teaching).
 - verifyAt: the single best place a human would go to check that this demand is real. A community name, a marketplace, a search someone should run. NOT a URL, and NOT a claim that you checked it.
 - firstStep: the one concrete thing to do on day one.
+- sourceUrl: copy the sourceUrl given for that candidate exactly, or an empty string if it had none. Never invent one.
 
 Return JSON: {entries:[...]}`;
 
@@ -206,6 +230,8 @@ Return JSON: {entries:[...]}`;
 // ---------------------------------------------------------------------------
 
 export type ResearchResult = {
+  /** How many surveyed candidates cited a URL we actually gathered. */
+  sourced?: number;
   ok: boolean;
   surveyed: number;
   cut: number;
@@ -261,6 +287,38 @@ function similar(a: string, b: string): number {
 
 const DUPLICATE_THRESHOLD = 0.7;
 
+/** Human-readable origin, e.g. "news.ycombinator.com". */
+function sourceLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'the web';
+  }
+}
+
+/**
+ * Renders gathered signals as a numbered evidence block.
+ *
+ * Numbered so the model can point at one, and capped so the whole prompt stays
+ * inside the free tier's payload ceiling - the reason this pipeline feeds the
+ * model excerpts it fetched rather than letting a search-enabled model browse
+ * for itself, which fails with `request_too_large` on this plan.
+ */
+function formatEvidence(signals: Signal[]): string {
+  if (signals.length === 0) return '';
+
+  const lines = signals
+    .slice(0, 16)
+    .map((signal, index) => `${index + 1}. [${signal.source}] ${signal.title}\n   ${signal.text}\n   ${signal.url}`);
+
+  return [
+    'EVIDENCE — real posts and launches gathered in the last two weeks.',
+    'Ground your candidates in these where you can, and copy URLs exactly.',
+    '',
+    ...lines,
+  ].join('\n');
+}
+
 export async function runDailyResearch(): Promise<ResearchResult> {
   const empty: ResearchResult = {
     ok: false,
@@ -272,11 +330,19 @@ export async function runDailyResearch(): Promise<ResearchResult> {
     publishedNames: [],
   };
 
+  // ---- Pass 0: go and look ------------------------------------------------
+  // Independent of the model entirely. If every source is down this returns
+  // nothing and the run still proceeds unaided - worse ideas, but a run.
+  const gathered = await gatherSignals();
+
   // ---- Pass 1 -------------------------------------------------------------
   const existing = await prisma.ideaLibrary.findMany({
     select: { name: true, description: true },
     orderBy: { createdAt: 'desc' },
-    take: 120,
+    // 40, not 120. The avoid-list shares a token budget with the evidence
+    // block now, and evidence earns its tokens more than a long list of names
+    // the model only needs to not repeat.
+    take: 40,
   });
 
   const avoid = existing.map((idea) => idea.name).join('; ');
@@ -285,10 +351,15 @@ export async function runDailyResearch(): Promise<ResearchResult> {
     {
       model: env.summaryModel,
       system: SURVEY_SYSTEM,
-      user: avoid
-        ? `The library already contains these, so propose genuinely different niches:\n${avoid}`
-        : 'The library is empty. Propose a broad spread.',
-      maxTokens: 3_200,
+      user: [
+        formatEvidence(gathered.signals),
+        avoid
+          ? `The library already contains these, so propose genuinely different niches:\n${avoid}`
+          : 'The library is empty. Propose a broad spread.',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      maxTokens: 2_800,
       temperature: 0.95,
       timeoutMs: 90_000,
     },
@@ -417,6 +488,13 @@ export async function runDailyResearch(): Promise<ResearchResult> {
   }
 
   // ---- Publish ------------------------------------------------------------
+  // Counted and returned, because "the model ignored the evidence" is exactly
+  // the failure that looks identical to a healthy run from the outside.
+  const knownUrls = new Set(gathered.signals.map((sig) => sig.url));
+  const sourcedCount = survey.filter(
+    (c: Candidate) => c.sourceUrl && knownUrls.has(c.sourceUrl.trim()),
+  ).length;
+
   const publishedNames: string[] = [];
 
   for (const entry of written) {
@@ -430,6 +508,12 @@ export async function runDailyResearch(): Promise<ResearchResult> {
     const verdict = critique.find((v) => similar(v.name, entry.name) >= 0.6);
     const candidate = shortlist.find((c: Candidate) => similar(c.name, entry.name) >= 0.6);
 
+    // Only trust a URL the gatherer actually returned. The model is asked to
+    // copy them verbatim, but a fabricated citation is worse than none, so it
+    // has to match a signal we hold.
+    const claimed = (entry.sourceUrl || candidate?.sourceUrl || '').trim();
+    const sourced = claimed && knownUrls.has(claimed) ? claimed : null;
+
     await prisma.ideaLibrary.create({
       data: {
         name: entry.name,
@@ -439,10 +523,13 @@ export async function runDailyResearch(): Promise<ResearchResult> {
         timeToFirstDollar: mapSpeed(verdict?.daysToFirstSale),
         upfrontCost: mapCost(verdict?.upfrontCostUsd),
         requiredSkills: entry.requiredSkills,
-        // Honest provenance. This was reasoned about, not browsed, and the
-        // card will say so until a human confirms it.
-        source: 'Model research, pending human verification',
-        sourceUrl: '',
+        // Honest provenance either way. An idea traced to a real post says so
+        // and links to it; one the model reasoned out unaided still admits
+        // that, rather than borrowing the credibility of the sourced ones.
+        source: sourced
+          ? `Found on ${sourceLabel(sourced)}, pending human verification`
+          : 'Model research, pending human verification',
+        sourceUrl: sourced ?? '',
         successExamples: [],
         isActive: true,
       },
@@ -472,6 +559,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
   return {
     ok: true,
     surveyed: survey.length,
+    sourced: sourcedCount,
     cut: cuts.length,
     duplicates,
     published: publishedNames.length,

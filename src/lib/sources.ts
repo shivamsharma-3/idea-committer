@@ -12,7 +12,8 @@
  *   Hacker News (Algolia)  people describing things they wish existed
  *   Product Hunt (RSS)     what shipped, and what it competes with
  *   GitHub                 what developers are building right now
- *   Stack Exchange         what people are repeatedly stuck on
+ *   Stack Exchange         what ordinary people are stuck on, across a
+ *                          rotating set of NON-developer communities
  *   Lobste.rs              a smaller, higher-signal HN
  *
  * Reddit is deliberately absent. It is the richest source for this job, but
@@ -37,9 +38,17 @@ export type Signal = {
   weight: number;
 };
 
-/** Per-source ceiling on what reaches the model, in characters. */
-const EXCERPT = 400;
-const PER_SOURCE = 12;
+/**
+ * Ceilings on what reaches the model.
+ *
+ * Sized against the 8,000 tokens-per-minute free tier, not by taste. The first
+ * grounded run sent 40 signals at 400 characters and came back 413: evidence
+ * alone was ~5,000 tokens before the system prompt, the avoid-list and the
+ * 3,200-token reply were counted. Roughly 70 tokens per signal at 240
+ * characters, so the evidence block below is about 1,100.
+ */
+const EXCERPT = 240;
+const PER_SOURCE = 8;
 const TIMEOUT_MS = 12_000;
 
 const UA = 'idea-committer/1.0 (daily idea research; contact hello@archrevenues.com)';
@@ -198,22 +207,59 @@ async function github(): Promise<Signal[]> {
 // Stack Exchange - what people are repeatedly stuck on
 // ---------------------------------------------------------------------------
 
+/**
+ * Stack Exchange sites worth asking, deliberately NOT stackoverflow.
+ *
+ * The first grounded run produced nothing but developer tools - an iOS
+ * emulator, a repo CLI wrapper, a markdown converter - and the quality gate
+ * cut almost all of it for weak niche specificity. That was not the model's
+ * fault: four of the five sources were developer communities, so developer
+ * problems were the only problems it could see.
+ *
+ * These are ordinary people with money and recurring irritations, which is the
+ * raw material this library actually wants. Same free API, no key.
+ */
+const SE_SITES = [
+  'freelancing',
+  'workplace',
+  'photo',
+  'diy',
+  'gardening',
+  'money',
+  'woodworking',
+  'writers',
+] as const;
+
+/** Rotates by day, so consecutive runs do not see the same three sites. */
+function sitesForToday(count = 3): string[] {
+  const day = Math.floor(Date.now() / 86_400_000);
+  return Array.from({ length: count }, (_, i) => SE_SITES[(day + i) % SE_SITES.length]!);
+}
+
 async function stackExchange(): Promise<Signal[]> {
-  const from = Math.floor(Date.now() / 1000) - 14 * 86400;
-  const data = await getJson<{
-    items: Array<{ title: string; link: string; score: number; view_count: number }>;
-  }>(
-    'https://api.stackexchange.com/2.3/questions?order=desc&sort=votes' +
-      `&fromdate=${from}&site=stackoverflow&pagesize=${PER_SOURCE}`,
+  const from = Math.floor(Date.now() / 1000) - 30 * 86400;
+  const perSite = Math.max(2, Math.floor(PER_SOURCE / 3));
+
+  const results = await Promise.allSettled(
+    sitesForToday().map(async (site) => {
+      const data = await getJson<{
+        items: Array<{ title: string; link: string; score: number; view_count: number }>;
+      }>(
+        'https://api.stackexchange.com/2.3/questions?order=desc&sort=votes' +
+          `&fromdate=${from}&site=${site}&pagesize=${perSite}&filter=default`,
+      );
+
+      return (data?.items ?? []).map((q) => ({
+        source: `Stack Exchange (${site})`,
+        title: clean(q.title),
+        text: `Asked in the ${site} community, voted up ${q.score} times and viewed ${q.view_count} times.`,
+        url: q.link,
+        weight: q.score,
+      }));
+    }),
   );
 
-  return (data?.items ?? []).map((q) => ({
-    source: 'Stack Overflow',
-    title: clean(q.title),
-    text: `Asked recently and voted up ${q.score} times, viewed ${q.view_count} times.`,
-    url: q.link,
-    weight: q.score,
-  }));
+  return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
 }
 
 // ---------------------------------------------------------------------------
@@ -240,7 +286,7 @@ const SOURCES: Array<{ name: string; run: () => Promise<Signal[]> }> = [
   { name: 'Hacker News', run: hackerNews },
   { name: 'Product Hunt', run: productHunt },
   { name: 'GitHub', run: github },
-  { name: 'Stack Overflow', run: stackExchange },
+  { name: 'Stack Exchange', run: stackExchange },
   { name: 'Lobsters', run: lobsters },
 ];
 

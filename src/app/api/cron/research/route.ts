@@ -10,15 +10,19 @@ export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
 /**
- * The daily research run. Fires at 07:00 IST (01:30 UTC).
+ * The research run. Fires twice a day: 07:00 and 19:00 IST (01:30 and 13:30
+ * UTC).
  *
- * Guarded three ways: a shared secret, a hard once-per-day lock, and the
- * quality gate inside runDailyResearch itself. The lock matters because the
- * scheduler can and does fire twice, and a duplicate run would spend three
- * model calls to publish nothing.
+ * Guarded three ways: a shared secret, a lock, and the quality gate inside
+ * runDailyResearch itself. The lock matters because schedulers do fire twice,
+ * and a duplicate run spends model calls to publish nothing.
+ *
+ * The window is 10 hours, not 20. Twice-daily runs are 12 hours apart, so the
+ * old 20-hour lock would have swallowed the evening run entirely - the job
+ * would have looked scheduled and silently only ever run once.
  */
-async function alreadyRanToday(): Promise<boolean> {
-  const since = new Date(Date.now() - 20 * 3600 * 1000);
+async function alreadyRanRecently(): Promise<boolean> {
+  const since = new Date(Date.now() - 10 * 3600 * 1000);
   const previous = await prisma.analyticsEvent.findFirst({
     where: { name: 'research_run', createdAt: { gte: since } },
     select: { id: true },
@@ -36,8 +40,8 @@ export const GET = handler(async (req) => {
   }
 
   const force = new URL(req.url).searchParams.get('force') === '1';
-  if (!force && (await alreadyRanToday())) {
-    return ok({ skipped: true, reason: 'already ran within the last 20 hours' });
+  if (!force && (await alreadyRanRecently())) {
+    return ok({ skipped: true, reason: 'already ran within the last 10 hours' });
   }
 
   const started = Date.now();
