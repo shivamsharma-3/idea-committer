@@ -4,6 +4,7 @@ import { checkBearer } from '@/lib/crypto';
 import { env } from '@/lib/env';
 import { runDailyResearch } from '@/lib/research';
 import { isLlmConfigured } from '@/lib/openai';
+import { waitUntil } from '@vercel/functions';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -44,18 +45,46 @@ export const GET = handler(async (req) => {
     return ok({ skipped: true, reason: 'already ran within the last 10 hours' });
   }
 
+  // Answer straight away and finish the work afterwards.
+  //
+  // A full run takes a little over two minutes; external schedulers cut the
+  // connection long before that - cron-job.org's ceiling is 30 seconds - and
+  // would record every successful run as a timeout, then disable the job for
+  // repeated failures. `waitUntil` keeps the function alive past the response,
+  // which is exactly the case it exists for.
+  //
+  // The consequence worth knowing: the caller is told the run STARTED, not
+  // that it succeeded. The outcome lands in the `research_run` analytics row,
+  // which is where to look for what actually happened.
   const started = Date.now();
-  const result = await runDailyResearch();
 
-  await prisma.analyticsEvent.create({
-    data: {
-      name: 'research_run',
-      props: {
-        ...result,
-        durationMs: Date.now() - started,
-      },
-    },
-  });
+  waitUntil(
+    (async () => {
+      try {
+        const result = await runDailyResearch();
+        await prisma.analyticsEvent.create({
+          data: {
+            name: 'research_run',
+            props: { ...result, durationMs: Date.now() - started },
+          },
+        });
+      } catch (error) {
+        // Nothing is awaiting this, so a throw here would vanish silently.
+        await prisma.analyticsEvent
+          .create({
+            data: {
+              name: 'research_run',
+              props: {
+                ok: false,
+                error: error instanceof Error ? error.message.slice(0, 300) : 'unknown',
+                durationMs: Date.now() - started,
+              },
+            },
+          })
+          .catch(() => undefined);
+      }
+    })(),
+  );
 
-  return ok(result);
+  return ok({ started: true });
 });
