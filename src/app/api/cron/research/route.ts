@@ -22,10 +22,26 @@ export const dynamic = 'force-dynamic';
  * old 20-hour lock would have swallowed the evening run entirely - the job
  * would have looked scheduled and silently only ever run once.
  */
-async function alreadyRanRecently(): Promise<boolean> {
-  const since = new Date(Date.now() - 10 * 3600 * 1000);
+/**
+ * Has this half-day slot already had its run?
+ *
+ * This replaced a rolling ten-hour lock, which quietly ate one of the two
+ * daily runs. The two slots are twelve hours apart, so a ten-hour window only
+ * tolerates two hours of lateness before it swallows the next one - and
+ * schedulers are routinely later than that. Observed on 2 Sep: the 01:30 run
+ * fired at 03:36, which pushed the lock to 13:36, and the 13:30 evening run
+ * was rejected six minutes inside it. A rejected run writes no analytics row,
+ * so it left no trace at all; the library simply gained nothing that evening.
+ *
+ * Slots are absolute rather than relative, so lateness cannot cascade: a run
+ * belongs to the UTC half-day it starts in, and each half-day admits one.
+ */
+async function alreadyRanThisSlot(now: Date): Promise<boolean> {
+  const slotStart = new Date(now);
+  slotStart.setUTCHours(now.getUTCHours() < 12 ? 0 : 12, 0, 0, 0);
+
   const previous = await prisma.analyticsEvent.findFirst({
-    where: { name: 'research_run', createdAt: { gte: since } },
+    where: { name: 'research_run', createdAt: { gte: slotStart } },
     select: { id: true },
   });
   return previous !== null;
@@ -41,8 +57,8 @@ export const GET = handler(async (req) => {
   }
 
   const force = new URL(req.url).searchParams.get('force') === '1';
-  if (!force && (await alreadyRanRecently())) {
-    return ok({ skipped: true, reason: 'already ran within the last 10 hours' });
+  if (!force && (await alreadyRanThisSlot(new Date()))) {
+    return ok({ skipped: true, reason: 'this half-day slot has already run' });
   }
 
   // Answer straight away and finish the work afterwards.

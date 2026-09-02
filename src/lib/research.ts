@@ -31,11 +31,15 @@ import { DIFFICULTY_SYNONYMS, looseEnum, parseEach } from './llm-parse';
  * library is the product's credibility, and padding it is the fastest way to
  * lose that.
  *
- * What this cannot do is browse. The model has no web access here, so
- * "research" means structured reasoning over what it already knows, put under
- * adversarial review. Every entry is therefore written to the library flagged
- * as model-proposed and pending human verification, and `sourceUrl` points at
- * where a human should go to check - never at a URL claimed as evidence.
+ * Pass 0 goes and looks first: `gatherSignals` fetches real posts from five
+ * keyless sources, and the survey is asked to ground its candidates in them.
+ * The model itself still cannot browse - it is handed excerpts, because a
+ * search-enabled model fails with `request_too_large` on this plan - but the
+ * evidence is real and `sourceUrl` points at the post it came from.
+ *
+ * What the evidence is drawn from matters as much as that it exists. See
+ * `formatEvidence`: feeding the model only developer forums produced only
+ * developer toys, and the gate then cut almost all of them.
  */
 
 /**
@@ -310,6 +314,20 @@ function sourceLabel(url: string): string {
  * one local run, dead on the first real one in production. Ten leaves real
  * headroom.
  *
+ * The ten are taken ROUND-ROBIN across sources, which is the whole point of
+ * this function. Signals arrive concatenated in source order, eight per
+ * source, so a plain `slice(0, 10)` handed the model eight Hacker News posts
+ * and two from Product Hunt - and nothing else, ever. GitHub, Lobsters and the
+ * non-developer Stack Exchange sites were gathered on every run and then
+ * thrown away before the model saw them.
+ *
+ * That single line was why the library kept filling with hobbyist developer
+ * projects. Asked to find businesses with buyers, the model was shown only
+ * what developers were discussing, and duly proposed a mechanical television
+ * kit and a Spotify scraper. The quality gate then cut almost everything,
+ * correctly, and the run published one idea. Widening the gate would have been
+ * the wrong fix for a starved input.
+ *
  * Numbered so the model can point at one, and capped so the whole prompt stays
  * inside the free tier's payload ceiling - the reason this pipeline feeds the
  * model excerpts it fetched rather than letting a search-enabled model browse
@@ -318,12 +336,38 @@ function sourceLabel(url: string): string {
 function formatEvidence(signals: Signal[]): string {
   if (signals.length === 0) return '';
 
-  const lines = signals
-    .slice(0, 10)
-    .map((signal, index) => `${index + 1}. [${signal.source}] ${signal.title}\n   ${signal.text}\n   ${signal.url}`);
+  const bySource = new Map<string, Signal[]>();
+  for (const signal of signals) {
+    const bucket = bySource.get(signal.source);
+    if (bucket) bucket.push(signal);
+    else bySource.set(signal.source, [signal]);
+  }
+
+  // One from each source, then a second from each, and so on. Every source
+  // that returned anything is represented before any source gets a third.
+  const buckets = [...bySource.values()];
+  const picked: Signal[] = [];
+  for (let round = 0; picked.length < 10; round += 1) {
+    let addedThisRound = false;
+    for (const bucket of buckets) {
+      const signal = bucket[round];
+      if (!signal) continue;
+      picked.push(signal);
+      addedThisRound = true;
+      if (picked.length >= 10) break;
+    }
+    if (!addedThisRound) break;
+  }
+
+  const lines = picked.map(
+    (signal, index) =>
+      `${index + 1}. [${signal.source}] ${signal.title}
+   ${signal.text}
+   ${signal.url}`,
+  );
 
   return [
-    'EVIDENCE — real posts and launches gathered in the last two weeks.',
+    'EVIDENCE - real posts and launches gathered in the last two weeks.',
     'Ground your candidates in these where you can, and copy URLs exactly.',
     '',
     ...lines,
@@ -370,7 +414,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
       ]
         .filter(Boolean)
         .join('\n\n'),
-      maxTokens: 3_400,
+      maxTokens: 4_400,
       temperature: 0.95,
       timeoutMs: 90_000,
     },
@@ -397,7 +441,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
             `${i + 1}. ${c.name}\n   premise: ${c.premise}\n   niche: ${c.niche}\n   buyer: ${c.buyer}\n   signal: ${c.signal}\n   pricing: ${c.priceModel}`,
         )
         .join('\n\n'),
-      maxTokens: 3_800,
+      maxTokens: 4_800,
       temperature: 0.2,
       timeoutMs: 90_000,
     },
