@@ -1,5 +1,4 @@
 import type { ExecutionPlan, Sprint } from '@prisma/client';
-import { prisma } from './prisma';
 import { EXPAND_BATCH_SIZE, expandRange, pacePlanBatch } from './plan';
 import { appendTasks, finishPlan, missingDays, readDraft } from './sprint';
 import { track } from './analytics';
@@ -26,25 +25,25 @@ import { reportError } from './observability';
 const BUDGET_MS = 200_000;
 
 /**
- * How long expansion must be getting NOWHERE before a stub is accepted.
+ * Stubs are never written. This is a deliberate reversal.
  *
- * A stub is a real cost: "Evidence that this is done: <title>" is filler, and
- * a plan half made of it is not a plan. A rate limit is temporary, so the
- * right response is to leave those days unwritten and come back - the day has
- * no row, `missingDays` returns it, the next call retries it.
+ * `expandRange` returns a placeholder for any day the model failed on -
+ * "Evidence that this is done: <title>" - so that one bad batch degrades those
+ * days instead of the whole plan. Persisting those placeholders turned out to
+ * be the wrong call twice over.
  *
- * "Retry forever" is its own failure, though: a genuinely broken provider
- * would leave someone on the loading screen indefinitely. So there is a
- * ceiling.
+ * Twice, because the ceiling that was supposed to make it rare could not be
+ * expressed. Measured from the plan's creation, any plan being repaired hours
+ * later was already past it. Measured from the last task written, a plan whose
+ * surviving days were written hours ago was also already past it. Both wrote
+ * filler on the first rate limit rather than waiting a minute and retrying.
  *
- * The clock runs from the last task actually WRITTEN, not from when the plan
- * was created. Measuring from creation was wrong in a way that only showed up
- * in practice: a plan repaired hours after it opened was already past the
- * ceiling, so the very first rate limit it hit wrote seven stubs instead of
- * waiting a minute and retrying. What matters is whether we are making
- * progress now, not how old the plan is.
+ * And the escape hatch it bought is not needed. The failure in practice is a
+ * daily token allowance, which refills; the hourly sweep retries until it
+ * succeeds. An unwritten day is a plan that says "31 of 38" and finishes
+ * later. A stubbed day is a plan that says it is finished and is quietly a
+ * quarter filler - which is precisely the thing this product exists not to be.
  */
-const STUB_AFTER_MS = 2 * 3_600_000;
 
 export type ExpandResult = {
   state: 'expanding' | 'ready' | 'broken';
@@ -69,14 +68,6 @@ export async function expandPlanChunk(
   const degraded: number[] = [];
   let failures = 0;
 
-  const newest = await prisma.executionTask.findFirst({
-    where: { sprintId: sprint.id },
-    orderBy: { createdAt: 'desc' },
-    select: { createdAt: true },
-  });
-  const lastProgress = newest?.createdAt ?? plan.createdAt;
-  const allowStubs = Date.now() - lastProgress.getTime() > STUB_AFTER_MS;
-
   let missing = await missingDays(sprint.id, total);
 
   while (missing.length > 0 && Date.now() - startedAt < BUDGET_MS) {
@@ -90,11 +81,9 @@ export async function expandPlanChunk(
       const batch = await expandRange(draft.input, draft.outline, from, count);
       const stubbed = new Set(batch.degraded);
 
-      // Write only what the model actually produced, unless we have been at
-      // this long enough that a degraded plan beats no plan.
-      const writable = allowStubs
-        ? batch.tasks
-        : batch.tasks.filter((task) => !stubbed.has(task.dayNumber));
+      // Only what the model actually wrote. Days it failed on are left with no
+      // row at all, so `missingDays` returns them and the next call retries.
+      const writable = batch.tasks.filter((task) => !stubbed.has(task.dayNumber));
 
       await appendTasks(sprint, plan.id, writable, total);
       degraded.push(...batch.degraded);
