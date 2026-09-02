@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HomeTabs } from '@/components/home/home-tabs';
+import { IdeaCarousel } from '@/components/idea-carousel';
 import type { IdeaCardData } from '@/components/home/idea-card';
 import { prisma } from '@/lib/prisma';
 import { bucketQuitReasons } from '@/lib/ideas';
@@ -74,7 +75,18 @@ export default async function IdeasPage() {
         */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-b from-transparent to-background" />
 
-        <div className="mx-auto w-full max-w-measure px-5 py-16 sm:px-8 sm:py-20">
+        {/*
+          The object sits in the hero's empty right-hand column, which is
+          otherwise dead space at desktop widths. Hidden below lg: at tablet
+          and phone widths the copy uses the full measure and there is no
+          column to put it in.
+
+          Positioned rather than laid out, so it cannot affect the height of
+          the text beside it or reflow anything when it resizes.
+        */}
+        <IdeaCarousel className="pointer-events-none absolute right-[4%] top-1/2 hidden h-[26rem] w-[26rem] -translate-y-1/2 lg:block xl:right-[8%] xl:h-[30rem] xl:w-[30rem]" />
+
+        <div className="relative mx-auto w-full max-w-measure px-5 py-16 sm:px-8 sm:py-20">
           <p className="eyebrow">The library</p>
           <h1 className="display mt-5 text-[clamp(2.25rem,7vw,4.5rem)]">
             Pick <span className="text-rich">one thing</span>
