@@ -83,6 +83,21 @@ export default async function IdeasPage() {
             Everything here is buildable by one person and finishable. Pick one, have one
             generated, or bring your own.
           </p>
+
+          {/*
+            The verification caveat, said once.
+
+            It used to be baked into every card's source line, so a reader saw
+            "pending human verification" 27 times before reaching the bottom of
+            the page. Repeated that often it stops reading as candour and starts
+            reading as an unfinished product. Once, up front, where it frames
+            the whole library, is both more honest and less noisy.
+          */}
+          <p className="mt-5 max-w-[52ch] text-[0.875rem] leading-relaxed text-muted-foreground">
+            Ideas are researched automatically twice a day from public sources and are not
+            individually checked by a person. Cards say where they came from, and the tried
+            and quit numbers underneath them are real.
+          </p>
         </div>
       </section>
 

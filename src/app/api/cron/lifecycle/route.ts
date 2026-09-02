@@ -126,6 +126,15 @@ export const GET = handler(async (req) => {
           transactional: true,
         });
 
+        // Completions are the other half of the library's honesty: without
+        // this the grid only ever accumulates quits.
+        if (didComplete && sprint.ideaLibraryId) {
+          await prisma.ideaLibrary.update({
+            where: { id: sprint.ideaLibraryId },
+            data: { completeCount: { increment: 1 } },
+          });
+        }
+
         await track(didComplete ? 'sprint_completed' : 'sprint_failed', {
           userId: sprint.user.id,
           sprintId: sprint.id,

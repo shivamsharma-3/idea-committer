@@ -155,18 +155,30 @@ export function IdeaCard({
       {/* ---- Source and examples --------------------------------------- */}
       {(idea.source || (idea.successExamples?.length ?? 0) > 0) && (
         <div className="mt-3 text-[0.8125rem] text-muted-foreground">
+          {/*
+            "Found on", not "Validated via". Nobody validated it: a model read
+            a public post and proposed the idea. Claiming validation on a card
+            with no evidence behind it is the small overstatement that makes a
+            reader distrust the numbers next to it too.
+
+            An idea with a real link says where it came from and lets you go
+            and look. One the model reasoned out unaided says so plainly rather
+            than borrowing the credibility of the sourced ones.
+          */}
           {idea.source && (
             <p>
-              Validated via{' '}
               {idea.sourceUrl ? (
-                <a
-                  href={idea.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="underline underline-offset-4 hover:text-foreground"
-                >
-                  {idea.source}
-                </a>
+                <>
+                  Found on{' '}
+                  <a
+                    href={idea.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="underline underline-offset-4 hover:text-foreground"
+                  >
+                    {idea.source}
+                  </a>
+                </>
               ) : (
                 idea.source
               )}

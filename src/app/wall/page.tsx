@@ -79,15 +79,64 @@ export default async function WallPage({
       )}
 
       {entries.length === 0 ? (
-        <div className="mt-10 rounded-xl border border-dashed p-12 text-center">
-          <p className="text-[0.9375rem]">Nobody on the wall yet.</p>
-          <p className="mt-2 text-[0.875rem] text-muted-foreground">
-            Either nothing has been abandoned publicly, or nothing has been started.{' '}
-            <Link href="/ideas" className="link">
-              Start something
-            </Link>
-            .
-          </p>
+        /*
+          The empty state carries a worked example.
+
+          An empty wall understates the stakes at exactly the moment someone is
+          deciding whether to pick Public - the whole page reads as theoretical.
+          Showing the shape of a real entry makes the consequence concrete
+          before they choose it, which is the only reason this page exists.
+
+          Marked as an example and given an obviously placeholder name: a
+          sample that could be mistaken for a real person would be worse than
+          no sample at all.
+        */
+        <div className="mt-10">
+          <div className="rounded-xl border border-dashed p-8 text-center sm:p-10">
+            <p className="text-[0.9375rem]">Nobody on the wall yet.</p>
+            <p className="mx-auto mt-2 max-w-[42ch] text-[0.875rem] leading-relaxed text-muted-foreground">
+              Either nothing has been abandoned publicly, or nothing has been started.{' '}
+              <Link href="/ideas" className="link">
+                Start something
+              </Link>
+              .
+            </p>
+          </div>
+
+          <div className="mt-12">
+            <p className="eyebrow">What an entry looks like</p>
+            <p className="mt-2.5 max-w-[52ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+              If you choose Public and stop before the end, this is what appears here: the idea,
+              the day you stopped, and the reason in your own words. Nothing else, and nothing
+              we write ourselves.
+            </p>
+
+            <div
+              aria-hidden
+              className="card-rich relative mt-5 select-none p-5 opacity-60 grayscale"
+            >
+              <span className="absolute right-4 top-4 rounded-full border border-dashed px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
+                Example
+              </span>
+
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pr-24">
+                <p className="text-[0.9375rem] font-medium">Sample entry</p>
+                <p className="stat text-[0.75rem] text-muted-foreground">DAY 11/30</p>
+              </div>
+
+              <p className="mt-1 font-mono text-[0.75rem] text-muted-foreground">
+                Paid newsletter for one industry
+              </p>
+              <p className="mt-2 text-[0.9375rem] leading-relaxed">
+                Wrote four issues and got eleven subscribers, then went quiet for a week and
+                could not face opening the drafts again.
+              </p>
+            </div>
+
+            <p className="mt-3.5 text-[0.8125rem] text-muted-foreground">
+              Private sprints never appear here, whatever happens.
+            </p>
+          </div>
         </div>
       ) : (
         <ul className="mt-10 space-y-3">

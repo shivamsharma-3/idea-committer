@@ -120,6 +120,15 @@ export const POST = handler(async (req) => {
     },
   });
 
+  // The library's headline number. Counted at launch rather than at pick, so
+  // "12 tried" means twelve people actually started, not twelve who browsed.
+  if (sprint.ideaLibraryId) {
+    await prisma.ideaLibrary.update({
+      where: { id: sprint.ideaLibraryId },
+      data: { attemptCount: { increment: 1 } },
+    });
+  }
+
   const firstCheckinLabel = describeFirstCheckin(startDate, now, data.timezone, data.checkinMinute);
 
   await sendEmail({

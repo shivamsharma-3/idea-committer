@@ -34,6 +34,28 @@ export default async function SetupPage() {
     }),
   ]);
 
+  // The idea they actually chose.
+  //
+  // It is picked and scored before an account exists, so the only link back to
+  // it is the anonymous L1 session stamped on the user at registration. Without
+  // carrying it here the sprint has no idea attached at all: the planner falls
+  // back to reading the commitment, and the library's "12 tried, 8 quit"
+  // counters can never be attributed to anything.
+  //
+  // Prefer the score they converted from; otherwise the last one they ran.
+  const chosen = user.l1SessionId
+    ? ((await prisma.l1Score.findFirst({
+        where: { sessionId: user.l1SessionId, convertedToSprint: true },
+        orderBy: { createdAt: 'desc' },
+        select: { ideaLibraryId: true, ideaText: true },
+      })) ??
+      (await prisma.l1Score.findFirst({
+        where: { sessionId: user.l1SessionId },
+        orderBy: { createdAt: 'desc' },
+        select: { ideaLibraryId: true, ideaText: true },
+      })))
+    : null;
+
   const sprint =
     existingDraft ??
     (await prisma.sprint.create({
@@ -43,6 +65,8 @@ export default async function SetupPage() {
         commitment: '',
         status: SprintStatus.SETUP,
         timezone: user.timezone,
+        ideaLibraryId: chosen?.ideaLibraryId ?? null,
+        ideaText: chosen?.ideaText ?? null,
       },
     }));
 

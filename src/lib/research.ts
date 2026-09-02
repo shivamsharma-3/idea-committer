@@ -534,12 +534,14 @@ export async function runDailyResearch(): Promise<ResearchResult> {
         timeToFirstDollar: mapSpeed(verdict?.daysToFirstSale),
         upfrontCost: mapCost(verdict?.upfrontCostUsd),
         requiredSkills: entry.requiredSkills,
-        // Honest provenance either way. An idea traced to a real post says so
-        // and links to it; one the model reasoned out unaided still admits
-        // that, rather than borrowing the credibility of the sourced ones.
-        source: sourced
-          ? `Found on ${sourceLabel(sourced)}, pending human verification`
-          : 'Model research, pending human verification',
+        // Provenance only - where it came from, not how much to trust it.
+        //
+        // This used to carry ", pending human verification" baked into the
+        // string, which meant every card in the library repeated the same
+        // caveat. Said once about the library it is honest; said 27 times on
+        // 27 cards it reads as an unfinished product rather than a careful
+        // one. The caveat now lives once, on the library page.
+        source: sourced ? sourceLabel(sourced) : 'Model research',
         sourceUrl: sourced ?? '',
         successExamples: [],
         isActive: true,
