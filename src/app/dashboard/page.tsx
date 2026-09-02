@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BanStatus, SprintStatus, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { StallPanel } from '@/components/stall-panel';
 import { getCurrentUser } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import {
@@ -225,16 +226,23 @@ export default async function DashboardPage({
         See the whole plan and why it is shaped this way
       </Link>
 
-      {sprint.reviewOpenedAt && (
-        <div className="mt-8 rounded-lg border-l-2 border-destructive bg-destructive/[0.05] p-4">
-          <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
-            Open for review
-          </p>
-          <p className="mt-2 text-[0.9375rem] leading-relaxed">
-            {sprint.consecutiveMisses} days have gone by without proof. Submitting anything for
-            the open day closes this. Nothing has been decided.
-          </p>
-        </div>
+      {/*
+        A review used to be a notice: N days missed, nothing decided, good
+        luck. That is accurate and gives the person nothing to do except the
+        thing they have already demonstrated they cannot do this week.
+        Now it asks what happened, and the answer rebuilds the plan.
+      */}
+      {sprint.reviewOpenedAt && <StallPanel missedDays={sprint.consecutiveMisses} />}
+
+      {sprint.restructuredAt && !sprint.reviewOpenedAt && (
+        <p className="mt-6 text-[0.875rem] leading-relaxed text-muted-foreground">
+          This plan was rebuilt on{' '}
+          {sprint.restructuredAt.toLocaleDateString(undefined, {
+            day: 'numeric',
+            month: 'long',
+          })}{' '}
+          around what you said had gone wrong.
+        </p>
       )}
 
       {/* ---- Today ------------------------------------------------------- */}

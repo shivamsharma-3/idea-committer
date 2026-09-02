@@ -3,7 +3,8 @@ import { SprintStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth';
-import { MAX_PAUSES, MAX_PAUSE_DAYS } from '@/lib/phases';
+import { MAX_PAUSE_DAYS } from '@/lib/phases';
+import { pauseSprint } from '@/lib/pause';
 
 export const runtime = 'nodejs';
 
@@ -44,39 +45,15 @@ export const POST = handler(async (req) => {
   });
   if (!sprint) return fail(404, 'not_found', 'No sprint is running.');
 
-  const used = await prisma.analyticsEvent.count({
-    where: { sprintId: sprint.id, name: 'sprint_paused' },
-  });
-  if (used >= MAX_PAUSES) {
+  const result = await pauseSprint(sprint, MAX_PAUSE_DAYS, parsed.data.reason);
+  if (!result.ok) {
     return fail(
       409,
-      'no_pauses_left',
-      `A sprint can be paused once. If something has happened, a skip covers a single day, and you can still stop the sprint.`,
+      result.reason,
+      'A sprint can be paused once. If something has happened, a skip covers a single day, and you can still stop the sprint.',
     );
   }
-
-  const now = new Date();
-  const resumeBy = new Date(now.getTime() + MAX_PAUSE_DAYS * 86_400_000);
-
-  await prisma.$transaction([
-    prisma.sprint.update({
-      where: { id: sprint.id },
-      data: { status: SprintStatus.PAUSED },
-    }),
-    prisma.analyticsEvent.create({
-      data: {
-        name: 'sprint_paused',
-        userId: user.id,
-        sprintId: sprint.id,
-        props: {
-          pausedAt: now.toISOString(),
-          resumeBy: resumeBy.toISOString(),
-          day: sprint.currentDay,
-          reason: parsed.data.reason.slice(0, 500),
-        },
-      },
-    }),
-  ]);
+  const resumeBy = result.resumeBy;
 
   return ok({ paused: true, resumeBy, maxPauseDays: MAX_PAUSE_DAYS });
 });

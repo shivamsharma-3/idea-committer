@@ -12,11 +12,18 @@ import { stripMarkdown } from '@/lib/prose';
 /**
  * Everything a person can do with today's task.
  *
- * Four actions, in a deliberate hierarchy. Submitting proof is the primary
+ * The actions sit in a deliberate hierarchy. Submitting proof is the primary
  * button and always visible. "I'm stuck" sits next to it because being stuck
  * is the normal reason a day fails, and the cheapest intervention is making
- * help easier to reach than a skip. Skip and dispute are behind a disclosure -
+ * help easier to reach than a skip. The rest are behind a disclosure -
  * available without hunting, but not offered.
+ *
+ * Their order in that row is the order of increasing cost, which is also the
+ * order somebody should reach for them: ask why this day exists (free), move
+ * it (costs nothing but the order), do it your own way (free), skip it (costs
+ * one of three). Putting the cheapest answer to "this seems pointless" first
+ * is the whole reason the question is answerable at all - the alternative was
+ * following it anyway or burning a skip.
  *
  * Every response from the server is rendered inline rather than in a toast.
  * A proof verdict is a paragraph of reasoning the user needs to act on, and
@@ -36,9 +43,13 @@ export type TaskConsoleProps = {
   userApproach: string | null;
   stuckStyle: 'modal' | 'inline';
   priorHelp: Array<{ askedAt: string; block: string; help: string }>;
+  /** Questions already asked about this day, and what they were told. */
+  priorQuestions: Array<{ askedAt: string; question: string; answer: string; verdict: string }>;
+  /** False once this day has been moved as often as it may be. */
+  canDefer: boolean;
 };
 
-type Panel = 'none' | 'stuck' | 'skip' | 'dispute';
+type Panel = 'none' | 'stuck' | 'skip' | 'dispute' | 'question';
 
 type Verdict = {
   verdict: string;
@@ -72,6 +83,19 @@ export function TaskConsole(props: TaskConsoleProps) {
     decision: string;
     note: string;
     microTask: string | null;
+  } | null>(null);
+
+  const [question, setQuestion] = React.useState('');
+  const [questionResult, setQuestionResult] = React.useState<{
+    verdict: string;
+    answer: string;
+    offers: { override: boolean; defer: boolean };
+    unlocks: Array<{ dayNumber: number; title: string }>;
+  } | null>(null);
+
+  const [deferred, setDeferred] = React.useState<{
+    movedTo: number;
+    swappedWith: { dayNumber: number; title: string };
   } | null>(null);
 
   const [approach, setApproach] = React.useState('');
@@ -307,6 +331,13 @@ export function TaskConsole(props: TaskConsoleProps) {
       <div className="mt-6 flex flex-wrap gap-4 border-t pt-6">
         <button
           type="button"
+          onClick={() => setPanel(panel === 'question' ? 'none' : 'question')}
+          className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Why am I doing this?
+        </button>
+        <button
+          type="button"
           onClick={() => setPanel(panel === 'dispute' ? 'none' : 'dispute')}
           className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
@@ -320,6 +351,118 @@ export function TaskConsole(props: TaskConsoleProps) {
           I need to skip today ({props.maxSkips - props.skipsUsed} left)
         </button>
       </div>
+
+      {/* ---- Question ------------------------------------------------------- */}
+      {panel === 'question' && (
+        <section className="mt-4 rounded-xl border p-5 sm:p-6">
+          <h3 className="text-[0.9375rem] font-medium">Ask about this day</h3>
+          <p className="mt-1.5 max-w-[54ch] text-[0.875rem] leading-relaxed text-muted-foreground">
+            Why it is here, what it is for, whether it could be done another way, or whether it
+            needs doing at all. The answer comes from the plan itself — what this day feeds, and
+            what feeds it — so it is an explanation rather than a defence.
+          </p>
+
+          {props.priorQuestions.length > 0 && (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-[0.875rem] text-muted-foreground hover:text-foreground">
+                {props.priorQuestions.length} already asked about this day
+              </summary>
+              <div className="mt-3 space-y-3">
+                {props.priorQuestions.map((entry) => (
+                  <div key={entry.askedAt} className="rounded-lg bg-muted/60 p-3">
+                    <p className="text-[0.875rem] font-medium">{entry.question}</p>
+                    <p className="mt-1.5 text-[0.875rem] leading-relaxed text-muted-foreground">
+                      {entry.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+
+          <Textarea
+            rows={3}
+            className="mt-4"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Why does this need doing before…"
+          />
+          <Button
+            className="mt-4"
+            variant="outline"
+            disabled={busy || question.trim().length < 8}
+            onClick={async () => {
+              const result = await post<typeof questionResult>(
+                `/api/l2/task/${props.taskId}/question`,
+                { question: question.trim() },
+              );
+              if (result) setQuestionResult(result);
+            }}
+          >
+            {busy ? 'Reading the plan…' : 'Ask'}
+          </Button>
+
+          {questionResult && (
+            <div className="mt-5 rounded-lg bg-muted/60 p-4">
+              <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
+                {questionResult.verdict === 'STANDS' && 'This one is load-bearing'}
+                {questionResult.verdict === 'NEGOTIABLE' && 'The outcome matters, the method does not'}
+                {questionResult.verdict === 'MOVEABLE' && 'Nothing needs this yet'}
+                {questionResult.verdict === 'DROP' && 'Fair — this is not worth your day'}
+              </p>
+              <p className="mt-2 text-[0.9375rem] leading-relaxed">{questionResult.answer}</p>
+
+              {questionResult.unlocks.length > 0 && (
+                <p className="mt-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+                  Later days that need this one:{' '}
+                  {questionResult.unlocks
+                    .map((row) => `Day ${row.dayNumber} (${row.title})`)
+                    .join(', ')}
+                  .
+                </p>
+              )}
+
+              {/*
+                The verdict decides which door is offered, and the server sends
+                that decision rather than the UI re-deriving it. Two copies of
+                the same policy is how they end up disagreeing.
+              */}
+              <div className="mt-4 flex flex-wrap gap-3">
+                {questionResult.offers.override && (
+                  <Button size="sm" variant="outline" onClick={() => setPanel('dispute')}>
+                    Do it my way instead
+                  </Button>
+                )}
+                {questionResult.offers.defer && props.canDefer && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={async () => {
+                      const result = await post<{
+                        movedTo: number;
+                        swappedWith: { dayNumber: number; title: string };
+                      }>(`/api/l2/task/${props.taskId}/defer`, {});
+                      if (result) setDeferred(result);
+                    }}
+                  >
+                    Move it later
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {deferred && (
+            <div className="mt-4 border-l-2 border-primary bg-primary/[0.05] px-4 py-3">
+              <p className="text-[0.9375rem] leading-relaxed">
+                Moved to day {deferred.movedTo}. Today is now &ldquo;
+                {deferred.swappedWith.title}&rdquo; instead — reload to see it.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* ---- Dispute -------------------------------------------------------- */}
       {panel === 'dispute' && (

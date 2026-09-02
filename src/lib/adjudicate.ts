@@ -405,3 +405,128 @@ export async function helpWithBlock(input: StuckInput): Promise<{ help: string; 
 
   return { help: text.trim(), source: 'model' };
 }
+
+// ---------------------------------------------------------------------------
+// Questioning a task
+// ---------------------------------------------------------------------------
+
+/**
+ * "Why am I doing this, and is there another way?"
+ *
+ * Distinct from a dispute, which is "I am doing it differently and here is
+ * how". This is the question that comes BEFORE that one, and the product had
+ * no answer to it: somebody who thinks today looks pointless could either
+ * follow it anyway or invent an alternative to argue for. Neither of those is
+ * "explain yourself", and a plan that cannot explain itself is a list of
+ * orders however good the tasks are.
+ *
+ * The verdict is never "you must". It decides what the person is TOLD, and
+ * which control the answer points at - never whether they are allowed.
+ */
+export type QuestionInput = {
+  taskTitle: string;
+  taskDescription: string;
+  deliverable: string;
+  whyThisTask: string | null;
+  phase: Phase;
+  /** Titles of the days this one consumes, for a concrete causal answer. */
+  dependsOnTitles: string[];
+  /** Titles of the days that consume this one. The real cost of dropping it. */
+  unlocksTitles: string[];
+  question: string;
+};
+
+export type QuestionResult = {
+  /**
+   * STANDS      the day is load-bearing and the reason is now on the record
+   * NEGOTIABLE  the outcome matters, the method does not - offer the override
+   * MOVEABLE    genuinely fine later - offer the swap
+   * DROP        it is not worth doing, and saying so is the honest answer
+   */
+  verdict: 'STANDS' | 'NEGOTIABLE' | 'MOVEABLE' | 'DROP';
+  answer: string;
+  source: 'model' | 'fallback';
+};
+
+const questionSchema = z.object({
+  verdict: z.enum(['STANDS', 'NEGOTIABLE', 'MOVEABLE', 'DROP']),
+  answer: z.string().min(40).max(1200),
+});
+
+const QUESTION_SYSTEM = `${BASE_CONTRACT}
+
+Somebody is questioning a day in their own plan. Answer the question they
+actually asked, using the plan's structure, and reach one of four verdicts.
+
+You are not defending the plan. You wrote it, and it can be wrong. A person
+who is told their doubt is unfounded when it is not will stop asking, and then
+they will simply stop.
+
+VERDICTS
+  STANDS      This day is load-bearing. Say WHAT depends on it, by name, and
+              what would break later without it. If you cannot name something,
+              this verdict is wrong.
+  NEGOTIABLE  The outcome matters and the method does not. Say what the
+              deliverable actually requires, and that they can reach it their
+              own way.
+  MOVEABLE    Nothing needs this yet. It can be swapped for a later day.
+  DROP        It genuinely is not worth doing for this person and this idea.
+              Say so plainly. This verdict is allowed and it is sometimes
+              correct - a plan that never admits a bad day is not trustworthy.
+
+RULES
+- Concrete and specific. Name the days, the tools, the deliverables. "It builds
+  the foundation" is not an answer.
+- 60-120 words, plain text, one or two paragraphs. No lists, no headings.
+- Describe the work, never the person. Not "you are overthinking this".
+- Never invent a dependency that is not in the plan you were given.
+
+Return JSON: {verdict, answer}`;
+
+export async function answerQuestion(input: QuestionInput): Promise<QuestionResult> {
+  const parsed = await chatJson(
+    {
+      model: env.coachModel,
+      system: QUESTION_SYSTEM,
+      user: [
+        `TASK: ${input.taskTitle}`,
+        `WHAT IT ASKS: ${input.taskDescription}`,
+        `DELIVERABLE: ${input.deliverable}`,
+        `WHY THE PLAN PUT IT HERE: ${input.whyThisTask ?? 'not recorded'}`,
+        `PHASE: ${input.phase}`,
+        `THIS DAY NEEDS: ${input.dependsOnTitles.length ? input.dependsOnTitles.join('; ') : 'nothing earlier'}`,
+        `THESE LATER DAYS NEED IT: ${input.unlocksTitles.length ? input.unlocksTitles.join('; ') : 'none'}`,
+        `THEIR QUESTION: ${input.question}`,
+      ].join('\n'),
+      maxTokens: 480,
+      temperature: 0.3,
+      timeoutMs: 20_000,
+    },
+    (value) => {
+      const result = questionSchema.safeParse(value);
+      if (!result.success) return null;
+      if (!checkLanguage(result.data.answer).ok) return null;
+      return result.data;
+    },
+  );
+
+  if (!parsed) {
+    /*
+     * The fallback answers from the plan's own structure rather than from a
+     * model, and it is a real answer: the dependency graph is the reason the
+     * day is there, and it is sitting right here. An outage should not turn
+     * "why am I doing this" into "we could not reach the server".
+     */
+    const unlocks = input.unlocksTitles.slice(0, 2);
+    return {
+      verdict: unlocks.length > 0 ? 'STANDS' : 'MOVEABLE',
+      answer:
+        unlocks.length > 0
+          ? `The reviewer is unavailable, so here is what the plan itself says. ${unlocks.length === 1 ? 'One later day needs' : `${unlocks.length} later days need`} this one first: ${unlocks.join('; ')}. Doing those before this exists means redoing them.`
+          : 'The reviewer is unavailable, so here is what the plan itself says: nothing later depends on this day. You can move it and take a later day instead, and nothing downstream breaks.',
+      source: 'fallback',
+    };
+  }
+
+  return { verdict: parsed.verdict, answer: parsed.answer.trim(), source: 'model' };
+}

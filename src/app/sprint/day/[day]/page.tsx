@@ -8,6 +8,7 @@ import { TaskConsole } from '@/components/task-console';
 import { Prose } from '@/components/prose';
 import { stripMarkdown } from '@/lib/prose';
 import { describeCheck, readChecks } from '@/lib/verify';
+import { dependencyStates, MAX_DEFERS_PER_TASK } from '@/lib/defer';
 import { MAX_SKIPS, PHASE_LABEL, rulesFor } from '@/lib/phases';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
 
 type Resource = { title: string; url: string; description: string };
 type HelpNote = { askedAt: string; block: string; help: string };
+type QuestionNote = { askedAt: string; question: string; answer: string; verdict: string };
 
 export default async function DayPage({ params }: { params: Promise<{ day: string }> }) {
   const { day } = await params;
@@ -71,6 +73,8 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
   const resources = (Array.isArray(task.resources) ? task.resources : []) as Resource[];
   const checks = readChecks(task.checks);
   const helpNotes = (Array.isArray(task.helpNotes) ? task.helpNotes : []) as HelpNote[];
+  const questionNotes = (Array.isArray(task.questions) ? task.questions : []) as QuestionNote[];
+  const dependencies = await dependencyStates(sprint.id, task.dependsOn);
   const tool = task.aiRecommended === 'PAID' ? task.toolPaid : task.toolFree;
   const toolUrl = task.aiRecommended === 'PAID' ? task.toolPaidUrl : task.toolFreeUrl;
 
@@ -110,6 +114,62 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
           </>
         )}
       </p>
+
+      {/*
+        Why this day exists, above the instructions rather than below them.
+
+        Somebody who thinks today looks pointless decides that in the first few
+        seconds, before reading any steps. An explanation underneath the thing
+        it is meant to justify arrives after the decision has been made.
+      */}
+      {task.whyThisTask && (
+        <p className="mt-7 max-w-[60ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <span className="text-foreground">Why this one, here: </span>
+          {stripMarkdown(task.whyThisTask)}
+        </p>
+      )}
+
+      {/*
+        The dependency chain, stated as fact.
+
+        A missed dependency is the single most useful thing this page can say:
+        it explains why today feels impossible without the person having to
+        work it out, and it is the difference between a plan and a list of
+        tasks that merely happen to be in an order.
+      */}
+      {dependencies.length > 0 && (
+        <ul className="mt-4 space-y-1.5">
+          {dependencies.map((dep) => {
+            const done =
+              dep.status === TaskStatus.COMPLETED || dep.status === TaskStatus.OVERRIDDEN;
+            const lost = dep.status === TaskStatus.MISSED;
+            return (
+              <li key={dep.dayNumber} className="text-[0.875rem] leading-relaxed">
+                <span
+                  className={
+                    lost ? 'text-clay' : done ? 'text-muted-foreground' : 'text-muted-foreground'
+                  }
+                >
+                  Needs day {dep.dayNumber}
+                </span>{' '}
+                <Link
+                  href={`/sprint/day/${dep.dayNumber}`}
+                  className="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                >
+                  {dep.title}
+                </Link>
+                <span className="text-muted-foreground">
+                  {done
+                    ? ' — done'
+                    : lost
+                      ? ' — missed, so parts of today may be blocked'
+                      : ' — not finished yet'}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <Prose text={task.taskDescription} className="mt-8" />
 
@@ -211,6 +271,8 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
           userApproach={task.userApproach}
           stuckStyle={rulesFor(task.phase).stuckHelpStyle}
           priorHelp={helpNotes}
+          priorQuestions={questionNotes}
+          canDefer={task.deferCount < MAX_DEFERS_PER_TASK}
         />
       )}
     </div>
