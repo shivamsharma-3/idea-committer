@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { SprintStatus, TaskStatus } from '@prisma/client';
+import { Phase, SprintStatus, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { PHASE_LABEL, PHASE_PURPOSE, phaseForIndex } from '@/lib/phases';
 import { COST_LABEL, DIFFICULTY_LABEL, TTFD_LABEL, CATEGORY_LABEL } from '@/lib/ideas';
 import { cn } from '@/lib/utils';
 import { stripMarkdown } from '@/lib/prose';
+import { readDraft } from '@/lib/sprint';
+import { PlanProgress } from '@/components/plan-progress';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +47,9 @@ export default async function PlanPage() {
   });
 
   if (!sprint) redirect('/dashboard');
-  if (!sprint.plan || sprint.currentDay < 1) redirect('/sprint/pace');
+  // A plan row means the outline exists, which is all this page needs. It is
+  // deliberately reachable while the days are still being written.
+  if (!sprint.plan) redirect('/sprint/pace');
 
   const tasks = await prisma.executionTask.findMany({
     where: { sprintId: sprint.id },
@@ -56,22 +60,57 @@ export default async function PlanPage() {
       deliverable: true,
       estimatedHours: true,
       status: true,
-      phase: true,
     },
   });
 
+  /*
+   * The whole plan, written or not.
+   *
+   * Stage 1 produces a title for every day before stage 2 expands any of them,
+   * and that outline is persisted with the plan - so the complete shape of the
+   * sprint is knowable from the moment the plan opens, minutes before the last
+   * day is written. Showing a spinner over the top of that was hiding
+   * information we already had.
+   *
+   * Days are therefore built from the outline and merged with whatever has
+   * been expanded. An unwritten day still shows its real title and its real
+   * phase; only the detail is pending.
+   */
+  const draft = readDraft(sprint.plan);
+  const titles = draft?.outline.titles ?? [];
+  const total = Math.max(sprint.plan.totalTasks, titles.length, tasks.length);
+  const byDay = new Map(tasks.map((task) => [task.dayNumber, task]));
+
+  type PlanDay = {
+    dayNumber: number;
+    title: string;
+    phase: Phase;
+    task: (typeof tasks)[number] | null;
+  };
+
+  const days: PlanDay[] = Array.from({ length: total }, (_, index) => {
+    const task = byDay.get(index + 1) ?? null;
+    return {
+      dayNumber: index + 1,
+      // The expanded title is the tidied one, so prefer it when it exists.
+      title: task?.taskTitle ?? titles[index] ?? `Day ${index + 1}`,
+      // Position, not the stored value: a plan re-dated by a skip keeps its
+      // stored phases, and position is what the rules actually key off.
+      phase: phaseForIndex(index, total),
+      task,
+    };
+  });
+
+  const written = tasks.length;
+  const complete = written >= total;
   const totalHours = tasks.reduce((sum, task) => sum + task.estimatedHours, 0);
   const idea = sprint.idea;
 
-  // Group by phase in one pass, preserving order.
-  const groups: Array<{ phase: (typeof tasks)[number]['phase']; tasks: typeof tasks }> = [];
-  for (const task of tasks) {
+  const groups: Array<{ phase: Phase; days: PlanDay[] }> = [];
+  for (const day of days) {
     const last = groups[groups.length - 1];
-    // Trust position over the stored value: a plan re-dated by a skip keeps
-    // its stored phases, and position is what the rules actually key off.
-    const phase = phaseForIndex(task.dayNumber - 1, tasks.length);
-    if (last && last.phase === phase) last.tasks.push(task);
-    else groups.push({ phase, tasks: [task] });
+    if (last && last.phase === day.phase) last.days.push(day);
+    else groups.push({ phase: day.phase, days: [day] });
   }
 
   return (
@@ -89,6 +128,8 @@ export default async function PlanPage() {
       <h1 className="display mt-4 text-[clamp(1.75rem,5vw,2.75rem)]">
         {idea?.name ?? sprint.ideaText ?? 'Your sprint'}
       </h1>
+
+      {!complete && <PlanProgress done={written} total={total} />}
 
       {idea?.description && (
         <p className="mt-4 max-w-[54ch] text-[1rem] leading-relaxed text-muted-foreground">
@@ -108,7 +149,10 @@ export default async function PlanPage() {
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
         <Fact label="Length" value={`${sprint.totalDuration} days`} />
         <Fact label="Pace" value={PACE_LABEL[sprint.plan.pace]} />
-        <Fact label="Total effort" value={`~${Math.round(totalHours)} hours`} />
+        <Fact
+          label="Total effort"
+          value={complete ? `~${Math.round(totalHours)} hours` : `~${Math.round(totalHours)} hours so far`}
+        />
         <Fact
           label="First dollar"
           value={idea ? TTFD_LABEL[idea.timeToFirstDollar] : 'Depends on the idea'}
@@ -146,8 +190,8 @@ export default async function PlanPage() {
 
         <div className="mt-6 space-y-4">
           {groups.map((group) => {
-            const first = group.tasks[0]!.dayNumber;
-            const last = group.tasks[group.tasks.length - 1]!.dayNumber;
+            const first = group.days[0]!.dayNumber;
+            const last = group.days[group.days.length - 1]!.dayNumber;
             const current = sprint.currentPhase === group.phase;
 
             return (
@@ -184,8 +228,9 @@ export default async function PlanPage() {
       <section className="mt-12">
         <h2 className="display text-[1.375rem]">Every day, start to finish.</h2>
         <p className="mt-3 max-w-[54ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Nothing here is hidden from you. Days unlock one at a time so you cannot work ahead and
-          burn out, but you can always see exactly what is coming.
+          {complete
+            ? 'Nothing here is hidden from you. Days unlock one at a time so you cannot work ahead and burn out, but you can always see exactly what is coming.'
+            : 'Every day already has its title and its place in the sprint. The ones still being written are filling in as you read, and they appear here the moment they land.'}
         </p>
 
         <div className="mt-7 space-y-9">
@@ -193,10 +238,12 @@ export default async function PlanPage() {
             <div key={`days-${group.phase}`}>
               <p className="eyebrow">{PHASE_LABEL[group.phase]}</p>
               <ol className="mt-3 divide-y border-y">
-                {group.tasks.map((task) => {
-                  const reachable = task.status !== TaskStatus.LOCKED;
+                {group.days.map((day) => {
+                  const task = day.task;
+                  const reachable = task !== null && task.status !== TaskStatus.LOCKED;
                   const done =
-                    task.status === TaskStatus.COMPLETED || task.status === TaskStatus.OVERRIDDEN;
+                    task?.status === TaskStatus.COMPLETED ||
+                    task?.status === TaskStatus.OVERRIDDEN;
 
                   const row = (
                     <div className="flex items-baseline gap-4 py-3">
@@ -204,34 +251,55 @@ export default async function PlanPage() {
                         className={cn(
                           'stat w-8 shrink-0 text-[0.75rem]',
                           done ? 'text-primary' : 'text-muted-foreground',
+                          !task && 'opacity-50',
                         )}
                       >
-                        {String(task.dayNumber).padStart(2, '0')}
+                        {String(day.dayNumber).padStart(2, '0')}
                       </span>
+
                       <span className="min-w-0 flex-1">
                         <span
                           className={cn(
                             'block text-[0.9375rem] leading-snug',
-                            task.status === TaskStatus.MISSED && 'text-muted-foreground line-through',
+                            task?.status === TaskStatus.MISSED &&
+                              'text-muted-foreground line-through',
+                            !task && 'text-muted-foreground',
                           )}
                         >
-                          {task.taskTitle}
+                          {stripMarkdown(day.title)}
                         </span>
-                        <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
-                          {stripMarkdown(task.deliverable)}
-                        </span>
+
+                        {task ? (
+                          <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
+                            {stripMarkdown(task.deliverable)}
+                          </span>
+                        ) : (
+                          /*
+                            The title is real; only the detail is pending. Saying
+                            "writing the steps" rather than "generating" keeps the
+                            promise specific - what arrives is the instructions and
+                            the deliverable, not the day itself.
+                          */
+                          <span className="mt-1 flex items-center gap-2">
+                            <span className="shimmer h-1.5 w-24 rounded-full" aria-hidden />
+                            <span className="text-[0.8125rem] text-muted-foreground">
+                              writing the steps
+                            </span>
+                          </span>
+                        )}
                       </span>
+
                       <span className="stat shrink-0 text-[0.75rem] text-muted-foreground">
-                        {task.estimatedHours}h
+                        {task ? `${task.estimatedHours}h` : '—'}
                       </span>
                     </div>
                   );
 
                   return (
-                    <li key={task.dayNumber}>
+                    <li key={day.dayNumber}>
                       {reachable ? (
                         <Link
-                          href={`/sprint/day/${task.dayNumber}`}
+                          href={`/sprint/day/${day.dayNumber}`}
                           className="block transition-colors hover:bg-muted/40"
                         >
                           {row}

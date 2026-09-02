@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { Budget, Pace } from '@prisma/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,21 +47,11 @@ const BUDGET_OPTIONS: Array<{ value: Budget; label: string }> = [
   { value: Budget.OVER_200, label: 'Over $200' },
 ];
 
-/**
- * What is actually happening, in order, so the wait is legible.
- *
- * The last two lines say plainly why it is slow. It is slow because every day
- * is written on its own rather than mass-produced, and because the free model
- * tier meters how fast that can happen. Both are true, and a person told the
- * real reason waits better than one watching a spinner.
- */
+/** The outline stage only. Short, so these do not over-promise. */
 const WAITING_STEPS = [
   'Reading your commitment and working out how long this actually takes.',
-  'Laying out the days and deciding what lands in each phase.',
-  'Writing day 1 first, so you can start as soon as it lands.',
-  'Now the rest: each day gets its own instructions, deliverable and tool.',
-  'Every day is written individually, which is why this is not instant - it is also why none of them are filler.',
-  'Still going. Nothing is lost if you leave: the plan finishes on its own.',
+  'Deciding how many days, and what belongs in each phase.',
+  'Naming every day, in order.',
 ];
 
 export type PaceFormProps = {
@@ -92,7 +81,6 @@ type Phase = 'form' | 'outlining' | 'working' | 'error';
 export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps) {
   const [phase, setPhase] = React.useState<Phase>(alreadyRunning ? 'working' : 'form');
   const [error, setError] = React.useState<string | null>(null);
-  const [progress, setProgress] = React.useState<{ done: number; total: number } | null>(null);
 
   const [pace, setPace] = React.useState<Pace>(initial.pace ?? Pace.AI_RECOMMENDED);
   const [skills, setSkills] = React.useState(initial.skills.join(', '));
@@ -101,91 +89,6 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
   const [experience, setExperience] = React.useState<ExperienceLevel | null>(
     initial.experienceLevel,
   );
-
-  // ---- Driving the build --------------------------------------------------
-  // Expansion happens a few tasks per request because a whole plan does not
-  // fit in one serverless invocation. This page is the loop: it calls expand
-  // until every task exists. Closing the tab does not lose the work - the
-  // hourly sweep finishes stranded plans - it just finishes later.
-  const drive = React.useCallback(async () => {
-    let lastDone = -1;
-    let stalls = 0;
-
-    for (let guard = 0; guard < 40; guard += 1) {
-      let res: Response;
-      try {
-        res = await fetch('/api/l2/plan/expand', { method: 'POST' });
-      } catch {
-        // A dropped connection loses at most one batch. Wait and resume.
-        await new Promise((r) => setTimeout(r, 5_000));
-        continue;
-      }
-
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { message?: string } | null;
-        setError(data?.message ?? 'The planner stopped partway. Try again.');
-        setPhase('error');
-        return;
-      }
-
-      const data = (await res.json()) as { state: string; done: number; total: number };
-      setProgress({ done: data.done, total: data.total });
-
-      if (data.state === 'ready') {
-        // A full reload, not a soft push: the dashboard is a server component
-        // and its cached render predates the plan.
-        window.location.href = '/dashboard';
-        return;
-      }
-
-      // A call that wrote nothing means the provider's per-minute budget is
-      // still exhausted. Calling straight back would spend the next window on
-      // another rejection, so wait one out first.
-      if (data.done === lastDone) {
-        stalls += 1;
-        if (stalls >= 6) break;
-        await new Promise((r) => setTimeout(r, 30_000));
-      } else {
-        stalls = 0;
-        lastDone = data.done;
-      }
-    }
-
-    setError(
-      'The planner is being rate limited and could not finish. Nothing is lost - the days ' +
-        'already written are saved, and it will finish on its own within the hour.',
-    );
-    setPhase('error');
-  }, []);
-
-  React.useEffect(() => {
-    if (phase !== 'working') return;
-    void drive();
-  }, [phase, drive]);
-
-  // Read the count once on mount.
-  //
-  // Someone returning to a half-built plan enters 'working' with no progress
-  // yet, and the first expand call can take three minutes to answer - so the
-  // counter and the "start day 1" button, the two things that make the wait
-  // bearable, were invisible for exactly the stretch that needed them.
-  React.useEffect(() => {
-    if (!alreadyRunning) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch('/api/l2/plan', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = (await res.json()) as { done?: number; total?: number };
-        if (!cancelled && data.total) setProgress({ done: data.done ?? 0, total: data.total });
-      } catch {
-        // The expand loop reports progress too; this is only a head start.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [alreadyRunning]);
 
   async function submit() {
     setError(null);
@@ -217,12 +120,11 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
         return;
       }
 
-      const data = (await res.json().catch(() => null)) as { total?: number } | null;
-      if (data?.total) setProgress({ done: 0, total: data.total });
-
-      // Only now does the plan row exist and the expand loop have something
-      // to work on.
-      setPhase('working');
+      // The outline is written, so every day's title now exists. The plan
+      // page can show the whole shape immediately and fill in the detail as
+      // it arrives - which beats holding someone on a spinner for the minutes
+      // that takes. It also drives the remaining expansion from there.
+      window.location.href = '/sprint/plan';
     } catch {
       setError('The network dropped before the planner started.');
       setPhase('error');
@@ -232,14 +134,6 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
   if (phase === 'working' || phase === 'outlining') {
     return (
       <div className="mt-10">
-        {/*
-          The commitment stays on screen while the plan is built.
-
-          Without it this is a dark page with a small mark floating in the
-          middle of it, and several minutes of that reads as broken. Keeping
-          the one line that matters visible also means the wait is spent
-          looking at the thing being planned.
-        */}
         <div className="border-l-2 border-primary bg-muted/40 p-4">
           <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
             Building a plan for
@@ -247,38 +141,18 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
           <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{commitment}</p>
         </div>
 
+        {/*
+          This is only the outline stage now - one model call, thirty seconds
+          or so. The moment it lands the page hands off to /sprint/plan, where
+          the whole shape is visible and the days fill in one by one. Nobody
+          waits on a spinner for the several minutes that takes.
+        */}
         <LoadingPanel
-          title="Building your plan."
+          title="Working out the shape of your sprint."
           steps={WAITING_STEPS}
-          interval={9_000}
-          progress={progress}
+          interval={7_000}
           className="mt-4"
         />
-
-        {/*
-          You do not have to wait for all of it.
-
-          The planner writes day 1 first, and day 1 is the only day you can
-          act on today - the rest unlock on their own dates regardless. Making
-          people watch a progress counter for the other thirty-seven is a wait
-          with nothing at the end of it, which is the exact feeling this
-          product exists to remove.
-        */}
-        {progress && progress.done >= 1 ? (
-          <div className="mt-2 flex flex-col items-center gap-3">
-            <Button asChild>
-              <Link href="/sprint/day/1">Start day 1 now</Link>
-            </Button>
-            <p className="mx-auto max-w-[42ch] text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
-              Day 1 is ready. The rest of the plan keeps being written while you work on it, and
-              finishes on its own.
-            </p>
-          </div>
-        ) : (
-          <p className="mx-auto max-w-[42ch] text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
-            Close the tab if you like. It carries on without you and finishes on its own.
-          </p>
-        )}
       </div>
     );
   }

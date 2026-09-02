@@ -178,8 +178,8 @@ export default async function DashboardPage({
           <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{sprint.commitment}</p>
         </div>
         <Button className="mt-8" asChild>
-          <Link href="/sprint/pace">
-            {sprint.plan ? 'Finish building my plan' : 'Choose your pace and generate the plan'}
+          <Link href={sprint.plan ? '/sprint/plan' : '/sprint/pace'}>
+            {sprint.plan ? 'Watch your plan being written' : 'Choose your pace and generate the plan'}
           </Link>
         </Button>
       </div>
