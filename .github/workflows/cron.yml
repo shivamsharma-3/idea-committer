@@ -23,6 +23,8 @@ on:
     # Daily research at 07:00 IST. GitHub schedules in UTC, and IST is
     # UTC+5:30 with no daylight saving, so 01:30 UTC is 07:00 IST all year.
     - cron: '30 1 * * *'
+    # And again at 19:00 IST.
+    - cron: '30 13 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +35,11 @@ jobs:
   checkins:
     name: Send due check-ins
     runs-on: ubuntu-latest
+    # /api/cron/checkins is not built yet - it belongs to the task loop. Until
+    # it exists this job fails every five minutes and mails a failure notice
+    # each time, which trains you to ignore the one alert that will matter.
+    # Flip to true with the endpoint.
+    if: false
     steps:
       - name: GET /api/cron/checkins
         env:
@@ -51,7 +58,9 @@ jobs:
   lifecycle:
     name: Lifecycle sweep
     runs-on: ubuntu-latest
-    if: github.event.schedule == '0 * * * *' || github.event_name == 'workflow_dispatch'
+    # Same: /api/cron/lifecycle is not built yet. Restore the schedule
+    # condition below when it is.
+    if: false
     steps:
       - name: GET /api/cron/lifecycle
         env:
@@ -70,8 +79,8 @@ jobs:
   research:
     name: Daily idea research
     runs-on: ubuntu-latest
-    # Only on the 01:30 UTC tick, or when run by hand.
-    if: github.event.schedule == '30 1 * * *' || github.event_name == 'workflow_dispatch'
+    # Morning and evening ticks, or by hand.
+    if: github.event.schedule == '30 1 * * *' || github.event.schedule == '30 13 * * *' || github.event_name == 'workflow_dispatch'
     steps:
       - name: GET /api/cron/research
         env:
