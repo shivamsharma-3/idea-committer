@@ -106,7 +106,7 @@ export function PlanProgress({
           </p>
           <p className="text-[0.8125rem] leading-snug text-muted-foreground">
             {stalled
-              ? 'Paused a moment - the planner is rate limited. It picks up on its own.'
+              ? 'Paused a moment - the Architect is rate limited. It picks up on its own.'
               : 'The rest are being written now. You can start day 1 without waiting.'}
           </p>
         </div>

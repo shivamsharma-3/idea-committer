@@ -155,7 +155,7 @@ export default async function PlanPage() {
           value={complete ? `~${Math.round(totalHours)} hours` : `~${Math.round(totalHours)} hours so far`}
         />
         <Fact
-          label="First dollar"
+          label="First revenue"
           value={idea ? TTFD_LABEL[idea.timeToFirstDollar] : 'Depends on the idea'}
         />
         {idea && <Fact label="Upfront cost" value={COST_LABEL[idea.upfrontCost]} />}
@@ -178,6 +178,33 @@ export default async function PlanPage() {
           <p className="mt-3 max-w-[54ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
             {sprint.plan.rationale}
           </p>
+
+          {/*
+            The one place the thing that wrote this plan is named, and it is
+            named where its reasoning is shown rather than in a marketing
+            line. It is deliberately NOT the name of the proof reviewer or of
+            the coach you reach when stuck - those answer different questions,
+            and one label over three jobs would make all three vaguer.
+          */}
+          <details className="mt-6 max-w-[58ch]">
+            <summary className="cursor-pointer text-[0.875rem] text-muted-foreground hover:text-foreground">
+              What wrote this
+            </summary>
+            <div className="mt-3 text-[0.875rem] leading-relaxed text-muted-foreground">
+              <p>
+                The <span className="text-foreground">Commitment Architect</span>. Given your idea,
+                your deadline and the time you said you have, it works out what the finished thing
+                actually is, what has to exist before what, and where each day&rsquo;s work stops.
+                For every day it writes what done looks like and what proof would settle it —
+                which is why most days can be checked by a program rather than an opinion.
+              </p>
+              <p className="mt-3">
+                It is not finished with the plan when the plan is written. If you stop, it reads
+                what actually happened — how long your finished days really took against what you
+                committed to — and rebuilds the days that are left.
+              </p>
+            </div>
+          </details>
         </section>
       )}
 

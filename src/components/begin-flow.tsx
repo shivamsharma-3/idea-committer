@@ -348,7 +348,7 @@ export function BeginFlow() {
             {/*
               Said before they commit rather than after.
 
-              Anything outside 7-45 is clamped by the planner, and finding that
+              Anything outside 7-45 is clamped by the Architect, and finding that
               out on the plan screen - after answering four questions - would
               read as the product ignoring them. Saying it here makes it a
               stated limit instead of a silent override.

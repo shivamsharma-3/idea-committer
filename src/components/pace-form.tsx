@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 const PACE_OPTIONS: Array<{ value: Pace; title: string; body: string; badge?: string }> = [
   {
     value: Pace.AI_RECOMMENDED,
-    title: 'Let the planner decide',
+    title: 'Let the Architect decide',
     body: 'It weighs the idea against the hours you actually have and picks one.',
     badge: 'Recommended',
   },
@@ -115,7 +115,7 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
 
       if (!res.ok && res.status !== 202) {
         const data = (await res.json().catch(() => null)) as { message?: string } | null;
-        setError(data?.message ?? 'We could not start the planner.');
+        setError(data?.message ?? 'The Architect could not be reached.');
         setPhase('error');
         return;
       }
@@ -126,7 +126,7 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
       // that takes. It also drives the remaining expansion from there.
       window.location.href = '/sprint/plan';
     } catch {
-      setError('The network dropped before the planner started.');
+      setError('The network dropped before the Architect started.');
       setPhase('error');
     }
   }
