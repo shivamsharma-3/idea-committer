@@ -68,7 +68,16 @@ export type PaceFormProps = {
   alreadyRunning: boolean;
 };
 
-type Phase = 'form' | 'working' | 'error';
+/**
+ * 'outlining' is a separate state from 'working' on purpose.
+ *
+ * The expand loop is triggered by entering 'working', so flipping to it before
+ * the outline POST returns fires the first expand call against a sprint that
+ * has no plan row yet - which fails with "no plan to expand" while the outline
+ * is still being drawn. The two stages are sequential and the state has to say
+ * so.
+ */
+type Phase = 'form' | 'outlining' | 'working' | 'error';
 
 export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps) {
   const [phase, setPhase] = React.useState<Phase>(alreadyRunning ? 'working' : 'form');
@@ -128,7 +137,7 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
 
   async function submit() {
     setError(null);
-    setPhase('working');
+    setPhase('outlining');
 
     const parsedHours = hours.trim() === '' ? null : Number(hours);
 
@@ -158,13 +167,17 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
 
       const data = (await res.json().catch(() => null)) as { total?: number } | null;
       if (data?.total) setProgress({ done: 0, total: data.total });
+
+      // Only now does the plan row exist and the expand loop have something
+      // to work on.
+      setPhase('working');
     } catch {
       setError('The network dropped before the planner started.');
       setPhase('error');
     }
   }
 
-  if (phase === 'working') {
+  if (phase === 'working' || phase === 'outlining') {
     return (
       <div className="mt-10">
         <LoadingPanel title="Building your plan." steps={WAITING_STEPS} interval={9_000} />
