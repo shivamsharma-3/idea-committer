@@ -163,6 +163,30 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
     void drive();
   }, [phase, drive]);
 
+  // Read the count once on mount.
+  //
+  // Someone returning to a half-built plan enters 'working' with no progress
+  // yet, and the first expand call can take three minutes to answer - so the
+  // counter and the "start day 1" button, the two things that make the wait
+  // bearable, were invisible for exactly the stretch that needed them.
+  React.useEffect(() => {
+    if (!alreadyRunning) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/l2/plan', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { done?: number; total?: number };
+        if (!cancelled && data.total) setProgress({ done: data.done ?? 0, total: data.total });
+      } catch {
+        // The expand loop reports progress too; this is only a head start.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [alreadyRunning]);
+
   async function submit() {
     setError(null);
     setPhase('outlining');
