@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Ban, Eye, Layers, ShieldCheck, Sparkles, Timer } from 'lucide-react';
 import { loadStats } from '@/lib/stats';
+import { BAN_DAYS } from '@/lib/phases';
 import { prisma } from '@/lib/prisma';
 import { HeroField } from '@/components/hero-field';
 import { ScrollObject } from '@/components/scroll-object';
@@ -36,8 +37,8 @@ const DIFFERENCES = [
   {
     icon: ShieldCheck,
     tone: 'text-primary bg-primary/10',
-    label: 'Proof, not self-report',
-    body: 'A task closes when the evidence matches the deliverable. "I did it" is not evidence.',
+    label: 'Checked by a program',
+    body: 'Most days close because a script confirmed the page is live or the repo has commits. Not an opinion you can argue with.',
   },
   {
     icon: Sparkles,
@@ -49,7 +50,7 @@ const DIFFERENCES = [
     icon: Layers,
     tone: 'text-ochre bg-ochre/12',
     label: 'It escalates',
-    body: 'Four phases. Day two is gentle because you have earned nothing yet. Day thirty is not.',
+    body: 'Four phases. The first days are gentle because you have earned nothing yet. The last quarter is not.',
   },
   {
     icon: Timer,
@@ -67,7 +68,7 @@ const DIFFERENCES = [
     icon: Eye,
     tone: 'text-primary bg-primary/10',
     label: 'Private by default',
-    body: 'You choose who sees it before you start, and it cannot change after.',
+    body: 'Nobody sees it unless you name one person, or publish it. Chosen before you start, and fixed after.',
   },
 ] as const;
 
@@ -78,11 +79,15 @@ const TASK_ANATOMY = [
   },
   {
     label: 'Proof',
-    body: 'Which formats close it: a screenshot, a live URL, a recording.',
+    body: 'What kind of thing it is — a repo, a live page, a video, a document — and which checks run against it.',
   },
   {
     label: 'Tool',
     body: 'Named, and free wherever a free option genuinely does the job.',
+  },
+  {
+    label: 'Why',
+    body: 'What this day needs, what needs it, and what breaks if you skip it.',
   },
   {
     label: 'Lock',
@@ -150,7 +155,7 @@ export default async function LandingPage() {
           <div className="relative grid gap-x-12 gap-y-12 lg:grid-cols-12 lg:items-start">
             {/* ---- The argument ---- */}
             <div className="lg:col-span-6">
-              <p className="eyebrow enter">A commitment device, not a to-do list</p>
+              <p className="eyebrow enter">The execution layer for ideas you already have</p>
 
               <h1
                 className="display enter mt-6 max-w-[13ch] text-balance text-[clamp(2.75rem,7vw,5rem)] leading-[1.03]"
@@ -163,8 +168,9 @@ export default async function LandingPage() {
                 className="enter mt-8 max-w-[40ch] text-[1.0625rem] leading-relaxed text-muted-foreground"
                 style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
               >
-                A day-by-day plan with one deliverable on every day. Prove each one before the
-                next unlocks, and nothing moves until the work exists.
+                Tell it what you have been meaning to build. It writes a day-by-day plan with
+                one deliverable on every day, and checks each one before the next unlocks —
+                usually with a program rather than an opinion.
               </p>
             </div>
 
@@ -180,7 +186,7 @@ export default async function LandingPage() {
               style={{ '--reveal-delay': '200ms' } as React.CSSProperties}
             >
               <Link
-                href="/ideas"
+                href="/begin"
                 className="cta block-ink inline-flex items-center gap-6 border border-transparent px-6 py-3.5"
               >
                 <span className="cta-fill" aria-hidden />
@@ -188,13 +194,19 @@ export default async function LandingPage() {
                   className="font-mono text-[0.78125rem] uppercase tracking-[0.13em]"
                   data-label
                 >
-                  Start with an idea
+                  Answer four questions
                 </span>
                 <ArrowRight className="size-4" data-arrow />
               </Link>
               <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground lg:text-center">
                 Free · No account needed
               </p>
+              <Link
+                href="/ideas"
+                className="mt-3 text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline lg:text-center"
+              >
+                Or browse ideas people have researched
+              </Link>
             </div>
           </div>
         </div>
@@ -229,13 +241,24 @@ export default async function LandingPage() {
         <p className="rise rise-3 border-l-2 border-primary bg-primary/[0.05] px-6 py-5 text-[1.0625rem] leading-relaxed sm:px-8 sm:py-6">
           This one notices on the first day, and does not move on until the work exists.
         </p>
+
+        {/*
+          The second half of the argument, and the one that is easy to leave
+          out. A device that only notices is a device that only punishes, and
+          somebody reading this page is deciding whether to hand it that power.
+        */}
+        <p className="rise rise-4 mt-6 max-w-[58ch] text-[1rem] leading-relaxed text-muted-foreground">
+          And when you do stop — most people do — it asks what happened and rebuilds the
+          remaining days around the answer. Usually it is the plan that failed, not you: days
+          written for two hours handed to somebody who has forty-five minutes.
+        </p>
       </Section>
 
       {/* ================= 02 — HOW IT WORKS ================= */}
       <Section
         eyebrow="02 — How it works"
-        heading="Five steps"
-        lede="From an idea you have actually scored to a plan you cannot quietly walk away from."
+        heading="Four questions, then a plan"
+        lede="What you have been meaning to build, how serious you are, how much time you actually have, and when it should be done. That is enough."
         wide
       >
         <FlowDiagram />
@@ -349,8 +372,9 @@ export default async function LandingPage() {
           </p>
 
           <p className="border-l-2 border-clay bg-clay/[0.06] px-5 py-4 text-[0.9375rem] leading-relaxed">
-            Walk away from a public sprint and it goes on the record, in your own words, with a
-            ninety-day cooldown. That is the mechanism, disclosed before you launch.
+            Walk away from a public sprint and it goes on the record, in your own words, with a{' '}
+            {BAN_DAYS}-day cooldown before you can start another. That is the mechanism,
+            disclosed before you launch.
           </p>
         </div>
       </Section>
@@ -378,7 +402,7 @@ export default async function LandingPage() {
               {/* The transparent border keeps this the same height as the
                   outline button beside it, which carries a real one. */}
               <Link
-                href="/ideas"
+                href="/begin"
                 className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
               >
                 <span className="cta-fill" aria-hidden />
@@ -386,9 +410,19 @@ export default async function LandingPage() {
                   className="font-mono text-[0.75rem] uppercase tracking-[0.13em]"
                   data-label
                 >
-                  Browse {ideaCount > 0 ? `${ideaCount} ideas` : 'the library'}
+                  Start something
                 </span>
                 <ArrowRight className="size-3.5" data-arrow />
+              </Link>
+
+              <Link
+                href="/ideas"
+                className="cta cta-quiet inline-flex items-center justify-center border border-border px-5 py-3 font-mono text-[0.75rem] uppercase tracking-[0.13em]"
+              >
+                <span className="cta-fill" aria-hidden />
+                <span data-label>
+                  {ideaCount > 0 ? `${ideaCount} ideas` : 'The library'}
+                </span>
               </Link>
 
               <Link

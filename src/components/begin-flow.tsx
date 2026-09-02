@@ -71,11 +71,18 @@ export function BeginFlow() {
 
   const ideaRef = React.useRef<HTMLTextAreaElement>(null);
 
-  // Each step is a new question, so focus has to move to it. Without this a
-  // keyboard user lands on the previous step's button and has to hunt.
+  /*
+   * Each step is a new question, so focus and the viewport both have to move
+   * to it. Focus alone is not enough: the browser only scrolls for focus when
+   * the target is off-screen, and after answering a short step the new heading
+   * is technically visible while sitting above the fold - so the next question
+   * appeared half-scrolled with the header floating in the middle of the page.
+   */
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   React.useEffect(() => {
-    if (step > 0) headingRef.current?.focus();
+    if (step === 0) return;
+    headingRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
   const resolvedDays = custom ? Number(customDays) || null : days;
@@ -109,14 +116,17 @@ export function BeginFlow() {
 
       const body = await response.json().catch(() => null);
 
+      /*
+        The API returns its payload unwrapped - `ok()` is a bare
+        NextResponse.json(data), and `fail()` answers {error, message}. There
+        is no `data` envelope to reach through, and reaching for one turned a
+        perfectly good 200 into "the network dropped out".
+      */
       if (!response.ok) {
-        setError(
-          body?.error?.message ??
-            'That could not be scored right now. Try again in a moment.',
-        );
+        setError(body?.message ?? 'That could not be scored right now. Try again in a moment.');
         return;
       }
-      setResult({ scoreId: body.data.scoreId, commitment: body.data.commitment });
+      setResult({ scoreId: body.scoreId, commitment: body.commitment });
     } catch {
       setError('The network dropped out. Nothing was lost — try again.');
     } finally {

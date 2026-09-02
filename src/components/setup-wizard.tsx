@@ -176,7 +176,17 @@ export function SetupWizard({
   }
 
   function goTo(next: number) {
-    const target = Math.min(Math.max(next, 1), 5);
+    /*
+     * Snap to a step that is actually shown.
+     *
+     * Callers ask for a step by its stable number - the Commitment row on the
+     * review screen asks for 1 - and some of those numbers are skipped for
+     * some people. Clamping to 1..5 instead would have navigated somebody
+     * arriving from onboarding to a screen that renders nothing at all.
+     */
+    const target = visible.includes(next)
+      ? next
+      : (visible.find((n) => n >= next) ?? visible[visible.length - 1]!);
     setStep(target);
     setError(null);
     persist({}, target);
@@ -297,13 +307,13 @@ export function SetupWizard({
         >
           {step === 1 && (
             <StepShell
-              title="What exactly will you have done by Day 30?"
+              title="What exactly will you have done by the end?"
               hint="Be specific. Not “work on my app” but “ship a working prototype with 3 core features”."
             >
               <Textarea
                 value={state.commitment}
                 onChange={(e) => update({ commitment: e.target.value.slice(0, 300) })}
-                placeholder="By Day 30 I will have…"
+                placeholder="By the end I will have…"
                 rows={4}
                 className="text-[1.0625rem] leading-relaxed"
                 autoFocus

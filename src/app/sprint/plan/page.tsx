@@ -60,6 +60,7 @@ export default async function PlanPage() {
       deliverable: true,
       estimatedHours: true,
       status: true,
+      dependsOn: true,
     },
   });
 
@@ -272,6 +273,18 @@ export default async function PlanPage() {
                         {task ? (
                           <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
                             {stripMarkdown(task.deliverable)}
+                            {/*
+                              The edges, on the overview rather than only on
+                              the day itself. Reading the plan top to bottom
+                              without them is reading a list; with them it is
+                              visibly a chain, which is the thing that makes
+                              "why is this here" answerable at a glance.
+                            */}
+                            {task.dependsOn.length > 0 && (
+                              <span className="ml-2 whitespace-nowrap font-mono text-[0.6875rem] uppercase tracking-[0.08em] opacity-70">
+                                needs {task.dependsOn.map((d) => String(d).padStart(2, '0')).join(', ')}
+                              </span>
+                            )}
                           </span>
                         ) : (
                           /*

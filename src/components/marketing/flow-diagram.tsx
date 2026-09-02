@@ -8,11 +8,11 @@
  */
 
 const STEPS = [
-  { n: '01', label: 'Pick', detail: 'From the library, generated, or your own' },
-  { n: '02', label: 'Score', detail: 'Five dimensions, out of 50' },
-  { n: '03', label: 'Plan', detail: '25–50 tasks, 14–45 days' },
-  { n: '04', label: 'Prove', detail: 'Screenshot, URL or recording' },
-  { n: '05', label: 'Finish', detail: 'Or go on the record' },
+  { n: '01', label: 'Say', detail: 'What you have been meaning to build' },
+  { n: '02', label: 'Score', detail: 'Which unknown day one should attack' },
+  { n: '03', label: 'Plan', detail: 'One deliverable a day, to your deadline' },
+  { n: '04', label: 'Prove', detail: 'Checked by a program where it can be' },
+  { n: '05', label: 'Finish', detail: 'Or say what happened, and it rebuilds' },
 ];
 
 export function FlowDiagram() {

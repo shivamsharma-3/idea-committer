@@ -22,7 +22,7 @@ Rules:
 - Keep their subject matter, their scope and their ambition exactly as stated. Never make it bigger or smaller.
 - Add specificity only where it is implied: a concrete deliverable, a countable quantity, a definition of done.
 - Never invent details they did not imply. If something is genuinely unspecified, phrase it so they can fill it in.
-- One sentence, under 300 characters, starting with a verb or with "By Day 30 I will have".
+- One sentence, under 300 characters, starting with a verb or with "By the end I will have". Never name a day number: sprints run 7 to 45 days and the person has already chosen theirs.
 - No praise, no commentary, no options list.
 
 Reply with the rewritten commitment only. No quotes, no preamble.`;

@@ -153,7 +153,7 @@ export default async function DashboardPage({
             </Button>
           )}
           <Button variant={finished ? 'outline' : 'default'} asChild>
-            <Link href="/ideas">{finished ? 'Start something else' : 'Pick an idea'}</Link>
+            <Link href="/begin">{finished ? 'Start something else' : 'Start something'}</Link>
           </Button>
         </div>
       </div>

@@ -34,7 +34,7 @@ export default function TermsPage() {
       <Section title="What you commit to, and what we do about it">
         <p>
           Your commitment is yours. We do not verify it at this tier, we take your word for it at
-          Day 30, and nothing here is enforceable against you. You can quit any sprint at any time
+          the last day, and nothing here is enforceable against you. You can quit any sprint at any time
           from your dashboard, instantly, with no penalty and no attempt to talk you out of it.
         </p>
         <p>

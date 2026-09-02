@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { getSessionId } from '@/lib/session-id';
 import { Reveal } from '@/components/ui/reveal';
 import { Tilt } from '@/components/ui/tilt';
+import { TTFD_LABEL } from '@/lib/ideas';
+import type { TimeToFirstDollar } from '@prisma/client';
 
 /**
  * Tab A. Filter, sort, search, grid.
@@ -46,12 +48,19 @@ const COSTS: Option[] = [
   { value: 'OVER_200', label: 'Over $200' },
 ];
 
+/*
+ * Built from TTFD_LABEL rather than typed out again.
+ *
+ * These were a second hand-written copy of the same four labels, and the two
+ * had already drifted: the card said one thing about an idea's speed and the
+ * filter that selected it said another. One source, so they cannot.
+ */
 const SPEEDS: Option[] = [
   { value: '', label: 'Any speed' },
-  { value: 'UNDER_1_WEEK', label: 'Under a week' },
-  { value: 'ONE_TO_2_WEEKS', label: '1-2 weeks' },
-  { value: 'TWO_TO_4_WEEKS', label: '2-4 weeks' },
-  { value: 'ONE_MONTH_PLUS', label: 'A month or more' },
+  ...(Object.keys(TTFD_LABEL) as TimeToFirstDollar[]).map((value) => ({
+    value,
+    label: TTFD_LABEL[value],
+  })),
 ];
 
 const SORTS: Option[] = [
@@ -178,7 +187,7 @@ export function IdeaLibrary({
         <Select label="Category" value={category} onChange={setCategory} options={CATEGORIES} />
         <Select label="Difficulty" value={difficulty} onChange={setDifficulty} options={DIFFICULTIES} />
         <Select label="Cost" value={cost} onChange={setCost} options={COSTS} />
-        <Select label="Time to first dollar" value={speed} onChange={setSpeed} options={SPEEDS} />
+        <Select label="First revenue" value={speed} onChange={setSpeed} options={SPEEDS} />
         <Select label="Sort by" value={sort} onChange={setSort} options={SORTS} />
       </div>
 

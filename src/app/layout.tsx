@@ -135,6 +135,9 @@ function SiteHeader() {
           the header and no route to the two pages the site is actually about.
         */}
         <nav className="flex items-center gap-4 text-[0.75rem] text-muted-foreground sm:gap-6 sm:text-[0.8125rem]">
+          <Link href="/begin" className="link-reveal">
+            Start
+          </Link>
           <Link href="/ideas" className="link-reveal">
             Ideas
           </Link>

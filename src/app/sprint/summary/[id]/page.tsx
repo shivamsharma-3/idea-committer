@@ -203,7 +203,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
             </Button>
           ) : (
             <Button asChild>
-              <Link href="/ideas">Start something else</Link>
+              <Link href="/begin">Start something else</Link>
             </Button>
           )}
           <Button variant="outline" asChild>

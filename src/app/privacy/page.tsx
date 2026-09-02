@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         <p>
           Scoring an idea is anonymous. Running a sprint costs us your email address and whatever
           you write in your check-ins. Your check-ins are private by default and stay private
-          unless you chose Cohort or Public before your sprint started. We do not sell data and we
+          unless you chose Accountable or Public before your sprint started. We do not sell data and we
           do not run ads.
         </p>
       </Section>
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         <p>
           <span className="font-medium text-foreground">L2, running a sprint.</span> Your email
           address, your commitment text, your check-in schedule and timezone, every check-in you
-          write, every coach reply, and your Day 30 reflection. If you arrived from a scored idea,
+          write, every coach reply, and your closing reflection. If you arrived from a scored idea,
           we link that score to your account so we can tell which ideas turn into finished ones.
         </p>
         <p>
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       <Section title="Sending your writing to an AI model">
         <p>
           Your check-in responses are sent to OpenAI to generate the coach reply, the daily
-          question and your Day 30 summary. Only the last seven days of check-ins plus your
+          question and your closing summary. Only the last seven days of check-ins plus your
           commitment go with each request, not your whole history. Very long responses are
           truncated before they are sent; the full text stays with us.
         </p>
@@ -73,8 +73,10 @@ export default function PrivacyPage() {
               moderation review.
             </>,
             <>
-              <span className="font-medium text-foreground">Cohort</span> — up to nine other people
-              who started the same week, by first name only. They can react, not comment.
+              <span className="font-medium text-foreground">Accountable</span> — one person you
+              name, by email. They see which day you are on, how much is done and how many days
+              you missed. They never see the plan, your proof, or anything you write, and they
+              cannot contact you through us.
             </>,
             <>
               <span className="font-medium text-foreground">Public</span> — anyone with the link.

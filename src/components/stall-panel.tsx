@@ -75,7 +75,7 @@ export function StallPanel({ missedDays }: { missedDays: number }) {
         setError(body?.message ?? 'That did not go through. Try again in a moment.');
         return;
       }
-      setResult(body.data);
+      setResult(body);
     } catch {
       setError('The network dropped. Nothing changed.');
     } finally {

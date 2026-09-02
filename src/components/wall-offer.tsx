@@ -85,7 +85,7 @@ export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) 
                 setError(body?.message ?? 'That did not go through.');
                 return;
               }
-              setSent(body.data.message);
+              setSent(body.message);
             } catch {
               setError('The network dropped. Nothing was sent.');
             } finally {
