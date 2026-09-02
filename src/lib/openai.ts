@@ -76,6 +76,16 @@ type ChatOptions = {
    * constraint here rather than depth of thought.
    */
   reasoningEffort?: 'low' | 'medium' | 'high';
+  /**
+   * Override REASONING_HEADROOM for this call.
+   *
+   * Providers bill the RESERVED budget, not what comes back: Groq charged
+   * 6,957 tokens for a call whose prompt was 1,750 and whose `max_tokens` was
+   * 3,200 + 2,000 headroom. On a 200k-per-day allowance that arithmetic is the
+   * product's real ceiling, so calls with a well-understood output size say so
+   * rather than reserving for the worst case every time.
+   */
+  reasoningHeadroom?: number;
 };
 
 /**
@@ -138,7 +148,7 @@ async function chat(opts: ChatOptions): Promise<string | null> {
           {
             model: opts.model,
             temperature: opts.temperature ?? 0.4,
-            max_tokens: (opts.maxTokens ?? 500) + REASONING_HEADROOM,
+            max_tokens: (opts.maxTokens ?? 500) + (opts.reasoningHeadroom ?? REASONING_HEADROOM),
             response_format: opts.json ? { type: 'json_object' } : undefined,
             ...({ reasoning_effort: opts.reasoningEffort ?? env.reasoningEffort } as Record<
               string,

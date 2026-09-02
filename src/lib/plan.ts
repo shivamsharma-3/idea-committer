@@ -78,8 +78,21 @@ export type GeneratedPlan = {
   degradedDays: number[];
 };
 
-/** How many tasks one expansion call writes. Sized to fit an 8k-token window. */
-const BATCH_SIZE = 5;
+/**
+ * How many tasks one expansion call writes.
+ *
+ * Sized against a token ALLOWANCE as much as against quality. Providers bill
+ * the reserved budget, and every call re-sends the system prompt, the builder
+ * profile and the outline context - so eight small batches pay that overhead
+ * eight times. Groq's free tier is 200,000 tokens per DAY for the whole
+ * product, shared with research and scoring, and at five per batch a single
+ * 38-day plan spent a quarter of it.
+ *
+ * Seven is the compromise, not the maximum. Larger batches spread a fixed
+ * attention budget across more tasks and the later ones degrade into filler,
+ * which is the exact failure this two-stage design exists to avoid.
+ */
+const BATCH_SIZE = 7;
 
 const PACE_GUIDE: Record<Exclude<Pace, 'AI_RECOMMENDED'>, string> = {
   SLOW: '1-2 hours per day. Smaller tasks, more of them, more hand-holding in each description. Lean towards the longer end of the duration range.',
@@ -328,19 +341,43 @@ export async function planOutline(input: PlanInput): Promise<PlanOutline | null>
   };
 }
 
-/** The compact whole-plan map each batch needs in order to fit into it. */
-function contoursOf(titles: string[]): string {
-  return titles
-    .map((title, i) => `${i + 1}. [${PHASE_LABEL[phaseForIndex(i, titles.length)]}] ${title}`)
-    .join('\n');
+/**
+ * The surrounding outline a batch needs in order to fit into it.
+ *
+ * A window, not the whole plan. The point of this context is that a batch does
+ * not repeat earlier work or reference something not built yet, and the days
+ * it could get that wrong about are the ones nearby: day 30 does not need to
+ * see day 3 spelled out. Sending all 45 titles to every batch spent several
+ * hundred tokens a call on context the model was not using - which matters
+ * because the reserved budget is what gets billed.
+ */
+function contoursOf(titles: string[], from: number, to: number): string {
+  const total = titles.length;
+  const start = Math.max(0, from - 6);
+  const end = Math.min(total, to + 6);
+
+  const lines = titles
+    .slice(start, end)
+    .map(
+      (title, i) =>
+        `${start + i + 1}. [${PHASE_LABEL[phaseForIndex(start + i, total)]}] ${title}`,
+    );
+
+  if (start > 0) lines.unshift(`(days 1-${start} come before this)`);
+  if (end < total) lines.push(`(days ${end + 1}-${total} come after this)`);
+
+  return lines.join('\n');
 }
 
 /**
  * Expands one window of the outline into full tasks.
  *
  * `startIndex` is zero-based. Days the model fails on come back as stubs
- * rather than as gaps, and are reported in `degraded` so the caller can retry
- * them once the per-minute token budget has recovered.
+ * rather than as gaps, and are reported in `degraded` so the caller can decide
+ * between retrying them and accepting the stub. A rate limit is the common
+ * cause and it is temporary, so retrying is usually right - a stub reads
+ * "Evidence that this is done: <title>", which is filler, and thirty of those
+ * is not a plan.
  */
 export async function expandRange(
   input: PlanInput,
@@ -360,11 +397,15 @@ export async function expandRange(
       user: [
         describeInput(input),
         `\nSPRINT LENGTH: ${outline.totalDays} days, ${total} tasks.`,
-        `\nFULL OUTLINE FOR CONTEXT:\n${contoursOf(outline.titles)}`,
+        `\nSURROUNDING OUTLINE FOR CONTEXT:\n${contoursOf(outline.titles, startIndex, end)}`,
         `\nWRITE ONLY DAYS ${startIndex + 1} TO ${end}, IN ORDER:`,
         window.map((t, i) => `${startIndex + i + 1}. ${t}`).join('\n'),
       ].join('\n'),
-      maxTokens: 3_200,
+      // Seven tasks of JSON is about 2,200 tokens in practice. The headroom is
+      // trimmed from the 2,000 default because this output has a
+      // well-understood size, and the reservation is what gets billed.
+      maxTokens: 3_400,
+      reasoningHeadroom: 1_000,
       temperature: 0.4,
       timeoutMs: 90_000,
     },

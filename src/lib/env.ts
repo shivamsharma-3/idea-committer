@@ -90,13 +90,22 @@ export const env = {
     return value === 'medium' || value === 'high' ? value : 'low';
   },
   /**
-   * Pause between plan-expansion batches. Free tiers meter tokens per minute
-   * (Groq's is 8k), so batches have to be spread out or every call after the
-   * first two returns 429. Set to 0 on a paid tier.
+   * Pause between plan-expansion batches.
+   *
+   * Free tiers meter tokens per minute and count RESERVED output, not output
+   * actually used. One expansion batch reserves its 3,200-token budget plus
+   * the 2,000-token reasoning headroom, and sends roughly 1,400 tokens of
+   * prompt with it - about 6,600 against Groq's 8,000-per-minute allowance.
+   * That is one batch per minute, not three.
+   *
+   * At 20s this was measured failing every time: three retries, 78 seconds,
+   * still 429, and every task in the batch written as a stub. The gap has to
+   * clear the rolling window rather than merely be polite. Set to 0 on a paid
+   * tier, where none of this applies.
    */
   get planBatchDelayMs() {
-    const value = Number(optional('PLAN_BATCH_DELAY_MS', '20000'));
-    return Number.isFinite(value) && value >= 0 ? value : 20_000;
+    const value = Number(optional('PLAN_BATCH_DELAY_MS', '58000'));
+    return Number.isFinite(value) && value >= 0 ? value : 58_000;
   },
   /**
    * Gap between the three research passes. Each is a large request, and a

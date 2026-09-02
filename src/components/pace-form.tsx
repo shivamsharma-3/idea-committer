@@ -98,13 +98,16 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
   // until every task exists. Closing the tab does not lose the work - the
   // hourly sweep finishes stranded plans - it just finishes later.
   const drive = React.useCallback(async () => {
+    let lastDone = -1;
+    let stalls = 0;
+
     for (let guard = 0; guard < 40; guard += 1) {
       let res: Response;
       try {
         res = await fetch('/api/l2/plan/expand', { method: 'POST' });
       } catch {
         // A dropped connection loses at most one batch. Wait and resume.
-        await new Promise((r) => setTimeout(r, 4_000));
+        await new Promise((r) => setTimeout(r, 5_000));
         continue;
       }
 
@@ -124,9 +127,24 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
         window.location.href = '/dashboard';
         return;
       }
+
+      // A call that wrote nothing means the provider's per-minute budget is
+      // still exhausted. Calling straight back would spend the next window on
+      // another rejection, so wait one out first.
+      if (data.done === lastDone) {
+        stalls += 1;
+        if (stalls >= 6) break;
+        await new Promise((r) => setTimeout(r, 30_000));
+      } else {
+        stalls = 0;
+        lastDone = data.done;
+      }
     }
 
-    setError('That is taking longer than it should. Your progress is saved - try again.');
+    setError(
+      'The planner is being rate limited and could not finish. Nothing is lost - the days ' +
+        'already written are saved, and it will finish on its own within the hour.',
+    );
     setPhase('error');
   }, []);
 

@@ -24,6 +24,21 @@ import { reportError } from './observability';
  */
 const BUDGET_MS = 200_000;
 
+/**
+ * How long to keep retrying a day before accepting a stub for it.
+ *
+ * A stub is a real cost to the user: "Evidence that this is done: <title>" is
+ * filler, and thirty of them is not a plan. A rate limit is temporary, so the
+ * right response is to leave those days unwritten and come back - the day has
+ * no row, `missingDays` returns it, and the next call tries again.
+ *
+ * But "retry forever" is its own failure: a provider that is genuinely broken
+ * would leave the sprint stuck on the loading screen indefinitely. After this
+ * long, stubs are accepted so the plan can at least open, degraded and
+ * honestly so, rather than never.
+ */
+const STUB_AFTER_MS = 2 * 3_600_000;
+
 export type ExpandResult = {
   state: 'expanding' | 'ready' | 'broken';
   done: number;
@@ -45,6 +60,8 @@ export async function expandPlanChunk(
   const total = plan.totalTasks;
   const startedAt = Date.now();
   const degraded: number[] = [];
+  const allowStubs = Date.now() - plan.createdAt.getTime() > STUB_AFTER_MS;
+  let failures = 0;
 
   let missing = await missingDays(sprint.id, total);
 
@@ -57,8 +74,26 @@ export async function expandPlanChunk(
 
     try {
       const batch = await expandRange(draft.input, draft.outline, from, count);
-      await appendTasks(sprint, plan.id, batch.tasks, total);
+      const stubbed = new Set(batch.degraded);
+
+      // Write only what the model actually produced, unless we have been at
+      // this long enough that a degraded plan beats no plan.
+      const writable = allowStubs
+        ? batch.tasks
+        : batch.tasks.filter((task) => !stubbed.has(task.dayNumber));
+
+      await appendTasks(sprint, plan.id, writable, total);
       degraded.push(...batch.degraded);
+
+      if (writable.length === 0) {
+        // The whole batch failed. Almost always a rate limit, and burning the
+        // rest of this invocation's budget on it will not help - the window
+        // needs to age out. Hand back to the caller, which comes back.
+        failures += 1;
+        if (failures >= 2) break;
+      } else {
+        failures = 0;
+      }
     } catch (error) {
       // Stop cleanly rather than burning the rest of the budget on a provider
       // that is failing. The caller will come back.
