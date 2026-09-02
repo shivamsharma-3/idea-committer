@@ -703,6 +703,13 @@
     background-size: 100% 2px;
   }
 
+  /*
+    The underline is a background gradient pinned to the bottom of the box, so
+    this utility assumes the box hugs its text. As a stretched flex item it
+    does not: the footer nav once gave these a 91px height for 20px of text,
+    and the underline appeared seventy pixels below the word. Any flex parent
+    holding one of these needs items-start or items-center.
+  */
   .link-reveal {
     @apply relative no-underline;
     background-image: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));

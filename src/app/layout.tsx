@@ -174,7 +174,16 @@ function SiteFooter() {
             </p>
           </div>
 
-          <nav className="flex flex-wrap gap-x-8 gap-y-2 text-[0.8125rem] text-muted-foreground sm:justify-end">
+          {/*
+            items-start, because these are flex items and would otherwise
+            stretch to the height of the column beside them - 91px for 20px of
+            text. Two things went wrong with that. The hover underline is
+            painted at the bottom of the box, so it appeared seventy pixels
+            below the word it belonged to; and the link stayed clickable that
+            whole way down, so a click in the empty space under "Privacy"
+            navigated to Privacy.
+          */}
+          <nav className="flex flex-wrap items-start gap-x-8 gap-y-2 text-[0.8125rem] text-muted-foreground sm:justify-end">
             <Link href="/ideas" className="link-reveal">
               Ideas
             </Link>
