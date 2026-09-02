@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/auth';
 import { proofSchema } from '@/lib/validation';
 import { loadOwnedTask } from '@/lib/sprint';
 import { consequenceOf, reviewProof } from '@/lib/adjudicate';
+import { readChecks, verifyProof } from '@/lib/verify';
 import { MAX_RESUBMISSIONS, SUSPICION_WINDOW_HOURS } from '@/lib/phases';
 import { moderateText, runSelfHarmProtocol } from '@/lib/moderation';
 import { countryFromRequest } from '@/lib/crisis';
@@ -90,17 +91,57 @@ export const POST = handler(async (req, ctx) => {
     props: { dayNumber: task.dayNumber, proofType: body.proofType, isResubmission },
   });
 
-  const review = await reviewProof({
-    taskTitle: task.taskTitle,
-    taskDescription: task.taskDescription,
-    deliverable: task.deliverable,
-    phase: task.phase,
-    proofType: body.proofType,
-    proofContent: body.content || null,
-    proofUrl: body.storageUrl,
-    isResubmission,
-    userApproach: task.userApproach,
-  });
+  /*
+   * Machine checks first.
+   *
+   * Most days can be settled without a model at all: the URL resolves or it
+   * does not, the text is on the page or it is not. That matters three ways.
+   * It is free, where a model review is about two thousand tokens against a
+   * daily allowance of two hundred thousand shared with plan generation. It is
+   * instant. And its verdict is a fact rather than an opinion, which is the
+   * difference between "your page returns 404" and "the reviewer was not
+   * convinced" when somebody disputes a rejection.
+   *
+   * The model still runs whenever the checks cannot decide - no checks were
+   * written, the link was unreachable, the page renders in the browser. Failing
+   * open like this is deliberate: wrongly rejecting real work is much worse
+   * than spending a few tokens.
+   */
+  const checks = readChecks(task.checks);
+  const submittedUrl = body.storageUrl ?? (isHttpUrl(body.content) ? body.content : null);
+  const machine = await verifyProof(checks, { url: submittedUrl, text: body.content });
+
+  const review =
+    machine.verdict === 'verified'
+      ? {
+          verdict: ProofVerdict.APPROVED,
+          note: machine.summary,
+          source: 'checks' as const,
+        }
+      : machine.verdict === 'rejected'
+        ? {
+            /*
+             * A failed check is INSUFFICIENT, never IRRELEVANT. The proof was
+             * about the right thing - it just did not meet a stated condition,
+             * and the person can fix it and resubmit. Costing them the day for
+             * a missing form field would be a punishment the deliverable never
+             * warned about.
+             */
+            verdict: ProofVerdict.REJECTED_INSUFFICIENT,
+            note: machine.summary,
+            source: 'checks' as const,
+          }
+        : await reviewProof({
+            taskTitle: task.taskTitle,
+            taskDescription: task.taskDescription,
+            deliverable: task.deliverable,
+            phase: task.phase,
+            proofType: body.proofType,
+            proofContent: body.content || null,
+            proofUrl: body.storageUrl,
+            isResubmission,
+            userApproach: task.userApproach,
+          });
 
   const consequence = consequenceOf(review.verdict);
   const now = new Date();
@@ -168,6 +209,7 @@ export const POST = handler(async (req, ctx) => {
       verdict: review.verdict,
       consequence,
       source: review.source,
+      checksRun: machine.results.length,
     },
   });
 
@@ -175,8 +217,20 @@ export const POST = handler(async (req, ctx) => {
     verdict: review.verdict,
     consequence,
     note: review.note,
+    // What was actually tested, so a rejection can be argued with facts.
+    checks: machine.results.map((r) => ({ outcome: r.outcome, detail: r.detail })),
     resubmissionsLeft:
       consequence === 'resubmit' ? Math.max(0, task.resubmissionsLeft - 1) : task.resubmissionsLeft,
     maxResubmissions: MAX_RESUBMISSIONS,
   });
 });
+
+/** A bare URL pasted into the text field is still a URL. */
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}

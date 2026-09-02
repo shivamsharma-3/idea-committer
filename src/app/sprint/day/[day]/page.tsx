@@ -7,6 +7,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { TaskConsole } from '@/components/task-console';
 import { Prose } from '@/components/prose';
 import { stripMarkdown } from '@/lib/prose';
+import { describeCheck, readChecks } from '@/lib/verify';
 import { MAX_SKIPS, PHASE_LABEL, rulesFor } from '@/lib/phases';
 
 export const dynamic = 'force-dynamic';
@@ -68,6 +69,7 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
   }
 
   const resources = (Array.isArray(task.resources) ? task.resources : []) as Resource[];
+  const checks = readChecks(task.checks);
   const helpNotes = (Array.isArray(task.helpNotes) ? task.helpNotes : []) as HelpNote[];
   const tool = task.aiRecommended === 'PAID' ? task.toolPaid : task.toolFree;
   const toolUrl = task.aiRecommended === 'PAID' ? task.toolPaidUrl : task.toolFreeUrl;
@@ -118,6 +120,19 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
         <p className="mt-1.5 text-[0.9375rem] leading-relaxed">
           {stripMarkdown(task.deliverable)}
         </p>
+
+        {/*
+          What a program will check, stated before anything is submitted.
+          Checks that surface only in a rejection teach the bar by failing
+          people at it.
+        */}
+        {checks.length > 0 && (
+          <p className="mt-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+            <span className="text-foreground">Checked automatically:</span>{' '}
+            {checks.map(describeCheck).join('; ')}. Anything these cannot settle is read by
+            your coach instead.
+          </p>
+        )}
       </div>
 
       {task.aiRecommendationReason && (

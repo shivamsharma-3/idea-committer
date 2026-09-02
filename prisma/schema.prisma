@@ -533,6 +533,12 @@ model ExecutionTask {
 
   /// [{ title, url, description }]
   resources      Json  @default("[]")
+  /**
+   * Machine-runnable assertions about the deliverable, written by the planner.
+   * Checked before any model is asked, so most proof costs nothing and its
+   * verdict is a fact rather than an opinion. See lib/verify.ts.
+   */
+  checks         Json  @default("[]")
   estimatedHours Float @default(1)
 
   status TaskStatus @default(LOCKED)

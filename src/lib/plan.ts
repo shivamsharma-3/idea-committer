@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Pace, Phase, ToolChoice, type Budget, type IdeaLibrary } from '@prisma/client';
 import { chatJson } from './openai';
+import { readChecks, type Check } from './verify';
 import { env } from './env';
 import { BASE_CONTRACT } from './tone';
 import { avoidsCode, EXPERIENCE_BRIEF, EXPERIENCE_LABEL, type ExperienceLevel } from './experience';
@@ -65,6 +66,8 @@ export type GeneratedTask = {
   aiRecommended: ToolChoice | null;
   aiRecommendationReason: string | null;
   resources: Array<{ title: string; url: string; description: string }>;
+  /** Machine-runnable assertions about the deliverable. See lib/verify.ts. */
+  checks: Check[];
   estimatedHours: number;
 };
 
@@ -193,6 +196,13 @@ const taskSchema = z.object({
   aiRecommendationReason: z.string().max(400).nullish(),
   // A malformed resource list must never cost us the task it belongs to.
   resources: z.array(resourceSchema).max(4).catch([]).default([]),
+  /*
+   * Machine-runnable assertions. Parsed loosely and never allowed to fail the
+   * task: a day with no checks simply falls back to model review, which is
+   * exactly what happened before checks existed. Losing a whole day's plan
+   * over a malformed assertion would trade a small win for a large loss.
+   */
+  checks: z.array(z.unknown()).max(10).catch([]).default([]),
   estimatedHours: z.number().min(0.25).max(12).catch(2),
 });
 
@@ -211,6 +221,26 @@ EVERY TASK NEEDS
 - aiRecommended (FREE or PAID) + aiRecommendationReason: one sentence, referencing their stated budget.
 - resources: 2-3 links specific to this exact task and tool, each an OBJECT of the form {"title":"...","url":"https://...","description":"..."}. Never a bare string. Official documentation pages. Never invent a URL; prefer a well-known root docs URL over a guessed deep link.
 - estimatedHours: realistic for their stated pace.
+- checks: assertions a PROGRAM can test against the proof, with no human or AI judgement. This is the most important field after the deliverable.
+
+CHECKS
+Write the deliverable first, then ask: what could a script confirm about it? Aim for two or three. Use only these, exactly:
+  {"type":"url_resolves"}                            the link is live
+  {"type":"text_present","value":"..."}              this text appears on the page
+  {"type":"html_contains","value":"..."}             this markup appears in the source
+  {"type":"form_present"}                            a form or email input exists
+  {"type":"link_present","value":"stripe.com"}       a link containing this exists
+  {"type":"image_present","value":"..."}             an image exists (value optional)
+  {"type":"github_repo","value":"owner/repo"}        this public repo exists
+  {"type":"min_words","count":150}                   written proof of this length
+
+Rules that matter:
+- Only assert what the deliverable ACTUALLY REQUIRES. An assertion the deliverable does not demand rejects honest work.
+- text_present must quote something the person controls and will genuinely put on the page - a product name, a headline you specified in the description. Never a generic word.
+- NEVER let checks change what the day is about. If the honest deliverable is "300 cold emails sent" or "15 calls booked", it has no machine check: return [] and let a human describe it. Bending a sales day into a website day so that it can be checked ruins the plan.
+- A day whose deliverable is offline - a call, a conversation, a signed client - should have checks: [] or at most min_words. That is correct, not a failure.
+
+Return an empty array whenever nothing honest can be asserted.
 
 CONSTRAINTS
 - Respect the budget. If it is ZERO, every recommendation is FREE and no task requires a purchase except the domain.
@@ -255,6 +285,7 @@ function toGenerated(
     resources: raw.resources
       .map((r) => ({ ...r, url: safeUrl(r.url) ?? '' }))
       .filter((r) => r.url.length > 0),
+    checks: readChecks(raw.checks),
     estimatedHours: raw.estimatedHours,
   };
 }
@@ -275,6 +306,9 @@ function stubTask(title: string, index: number, total: number, hours: number): G
     aiRecommended: null,
     aiRecommendationReason: null,
     resources: [],
+    // A stub has no verifiable claim to make, so it asserts nothing and its
+    // proof goes to the model, exactly as it did before checks existed.
+    checks: [],
     estimatedHours: hours,
   };
 }

@@ -187,6 +187,7 @@ export async function appendTasks(
       aiRecommended: task.aiRecommended,
       aiRecommendationReason: task.aiRecommendationReason,
       resources: task.resources as unknown as Prisma.InputJsonValue,
+      checks: task.checks as unknown as Prisma.InputJsonValue,
       estimatedHours: task.estimatedHours,
       dueAt: dates[task.dayNumber - 1] ?? null,
       // Day 1 is available the moment the plan opens; the rest unlock on their
