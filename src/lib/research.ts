@@ -6,7 +6,7 @@ import {
   UpfrontCost,
   type IdeaLibrary,
 } from '@prisma/client';
-import { chatJson } from './openai';
+import { chatJson, lastLlmFailure } from './openai';
 import { prisma } from './prisma';
 import { env } from './env';
 import { gatherSignals, type Signal } from './sources';
@@ -415,7 +415,11 @@ export async function runDailyResearch(): Promise<ResearchResult> {
         .filter(Boolean)
         .join('\n\n'),
       maxTokens: 4_400,
-      temperature: 0.95,
+      // 0.95 returned six candidates where 0.5 returned fifteen from the same
+      // prompt. Spread comes from the evidence and the "vary the niches hard"
+      // rule, not from sampling entropy; all a high temperature bought here was
+      // an inconsistent count.
+      temperature: 0.7,
       timeoutMs: 90_000,
     },
     (value) => {
@@ -426,7 +430,18 @@ export async function runDailyResearch(): Promise<ResearchResult> {
     },
   );
 
-  if (!survey) return { ...empty, error: 'survey pass failed' };
+  if (!survey) {
+    // Say which kind of failure it was. "survey pass failed" was true of both
+    // a malformed response and an exhausted daily quota, and those need
+    // completely different responses from whoever reads the log.
+    const failure = lastLlmFailure();
+    return {
+      ...empty,
+      error: failure?.dailyQuota
+        ? 'daily model quota exhausted - no tokens left until it resets'
+        : `survey pass failed${failure?.status ? ` (status ${failure.status})` : ''}`,
+    };
+  }
 
   await pace();
 

@@ -12,6 +12,17 @@ import { env } from './env';
 
 let client: OpenAI | null = null;
 
+/**
+ * Why the last call failed, so callers can say something truer than "the model
+ * did not answer". Deliberately a single slot rather than a log: the only
+ * consumer is the run that just failed, reporting its own reason.
+ */
+let lastFailure: { status?: number; detail: string; dailyQuota: boolean } | null = null;
+
+export function lastLlmFailure() {
+  return lastFailure;
+}
+
 export function isLlmConfigured(): boolean {
   return Boolean(env.openaiApiKey);
 }
@@ -181,11 +192,34 @@ async function chat(opts: ChatOptions): Promise<string | null> {
         return text;
       } catch (error) {
         const status = (error as { status?: number }).status;
+        const detail = String(
+          (error as { error?: { message?: string } }).error?.message ?? (error as Error).message ?? '',
+        );
         if (process.env.LLM_DEBUG) {
-          console.error('[openai] error detail', JSON.stringify((error as { error?: unknown }).error ?? (error as Error).message));
+          console.error('[openai] error detail', detail);
         }
+
+        /*
+         * A per-DAY quota is not a retryable condition.
+         *
+         * It arrives as a 429 like a per-minute limit does, and was treated
+         * the same way: honour the stated wait, retry, give up. But the stated
+         * wait on a daily limit is hours, so every attempt burned the clock
+         * and the run failed after 131 seconds reporting only "survey pass
+         * failed" - which reads like the model misbehaved rather than like the
+         * account being out of budget until tomorrow. Two whole days of
+         * research runs were lost to that ambiguity.
+         */
+        const dailyQuota = status === 429 && /tokens per day|TPD/i.test(detail);
+        if (dailyQuota) {
+          lastFailure = { status, detail, dailyQuota: true };
+          console.error('[openai] daily token quota exhausted', { model: opts.model });
+          return null;
+        }
+
         const retryable = status === 429 || (status !== undefined && status >= 500) || status === undefined;
         if (!retryable || attempt === attempts - 1) {
+          lastFailure = { status, detail, dailyQuota: false };
           console.error('[openai] request failed', { model: opts.model, status });
           return null;
         }
