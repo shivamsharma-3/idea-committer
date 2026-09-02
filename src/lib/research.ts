@@ -51,7 +51,12 @@ async function pace(): Promise<void> {
 
 const MIN_PUBLISHED = 3;
 const MAX_PUBLISHED = 5;
-const CANDIDATES = 9;
+/**
+ * 14, not 9. Roughly three quarters of candidates are cut by the quality gate,
+ * so nine of them produced one or two survivors against a target of three. The
+ * bar is unchanged - this widens the pool feeding it rather than lowering it.
+ */
+const CANDIDATES = 14;
 
 // ---------------------------------------------------------------------------
 // Pass 1: survey
@@ -365,13 +370,13 @@ export async function runDailyResearch(): Promise<ResearchResult> {
       ]
         .filter(Boolean)
         .join('\n\n'),
-      maxTokens: 2_400,
+      maxTokens: 3_400,
       temperature: 0.95,
       timeoutMs: 90_000,
     },
     (value) => {
       const parsed = z
-        .object({ candidates: z.array(candidateSchema).min(3).max(12) })
+        .object({ candidates: z.array(candidateSchema).min(3).max(18) })
         .safeParse(value);
       return parsed.success ? parsed.data.candidates : null;
     },
@@ -392,7 +397,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
             `${i + 1}. ${c.name}\n   premise: ${c.premise}\n   niche: ${c.niche}\n   buyer: ${c.buyer}\n   signal: ${c.signal}\n   pricing: ${c.priceModel}`,
         )
         .join('\n\n'),
-      maxTokens: 3_000,
+      maxTokens: 3_800,
       temperature: 0.2,
       timeoutMs: 90_000,
     },
