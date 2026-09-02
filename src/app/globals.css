@@ -459,10 +459,10 @@
 /* A grain falling through the neck. Fades at both ends so it reads as a
    stream rather than a shuttling dot. */
 @keyframes sand-fall {
-  0%   { transform: translateY(0); opacity: 0; }
-  15%  { opacity: 1; }
-  85%  { opacity: 1; }
-  100% { transform: translateY(var(--fall, 9px)); opacity: 0; }
+  0%   { transform: translateY(0) scale(0.7); opacity: 0; }
+  20%  { opacity: 1; transform: translateY(calc(var(--fall, 9px) * 0.2)) scale(1); }
+  80%  { opacity: 1; }
+  100% { transform: translateY(var(--fall, 9px)) scale(0.7); opacity: 0; }
 }
 
 /* The upper chamber emptying, and the lower one filling, on the same clock.
@@ -475,6 +475,13 @@
 @keyframes sand-fill {
   from { transform: scaleY(0.05); }
   to   { transform: scaleY(1); }
+}
+
+/* A sweeping arc on the ring. This is what says "still working" when the sand
+   is showing a real, and therefore motionless, progress level. */
+@keyframes ring-sweep {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
 /* The turn at the end of a cycle. Brief, and eased so it lands rather than

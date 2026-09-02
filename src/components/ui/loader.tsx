@@ -89,8 +89,28 @@ export function Hourglass({
           </clipPath>
         </defs>
 
-        {/* The ring. Same two rules as the header mark. */}
+        {/* The ring, and an arc sweeping around it.
+
+            The arc is what carries "still working" when the sand is showing a
+            real progress level and is therefore, correctly, motionless. Without
+            it a determinate hourglass sits perfectly still for the minute
+            between one batch landing and the next, and reads as frozen. */}
         <circle cx="24" cy="24" r="20" stroke={stroke} strokeWidth="1.4" opacity="0.28" />
+        <circle
+          cx="24"
+          cy="24"
+          r="20"
+          stroke={stroke}
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          pathLength={1}
+          strokeDasharray="0.16 0.84"
+          opacity="0.85"
+          style={{
+            transformOrigin: '50% 50%',
+            animation: 'ring-sweep 2.8s linear infinite',
+          }}
+        />
 
         {/* Plates. */}
         <path
@@ -153,20 +173,19 @@ export function Hourglass({
           strokeLinecap="round"
         />
 
-        {/* Grains mid-fall. Three, offset in time, so the neck reads as a
-            stream instead of a metronome. Hidden once the glass is full -
-            nothing is still falling at that point. */}
+        {/* Grains mid-fall, offset in time so the neck reads as a stream
+            rather than a metronome. */}
         {(!determinate || fill < 1) && (
           <g>
-            {[0, 0.55, 1.15].map((delay, index) => (
+            {[0, 0.4, 0.8, 1.2].map((delay, index) => (
               <circle
                 key={index}
                 cx="24"
                 cy="25.2"
-                r="0.75"
+                r="0.85"
                 fill={stroke}
                 style={{
-                  animation: `sand-fall 1.55s linear ${delay}s infinite`,
+                  animation: `sand-fall 1.6s linear ${delay}s infinite`,
                   ['--fall' as string]: '7.4px',
                 }}
               />

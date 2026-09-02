@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Budget, Pace } from '@prisma/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,12 +48,21 @@ const BUDGET_OPTIONS: Array<{ value: Budget; label: string }> = [
   { value: Budget.OVER_200, label: 'Over $200' },
 ];
 
+/**
+ * What is actually happening, in order, so the wait is legible.
+ *
+ * The last two lines say plainly why it is slow. It is slow because every day
+ * is written on its own rather than mass-produced, and because the free model
+ * tier meters how fast that can happen. Both are true, and a person told the
+ * real reason waits better than one watching a spinner.
+ */
 const WAITING_STEPS = [
   'Reading your commitment and working out how long this actually takes.',
   'Laying out the days and deciding what lands in each phase.',
-  'Writing each task: what to do, what done looks like, which tool to use.',
-  'This is the slow part. Every task is written individually so none of them are filler.',
-  'Still going. You can leave this page open or come back later - it keeps running.',
+  'Writing day 1 first, so you can start as soon as it lands.',
+  'Now the rest: each day gets its own instructions, deliverable and tool.',
+  'Every day is written individually, which is why this is not instant - it is also why none of them are filler.',
+  'Still going. Nothing is lost if you leave: the plan finishes on its own.',
 ];
 
 export type PaceFormProps = {
@@ -221,9 +231,30 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
           className="mt-4"
         />
 
-        <p className="mx-auto max-w-[38ch] text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
-          Close the tab if you like. It carries on without you and finishes within the hour.
-        </p>
+        {/*
+          You do not have to wait for all of it.
+
+          The planner writes day 1 first, and day 1 is the only day you can
+          act on today - the rest unlock on their own dates regardless. Making
+          people watch a progress counter for the other thirty-seven is a wait
+          with nothing at the end of it, which is the exact feeling this
+          product exists to remove.
+        */}
+        {progress && progress.done >= 1 ? (
+          <div className="mt-2 flex flex-col items-center gap-3">
+            <Button asChild>
+              <Link href="/sprint/day/1">Start day 1 now</Link>
+            </Button>
+            <p className="mx-auto max-w-[42ch] text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
+              Day 1 is ready. The rest of the plan keeps being written while you work on it, and
+              finishes on its own.
+            </p>
+          </div>
+        ) : (
+          <p className="mx-auto max-w-[42ch] text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
+            Close the tab if you like. It carries on without you and finishes on its own.
+          </p>
+        )}
       </div>
     );
   }
