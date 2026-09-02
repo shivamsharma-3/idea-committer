@@ -9,6 +9,7 @@ import {
   ProofVerdict,
 } from '@prisma/client';
 import { prisma } from './prisma';
+import { loadFunnel } from './stats';
 import { env } from './env';
 import { hmac, safeEqual } from './crypto';
 
@@ -64,6 +65,7 @@ function rate(numerator: number, denominator: number): number | null {
 }
 
 export async function computeMetrics() {
+  const funnel = await loadFunnel();
   const now = new Date();
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
 
@@ -177,10 +179,25 @@ export async function computeMetrics() {
   return {
     generatedAt: now,
     northStar: {
-      // The one number: launched sprints that reached any completion state.
+      /*
+       * Launched sprints that were actually COMPLETED - not "reached a
+       * completion state", which is what the comment here used to say and
+       * would have quietly counted quits as a success had FINISHED ever
+       * grown a second member.
+       */
       completionRate: rate(sprintsFinished, sprintsLaunched),
       sprintsFinished,
       sprintsLaunched,
+      /*
+       * The number behind the number. A completed sprint is not the same as a
+       * thing that exists: somebody can finish every day and end with nothing
+       * a stranger could open. This is ideas in, things that exist out, and it
+       * is the only ratio worth optimising.
+       */
+      shipped: funnel.shipped,
+      outcomeRate: funnel.outcomeRate,
+      /* How much proof a program settled without a model being asked. */
+      verifiedShare: funnel.verifiedShare,
     },
     funnel: {
       ideasScored,

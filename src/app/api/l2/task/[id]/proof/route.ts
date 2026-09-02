@@ -201,6 +201,34 @@ export const POST = handler(async (req, ctx) => {
     });
   }
 
+  /*
+   * Two of the six north-star events, and they are deliberately separate.
+   *
+   * `deliverable_completed` is "a day closed". `deliverable_verified` is "a
+   * PROGRAM confirmed the thing exists" - a fact rather than a reviewer's
+   * opinion. Collapsing them would hide the number that actually matters as
+   * this scales: how much of the proof in this product is checkable at all.
+   */
+  if (consequence === 'complete') {
+    await track('deliverable_completed', {
+      userId: user.id,
+      sprintId: task.sprintId,
+      props: { dayNumber: task.dayNumber, proofKind: task.proofKind, source: review.source },
+    });
+
+    if (review.source === 'checks') {
+      await track('deliverable_verified', {
+        userId: user.id,
+        sprintId: task.sprintId,
+        props: {
+          dayNumber: task.dayNumber,
+          proofKind: task.proofKind,
+          checksRun: machine.results.length,
+        },
+      });
+    }
+  }
+
   await track('task_proof_reviewed', {
     userId: user.id,
     sprintId: task.sprintId,

@@ -80,6 +80,30 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
             applies after three cohorts.
           </p>
         )}
+
+        {/*
+          The number behind the number.
+
+          Completion is a fact about the product; `shipped` is a fact about the
+          world. A run of sprints that all complete and ship nothing is the
+          failure mode that a completion rate alone cannot see, and it is the
+          one that would matter most.
+        */}
+        <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 border-t pt-6 sm:grid-cols-3">
+          <div>
+            <dt className="text-[0.8125rem] text-muted-foreground">Left something real behind</dt>
+            <dd className="stat mt-1 text-[1.5rem]">
+              {num(northStar.shipped)}
+              <span className="ml-2 text-[0.9375rem] text-muted-foreground">
+                {pct(northStar.outcomeRate)} of completions
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[0.8125rem] text-muted-foreground">Proof settled by a program</dt>
+            <dd className="stat mt-1 text-[1.5rem]">{pct(northStar.verifiedShare)}</dd>
+          </div>
+        </dl>
       </section>
 
       {/* ---- The gate ------------------------------------------------------ */}

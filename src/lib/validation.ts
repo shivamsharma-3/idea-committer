@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Budget, IntensityLevel, Pace, ProofType, ScheduleType } from '@prisma/client';
+import { Budget, IntensityLevel, Pace, ProofType, ScheduleType, StallReason } from '@prisma/client';
 import { isValidTimeZone } from './time';
 import { EXPERIENCE_LEVELS } from './experience';
 
@@ -119,6 +119,16 @@ export const quitSchema = z.object({
   confirm: z.literal(true, {
     errorMap: () => ({ message: 'Tick the box to confirm.' }),
   }),
+  /**
+   * What actually stopped them, bucketed. Optional, because refusing to let
+   * somebody leave until they categorise themselves is a bad last screen.
+   */
+  blocker: z.nativeEnum(StallReason).optional(),
+  /**
+   * Whether they want to hear from people who have been past this point.
+   * Opt-in, and it only ever produces a relayed email - never an introduction.
+   */
+  helpWanted: z.boolean().default(false),
 });
 
 function isHttpUrl(value: string): boolean {

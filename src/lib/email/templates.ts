@@ -498,3 +498,28 @@ export function partnerInviteEmail(args: {
     text: `${lead}\n\n${args.commitment}\n\nYour link shows which day they are on, how much is done, and how many days they missed. You will not see the plan or their proof.\n\n${args.viewUrl}`,
   };
 }
+
+/**
+ * Somebody on the wall offered to help.
+ *
+ * The sender's address is deliberately absent, and there is no reply route
+ * through us. If the offer is worth taking up, the message itself has to carry
+ * enough for the reader to find them - which is a much better filter on the
+ * quality of an offer than any form we could put in front of it.
+ */
+export function wallOfferEmail(args: { idea: string; message: string }): EmailContent {
+  const lead = `Someone read your entry about "${args.idea}" and offered to help.`;
+
+  return {
+    subject: 'Someone offered to help',
+    html: layout(
+      `<p style="margin:0 0 16px;">${escapeHtml(lead)}</p>
+<p style="margin:0 0 16px;padding:14px 16px;background:#f5f2ec;border-radius:8px;">${escapeHtml(
+        args.message,
+      ).replace(/\n/g, '<br>')}</p>
+<p style="${MUTED}margin:0;">We do not know who they are and they do not know who you are. There is nothing to reply to here — if it is worth following up, follow it up in the message.</p>`,
+      'You asked to hear from people when you stopped this sprint. Nothing else is sent, and nobody was given your address.',
+    ),
+    text: `${lead}\n\n${args.message}\n\nWe do not know who they are and they do not know who you are. There is nothing to reply to here.`,
+  };
+}

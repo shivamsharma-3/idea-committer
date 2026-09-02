@@ -12,7 +12,7 @@ import {
   sprintCompletedEmail,
   sprintFailedEmail,
 } from '@/lib/email/templates';
-import { TaskStatus } from '@prisma/client';
+import { ProofKind, ProofStatus, TaskStatus } from '@prisma/client';
 import { track } from '@/lib/analytics';
 import { pruneMagicLinks } from '@/lib/auth';
 import { expandPlanChunk, type ExpandResult } from '@/lib/plan-runner';
@@ -197,6 +197,36 @@ export const GET = handler(async (req) => {
           sprintId: sprint.id,
           props: { completed: progress.completed, total: progress.total, skipped },
         });
+
+        /*
+         * The last of the six, and the only one that is about the world rather
+         * than about the product.
+         *
+         * A finished sprint is not the same as a thing that exists. Somebody
+         * can complete every day writing documents and end with nothing anyone
+         * else can open. So this fires only when the sprint finished AND left
+         * behind at least one live URL or repository - which is the honest
+         * reading of "ideas in, things that exist out", and the denominator
+         * the whole product should be judged on.
+         */
+        if (didComplete) {
+          const shipped = await prisma.executionTask.count({
+            where: {
+              sprintId: sprint.id,
+              proofStatus: ProofStatus.APPROVED,
+              proofKind: { in: [ProofKind.URL, ProofKind.REPO, ProofKind.VIDEO] },
+              OR: [{ proofStorageUrl: { not: null } }, { proofContent: { contains: 'http' } }],
+            },
+          });
+
+          if (shipped > 0) {
+            await track('outcome_achieved', {
+              userId: sprint.user.id,
+              sprintId: sprint.id,
+              props: { artefacts: shipped, totalDays: progress.total },
+            });
+          }
+        }
       }
     } catch (error) {
       reportError(error, { scope: 'cron.lifecycle', tags: { sprintId: sprint.id } });

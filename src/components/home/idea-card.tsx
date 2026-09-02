@@ -10,6 +10,7 @@ import {
   TTFD_LABEL,
 } from '@/lib/ideas';
 import type { Difficulty, IdeaCategory, TimeToFirstDollar, UpfrontCost } from '@prisma/client';
+import { MAX_SPRINT_DAYS, MIN_SPRINT_DAYS } from '@/lib/phases';
 import { cn } from '@/lib/utils';
 
 export type IdeaCardData = {
@@ -75,7 +76,7 @@ export function IdeaCard({
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.8125rem]">
         <div>
-          <dt className="eyebrow">First dollar</dt>
+          <dt className="eyebrow">First revenue</dt>
           <dd className="mt-1 font-mono text-[0.75rem]">{TTFD_LABEL[idea.timeToFirstDollar]}</dd>
         </div>
         <div>
@@ -83,6 +84,20 @@ export function IdeaCard({
           <dd className="mt-1 font-mono text-[0.75rem]">{COST_LABEL[idea.upfrontCost]}</dd>
         </div>
       </dl>
+
+      {/*
+        The line that reconciles the two numbers on this card.
+
+        "First dollar: under a week" sat next to a button that produced a
+        thirty-day plan, and nothing on the screen explained the gap. Neither
+        number was wrong; the relationship between them was missing - and a
+        reader who spots two claims that cannot both be true stops believing
+        the third one as well.
+      */}
+      <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">
+        When money could first arrive — not how long the sprint runs. You choose that, between{' '}
+        {MIN_SPRINT_DAYS} and {MAX_SPRINT_DAYS} days.
+      </p>
 
       {idea.requiredSkills.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-1.5">

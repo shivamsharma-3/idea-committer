@@ -214,11 +214,32 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   ADVANCED: 'Advanced',
 };
 
+/**
+ * Time to first revenue, and what it is NOT.
+ *
+ * This is a milestone inside a sprint, not the sprint's length, and the card
+ * used to imply otherwise: it said "First dollar: under a week" next to a
+ * button that produced a thirty-day plan. Somebody reading that has been told
+ * two different things about the same idea on the same screen, and neither the
+ * label nor the plan was wrong - the relationship between them was missing.
+ *
+ * So the label says when money can first arrive, and the card says the sprint
+ * runs past it. Earning something in week one is the START of the work; the
+ * rest of the plan is turning one payment into a thing that keeps taking them.
+ */
 export const TTFD_LABEL: Record<TimeToFirstDollar, string> = {
-  UNDER_1_WEEK: 'Under a week',
-  ONE_TO_2_WEEKS: '1-2 weeks',
-  TWO_TO_4_WEEKS: '2-4 weeks',
-  ONE_MONTH_PLUS: 'A month or more',
+  UNDER_1_WEEK: 'Possible in week 1',
+  ONE_TO_2_WEEKS: 'Week 1-2',
+  TWO_TO_4_WEEKS: 'Week 2-4',
+  ONE_MONTH_PLUS: 'After the first month',
+};
+
+/** The shortest sprint in which this idea's first payment is plausible. */
+export const TTFD_MIN_DAYS: Record<TimeToFirstDollar, number> = {
+  UNDER_1_WEEK: 7,
+  ONE_TO_2_WEEKS: 14,
+  TWO_TO_4_WEEKS: 30,
+  ONE_MONTH_PLUS: 30,
 };
 
 export const COST_LABEL: Record<UpfrontCost, string> = {

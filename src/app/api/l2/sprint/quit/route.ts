@@ -128,6 +128,8 @@ export const POST = handler(async (req) => {
           totalDays: sprint.totalDuration,
           quitReason: reason,
           quitCount: quitCount + 1,
+          blockerTag: parsed.data.blocker ?? null,
+          helpWanted: parsed.data.helpWanted,
           isVisible: sprint.intensityLevel === IntensityLevel.PUBLIC,
         },
       });

@@ -6,6 +6,9 @@ import { TaskStatus } from '@prisma/client';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { OptionCard } from '@/components/ui/option-card';
+import { StallReason } from '@prisma/client';
+import { STALL_LABEL } from '@/lib/stall';
 import { cn } from '@/lib/utils';
 
 /**
@@ -67,6 +70,8 @@ export function SprintBoard({
   const [pausing, setPausing] = React.useState(false);
   const [reason, setReason] = React.useState('');
   const [confirmed, setConfirmed] = React.useState(false);
+  const [blocker, setBlocker] = React.useState<StallReason | null>(null);
+  const [helpWanted, setHelpWanted] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   // The crisis response, not the pause state. Set when a quit reason trips
@@ -80,7 +85,12 @@ export function SprintBoard({
       const res = await fetch('/api/l2/sprint/quit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: reason.trim(), confirm: true }),
+        body: JSON.stringify({
+          reason: reason.trim(),
+          confirm: true,
+          blocker: blocker ?? undefined,
+          helpWanted,
+        }),
       });
       const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
 
@@ -274,6 +284,53 @@ export function SprintBoard({
               This is not a hoop. It is the one piece of data that tells the next person why this
               idea is harder than it looks.
             </p>
+
+            {/*
+              The bucket, separately from the words.
+
+              Free text is what makes an entry worth reading; the category is
+              what makes the wall readable as a whole. Without it the page is a
+              hundred individual stories and no answer to the question somebody
+              browsing it actually has, which is "what stops people".
+
+              Optional, because refusing to let somebody leave until they have
+              categorised themselves is a bad last screen.
+            */}
+            <p className="mt-6 text-[0.875rem]">
+              Closest to what happened? <span className="text-muted-foreground">Optional.</span>
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {(Object.keys(STALL_LABEL) as StallReason[]).map((key) => (
+                <OptionCard
+                  key={key}
+                  selected={blocker === key}
+                  onClick={() => setBlocker(blocker === key ? null : key)}
+                  title={STALL_LABEL[key]}
+                  body=""
+                />
+              ))}
+            </div>
+
+            {/*
+              Opt-in, and it produces a relayed email rather than an
+              introduction: nobody gets anybody's address, and nothing is
+              published back onto the wall. Somebody who has just failed in
+              public should not also acquire an inbox of strangers.
+            */}
+            <label className="mt-5 flex cursor-pointer items-start gap-2.5">
+              <Checkbox
+                checked={helpWanted}
+                onCheckedChange={(value) => setHelpWanted(value === true)}
+                className="mt-0.5"
+              />
+              <span className="text-[0.875rem] leading-relaxed">
+                Let people who have been past this point send me one message.
+                <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
+                  Relayed by email. They never see your address, you never see theirs, and nothing
+                  is posted back to the wall.
+                </span>
+              </span>
+            </label>
 
             <label className="mt-5 flex cursor-pointer items-start gap-2.5">
               <Checkbox
