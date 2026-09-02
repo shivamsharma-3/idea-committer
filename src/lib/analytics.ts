@@ -6,6 +6,33 @@ import { prisma } from './prisma';
  * consistent with "no data selling".
  */
 export type AnalyticsName =
+  /**
+   * ---- The funnel that actually matters ----
+   *
+   * Six events, in order, and the only ones the product is judged on.
+   * Everything below them is diagnostic. The ratio worth watching is
+   * `idea_committed` -> `sprint_completed`, and behind it
+   * `sprint_completed` -> `outcome_achieved`: ideas in, things that exist out.
+   *
+   * Deliberately NOT here: sessions, opens, time on page, daily actives. A
+   * commitment device that optimised for engagement would be optimising for
+   * the exact behaviour it exists to end, and the metric is where that starts.
+   */
+  | 'idea_committed'
+  | 'sprint_started'
+  | 'deliverable_completed'
+  | 'deliverable_verified'
+  | 'sprint_completed'
+  | 'outcome_achieved'
+  // ---- Adaptation ----
+  | 'stall_diagnosed'
+  | 'plan_restructured'
+  | 'task_deferred'
+  | 'task_questioned'
+  | 'partner_invited'
+  | 'partner_viewed'
+  | 'wall_offer_sent'
+  // ---- Diagnostics ----
   | 'l1_score_created'
   | 'l1_followup_submitted'
   | 'l1_cta_clicked'

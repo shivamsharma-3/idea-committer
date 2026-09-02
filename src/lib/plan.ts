@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { Pace, Phase, ToolChoice, type Budget, type IdeaLibrary } from '@prisma/client';
+import { Pace, Phase, ProofKind, ToolChoice, type Budget, type IdeaLibrary } from '@prisma/client';
 import { chatJson } from './openai';
-import { readChecks, type Check } from './verify';
+import { FAMILY_CHECKS, readChecks, type Check, type ProofFamily } from './verify';
 import { env } from './env';
 import { BASE_CONTRACT } from './tone';
 import { avoidsCode, EXPERIENCE_BRIEF, EXPERIENCE_LABEL, type ExperienceLevel } from './experience';
@@ -51,6 +51,22 @@ export type PlanInput = {
    * a hard task but an impossible one.
    */
   experienceLevel?: ExperienceLevel | null;
+  /**
+   * The deadline the person chose in onboarding, before any plan existed.
+   *
+   * When this is set the planner does NOT choose a duration - it fits the work
+   * to the answer it was given. A planner that quietly overrides "7 days" with
+   * "actually, 21" has broken the first promise the product made, and every
+   * day after that is negotiating against a number nobody agreed to.
+   */
+  targetDays?: number | null;
+  /**
+   * Minutes a day they said they realistically have. A ceiling on every single
+   * day, not an average: the day that busts it is the day they stop.
+   */
+  dailyMinutes?: number | null;
+  /** What the first move should be, from the commitment score's biggest unknown. */
+  firstMove?: string | null;
 };
 
 export type GeneratedTask = {
@@ -59,6 +75,15 @@ export type GeneratedTask = {
   taskTitle: string;
   taskDescription: string;
   deliverable: string;
+  /**
+   * Why this day exists: what it needs, what it unblocks, what breaks without
+   * it. The difference between a plan and a list of orders.
+   */
+  whyThisTask: string | null;
+  /** Day numbers this one genuinely depends on. Drives deferral and unlocking. */
+  dependsOn: number[];
+  /** Which verification family the deliverable belongs to. */
+  proofKind: ProofKind;
   toolFree: string | null;
   toolFreeUrl: string | null;
   toolPaid: string | null;
@@ -125,10 +150,19 @@ function describeInput(input: PlanInput): string {
       : 'LIBRARY IDEA: none, this is their own idea.',
     `THEIR COMMITMENT: ${input.commitment}`,
     `SKILLS: ${input.skills.length ? input.skills.join(', ') : 'not stated'}`,
-    `HOURS PER DAY: ${input.dailyHours ?? 'not stated'}`,
+    ...builder,
+    input.dailyMinutes
+      ? `TIME AVAILABLE: ${input.dailyMinutes} minutes a day. THIS IS A CEILING ON EVERY SINGLE DAY, not an average. A day that needs longer than this is a day they will not finish, and one of those is enough to end the sprint. If the work does not fit, cut the scope - never the honesty of the estimate.`
+      : `HOURS PER DAY: ${input.dailyHours ?? 'not stated'}`,
     `BUDGET: ${input.budget ?? 'not stated'}`,
     `PACE: ${input.pace} - ${PACE_GUIDE[input.pace]}`,
-  ].join('\n');
+    input.targetDays ? `DEADLINE THEY CHOSE: ${input.targetDays} days.` : '',
+    input.firstMove
+      ? `BIGGEST UNKNOWN, from their commitment score: ${input.firstMove}\nDay 1 must attack this. Everything else is worth less until it is smaller.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -141,24 +175,63 @@ const outlineSchema = z.object({
   titles: z.array(z.string().min(3).max(140)).min(MIN_TASKS).max(MAX_TASKS),
 });
 
-const OUTLINE_SYSTEM = `${BASE_CONTRACT}
+/**
+ * The outline prompt.
+ *
+ * Built per call rather than fixed, because the duration rule inverts entirely
+ * depending on whether the person already chose a deadline. When they have,
+ * the planner's job is scoping the work to fit; when they have not, it is
+ * choosing the length. Sending both instructions and hoping the model picks
+ * the right one is how "7 days" became a 21-day plan.
+ */
+function outlineSystem(targetDays: number | null): string {
+  const duration = targetDays
+    ? `- THE DURATION IS ALREADY DECIDED: exactly ${targetDays} days, so exactly ${targetDays} titles. This is not a suggestion and you may not lengthen it.
+- Scope the OUTCOME to fit ${targetDays} days rather than compressing ${targetDays * 3} days of work into it. Cut features, cut polish, cut anything that is not needed for the thing to exist and be seen. A smaller finished thing beats a larger unfinished one, and the person chose this deadline knowing what it meant.
+- If ${targetDays} days genuinely cannot produce anything worth having, say so in the rationale in one plain sentence and plan the most valuable ${targetDays} days available anyway. Do not silently plan something longer.`
+    : `- Between ${MIN_TASKS} and ${MAX_TASKS} titles, one per working day, in strict execution order.
+- Choose a duration between ${MIN_SPRINT_DAYS} and ${MAX_SPRINT_DAYS} days from the real complexity of this idea. Do not default to 30.`;
 
-You are the execution planner. Produce only the SKELETON of a plan: how long it runs, and a one-line title for each day. Another pass writes the detail.
+  return `${BASE_CONTRACT}
+
+You are the Commitment Architect. Produce only the SKELETON of a plan: how long it runs, and a one-line title for each day. Another pass writes the detail.
 
 RULES
-- Between ${MIN_TASKS} and ${MAX_TASKS} titles, one per working day, in strict execution order.
-- Choose a duration between ${MIN_SPRINT_DAYS} and ${MAX_SPRINT_DAYS} days from the real complexity of this idea. Do not default to 30.
+${duration}
 - Order is everything, because phases are assigned by position:
   * First 10% of titles: tiny, high-value, visibly finished within an hour.
   * Next 20%: real development, multi-step, moderate.
   * Next 45%: the hardest work. Complex features, real problem-solving.
   * Final 25%: ACQUISITION ONLY. No building, no polish, no refactoring.
-- Days 1-15 must not require a domain or any paid platform. Put a domain purchase around day 15-20.
-- The final 25% must include a Product Hunt launch, at least two named-community posts, a cold outreach task, and an SEO basics task.
+${acquisitionRules(targetDays)}
 - Each title names a concrete action and its object. "Build the thing" is a failure. "Wire the Stripe checkout to the pricing page" is correct.
 - No numbering, no "Day 4:" prefixes.
 
 Return JSON: {totalDays, rationale, titles:[...]}`;
+}
+
+/**
+ * What the acquisition quarter must contain, sized to the sprint.
+ *
+ * These used to be five fixed requirements - Product Hunt, two community
+ * posts, cold outreach, SEO - which is a reasonable Finish Line for thirty
+ * days and an impossible one for seven, where the whole final quarter is two
+ * days long. Demanding five launches in two days does not produce an ambitious
+ * plan; it produces two days of titles that each promise three things and a
+ * person who fails both of them.
+ */
+function acquisitionRules(targetDays: number | null): string {
+  const short = targetDays !== null && targetDays <= 10;
+  const paidPlatform = short
+    ? '- Assume no domain purchase and no paid platform at all. There is not enough runway for a purchase to pay for itself, and a free subdomain launches just as publicly.'
+    : '- The first half must not require a domain or any paid platform. Put a domain purchase around the two-thirds mark, if one is needed at all.';
+
+  const acquisition = short
+    ? '- The final quarter is still ACQUISITION ONLY, but it is short: pick the ONE channel where this idea\'s buyers already are, and spend those days posting there and talking to people directly. No Product Hunt launch - a launch on day six of a seven-day sprint lands on an empty page.'
+    : '- The final quarter must include a Product Hunt launch, at least two named-community posts, a cold outreach task, and an SEO basics task.';
+
+  return `${paidPlatform}\n${acquisition}`;
+}
 
 // ---------------------------------------------------------------------------
 // Stage 2: expansion
@@ -188,6 +261,14 @@ const taskSchema = z.object({
   taskTitle: z.string().min(3).max(140),
   taskDescription: z.string().min(20).max(2000),
   deliverable: z.string().min(10).max(500),
+  /*
+   * Never allowed to fail the task. A day with a great deliverable and no
+   * rationale is worth keeping; throwing it away to enforce an explanation
+   * would be the tail wagging the dog.
+   */
+  whyThisTask: z.string().max(600).nullish().catch(null),
+  dependsOn: z.array(z.number().int().min(1).max(MAX_TASKS)).max(6).catch([]).default([]),
+  proofKind: z.enum(['REPO', 'URL', 'VIDEO', 'DOCUMENT', 'HUMAN']).catch('HUMAN').default('HUMAN'),
   toolFree: z.string().max(120).nullish(),
   toolFreeUrl: z.string().max(400).nullish(),
   toolPaid: z.string().max(120).nullish(),
@@ -216,6 +297,15 @@ EVERY TASK NEEDS
 - taskTitle: keep the given title, lightly tidied.
 - taskDescription: step-by-step instructions someone could follow without asking a question. Name the exact screens, menu items, files or commands. Number the steps "1. ", "2. " and so on. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered as prose and as an email, and the markup shows up literally in both.
 - deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
+- whyThisTask: one or two plain sentences saying why this day exists HERE - what it needs from earlier days, what it makes possible later, and what would go wrong if it were skipped. Write it to be read by someone who thinks this task might be pointless, because that is exactly who will read it. No pep talk, no restating the title.
+- dependsOn: the day numbers whose output this day literally consumes. Only real dependencies - a day that needs yesterday's deployed URL depends on it; a day that is merely "after" it does not. Most days depend on one earlier day or none. Never list a day number higher than this one.
+- proofKind: which family the deliverable belongs to. Exactly one of:
+    REPO      code in a git repository
+    URL       something live on the public web
+    VIDEO     a published video on YouTube or Vimeo
+    DOCUMENT  a written document, pasted or linked
+    HUMAN     none of the above - a call, an email sent, a conversation
+  Choose it from what the deliverable IS, not from what is easiest to check.
 - toolFree + toolFreeUrl: a genuinely free option.
 - toolPaid + toolPaidUrl: a paid option, or null when free is genuinely sufficient.
 - aiRecommended (FREE or PAID) + aiRecommendationReason: one sentence, referencing their stated budget.
@@ -224,17 +314,43 @@ EVERY TASK NEEDS
 - checks: assertions a PROGRAM can test against the proof, with no human or AI judgement. This is the most important field after the deliverable.
 
 CHECKS
-Write the deliverable first, then ask: what could a script confirm about it? Aim for two or three. Use only these, exactly:
-  {"type":"url_resolves"}                            the link is live
-  {"type":"text_present","value":"..."}              this text appears on the page
-  {"type":"html_contains","value":"..."}             this markup appears in the source
-  {"type":"form_present"}                            a form or email input exists
-  {"type":"link_present","value":"stripe.com"}       a link containing this exists
-  {"type":"image_present","value":"..."}             an image exists (value optional)
-  {"type":"github_repo","value":"owner/repo"}        this public repo exists
-  {"type":"min_words","count":150}                   written proof of this length
+Write the deliverable first, choose proofKind, then ask: what could a SCRIPT confirm about it, with no human or AI judgement? Aim for two or three. Use only the checks belonging to the proofKind you chose.
+
+  proofKind REPO
+  {"type":"github_repo","value":"owner/repo"}          this public repo exists
+  {"type":"github_file","value":"src/auth/login.ts"}   this path exists in the default branch
+  {"type":"github_commits_since","value":"SPRINT_START","count":1}
+                                                       at least this many commits since the day opened
+  {"type":"github_pushed_since","value":"SPRINT_START"} pushed to during the sprint
+
+  proofKind URL
+  {"type":"url_resolves"}                              the link is live
+  {"type":"text_present","value":"..."}                this text appears on the page
+  {"type":"html_contains","value":"..."}               this markup appears in the source
+  {"type":"form_present"}                              a form or email input exists
+  {"type":"link_present","value":"stripe.com"}         a link containing this exists
+  {"type":"image_present","value":"..."}               an image exists (value optional)
+  {"type":"published_since","value":"SPRINT_START"}    it declares a publication date in range
+
+  proofKind VIDEO
+  {"type":"video_public"}                              the video exists and anyone can watch it
+  {"type":"video_min_seconds","count":90}              it runs at least this long
+  {"type":"published_since","value":"SPRINT_START"}    published during the sprint
+
+  proofKind DOCUMENT
+  {"type":"section_present","value":"Pricing"}         a heading with this label exists
+  {"type":"min_words","count":300}                     written proof of this length
+  {"type":"url_resolves"}                              only when the document is linked, not pasted
+
+  proofKind HUMAN
+  no checks. Return [].
+
+Write the literal string SPRINT_START for any date; it is substituted with the real one.
 
 Rules that matter:
+- github_file must name a path you actually specified in the description. Do not guess at a file layout the person never agreed to.
+- section_present must quote a heading the description explicitly tells them to write. It matches headings, not passing mentions.
+- video_min_seconds should be a floor that a real attempt clears, not a target. If the day says "a two-minute demo", 60 is the right floor.
 - Only assert what the deliverable ACTUALLY REQUIRES. An assertion the deliverable does not demand rejects honest work.
 - text_present must quote something the person controls and will genuinely put on the page - a product name, a headline you specified in the description. Never a generic word.
 - NEVER let checks change what the day is about. If the honest deliverable is "300 cold emails sent" or "15 calls booked", it has no machine check: return [] and let a human describe it. Bending a sales day into a website day so that it can be checked ruins the plan.
@@ -260,17 +376,59 @@ function safeUrl(value: string | null | undefined): string | null {
   }
 }
 
+/**
+ * Keeps only the checks that belong to the day's proof family, and only the
+ * ones that could be true of it.
+ *
+ * The model reaches for `url_resolves` on a repository day and `min_words` on
+ * a landing page, because both are the checks it has seen most. A check from
+ * the wrong family does not merely fail to help - it rejects honest work for
+ * missing something the deliverable never asked for, which is the single worst
+ * thing this system can do.
+ */
+function checksForFamily(raw: unknown, family: ProofFamily, sprintStart: Date | null): Check[] {
+  const allowed = new Set<string>(FAMILY_CHECKS[family]);
+  const stamped = Array.isArray(raw)
+    ? raw.map((item) => {
+        if (!item || typeof item !== 'object') return item;
+        const check = item as { value?: unknown };
+        // The prompt cannot know the start date, so it writes a placeholder.
+        if (check.value === 'SPRINT_START') {
+          return { ...check, value: (sprintStart ?? new Date()).toISOString() };
+        }
+        return check;
+      })
+    : raw;
+
+  return readChecks(stamped).filter((check) => allowed.has(check.type));
+}
+
 function toGenerated(
   raw: z.infer<typeof taskSchema>,
   index: number,
   total: number,
+  sprintStart: Date | null = null,
 ): GeneratedTask {
+  const dayNumber = index + 1;
+  const family = raw.proofKind as ProofFamily;
+
   return {
-    dayNumber: index + 1,
+    dayNumber,
     phase: phaseForIndex(index, total),
     taskTitle: raw.taskTitle.trim(),
     taskDescription: raw.taskDescription.trim(),
     deliverable: raw.deliverable.trim(),
+    whyThisTask: raw.whyThisTask?.trim() || null,
+    /*
+     * A dependency on a later day, or on itself, is a cycle. Models produce
+     * them regularly - usually by listing the day that depends on THIS one -
+     * and a cycle here would deadlock unlocking permanently, so it is dropped
+     * rather than trusted.
+     */
+    dependsOn: [...new Set(raw.dependsOn.filter((day) => day >= 1 && day < dayNumber))].sort(
+      (a, b) => a - b,
+    ),
+    proofKind: ProofKind[family],
     toolFree: raw.toolFree ?? null,
     toolFreeUrl: safeUrl(raw.toolFreeUrl),
     toolPaid: raw.toolPaid ?? null,
@@ -285,7 +443,7 @@ function toGenerated(
     resources: raw.resources
       .map((r) => ({ ...r, url: safeUrl(r.url) ?? '' }))
       .filter((r) => r.url.length > 0),
-    checks: readChecks(raw.checks),
+    checks: checksForFamily(raw.checks, family, sprintStart),
     estimatedHours: raw.estimatedHours,
   };
 }
@@ -303,6 +461,9 @@ function stubTask(title: string, index: number, total: number, hours: number): G
     toolFreeUrl: null,
     toolPaid: null,
     toolPaidUrl: null,
+    whyThisTask: null,
+    dependsOn: [],
+    proofKind: ProofKind.HUMAN,
     aiRecommended: null,
     aiRecommendationReason: null,
     resources: [],
@@ -350,10 +511,12 @@ export type PlanOutline = {
  * partial outline worth keeping.
  */
 export async function planOutline(input: PlanInput): Promise<PlanOutline | null> {
+  const target = normaliseTarget(input.targetDays);
+
   const outline = await chatJson(
     {
       model: env.summaryModel,
-      system: OUTLINE_SYSTEM,
+      system: outlineSystem(target),
       user: describeInput(input),
       maxTokens: 2_600,
       temperature: 0.4,
@@ -367,12 +530,31 @@ export async function planOutline(input: PlanInput): Promise<PlanOutline | null>
 
   if (!outline) return null;
 
+  /*
+   * The chosen deadline is enforced here, not merely requested in the prompt.
+   *
+   * Models overshoot a stated count routinely - 32 titles for "exactly 30" is
+   * an ordinary result, not a malfunction. Trusting the prompt would mean the
+   * sprint quietly running two days past the date the person agreed to, which
+   * is the one number they will actually remember. Overshoot is truncated;
+   * undershoot is accepted and the sprint is simply that much shorter, because
+   * inventing the missing days here would produce exactly the filler tasks the
+   * two-stage design exists to avoid.
+   */
+  const titles = target ? outline.titles.slice(0, target) : outline.titles;
+
   return {
     // One task per day, so the sprint cannot be shorter than its task count.
-    totalDays: Math.max(outline.totalDays, outline.titles.length),
+    totalDays: target ?? Math.max(outline.totalDays, titles.length),
     rationale: outline.rationale.trim(),
-    titles: outline.titles,
+    titles,
   };
+}
+
+/** Clamps a chosen deadline into the range the planner can actually serve. */
+export function normaliseTarget(days: number | null | undefined): number | null {
+  if (!days || !Number.isFinite(days)) return null;
+  return Math.min(MAX_SPRINT_DAYS, Math.max(MIN_SPRINT_DAYS, Math.round(days)));
 }
 
 /**
@@ -418,6 +600,8 @@ export async function expandRange(
   outline: PlanOutline,
   startIndex: number,
   count: number,
+  /** Substituted into any date-bearing check the model wrote as SPRINT_START. */
+  sprintStart: Date | null = null,
 ): Promise<{ tasks: GeneratedTask[]; degraded: number[] }> {
   const total = outline.titles.length;
   const end = Math.min(startIndex + count, total);
@@ -456,7 +640,7 @@ export async function expandRange(
     const index = startIndex + i;
     const raw = batch?.tasks[i];
     if (raw) {
-      tasks.push(toGenerated(raw, index, total));
+      tasks.push(toGenerated(raw, index, total, sprintStart));
     } else {
       // One bad batch degrades those days, never the whole plan.
       degraded.push(index + 1);
@@ -472,145 +656,6 @@ export const EXPAND_BATCH_SIZE = BATCH_SIZE;
 
 /** Waits out the per-minute token budget between batches. Exported for the same reason. */
 export const pacePlanBatch = pace;
-
-export async function generatePlan(
-  input: PlanInput,
-  onProgress?: (progress: PlanProgress) => void,
-): Promise<GeneratedPlan> {
-  onProgress?.({ stage: 'outline', completed: 0, total: 0 });
-
-  const outline = await chatJson(
-    {
-      model: env.summaryModel,
-      system: OUTLINE_SYSTEM,
-      user: describeInput(input),
-      maxTokens: 2_600,
-      temperature: 0.4,
-      timeoutMs: 90_000,
-    },
-    (value) => {
-      const result = outlineSchema.safeParse(value);
-      return result.success ? result.data : null;
-    },
-  );
-
-  if (!outline) return fallbackPlan(input);
-
-  const titles = outline.titles;
-  const total = titles.length;
-  const defaultHours = input.pace === 'FAST' ? 4 : input.pace === 'MODERATE' ? 3 : 1.5;
-
-  // A compact map of the whole plan, so each batch knows what surrounds it
-  // without being handed every full description.
-  const contours = titles
-    .map((title, i) => `${i + 1}. [${PHASE_LABEL[phaseForIndex(i, total)]}] ${title}`)
-    .join('\n');
-
-  const tasks: GeneratedTask[] = [];
-  const degradedDays: number[] = [];
-
-  // The outline call is itself a large slice of a per-minute token budget, so
-  // the first batch has to wait too. Without this the opening days of every
-  // plan come back as stubs, which is the worst possible place to degrade.
-  await pace();
-
-  for (let start = 0; start < total; start += BATCH_SIZE) {
-    const end = Math.min(start + BATCH_SIZE, total);
-    const window = titles.slice(start, end);
-
-    onProgress?.({ stage: 'expanding', completed: start, total });
-
-    const batch = await chatJson(
-      {
-        model: env.summaryModel,
-        system: EXPAND_SYSTEM,
-        user: [
-          describeInput(input),
-          `\nSPRINT LENGTH: ${outline.totalDays} days, ${total} tasks.`,
-          `\nFULL OUTLINE FOR CONTEXT:\n${contours}`,
-          `\nWRITE ONLY DAYS ${start + 1} TO ${end}, IN ORDER:`,
-          window.map((t, i) => `${start + i + 1}. ${t}`).join('\n'),
-        ].join('\n'),
-        maxTokens: 3_200,
-        temperature: 0.4,
-        timeoutMs: 90_000,
-      },
-      (value) => {
-        const result = batchSchema.safeParse(value);
-        return result.success ? result.data : null;
-      },
-    );
-
-    for (let i = 0; i < window.length; i += 1) {
-      const index = start + i;
-      const raw = batch?.tasks[i];
-      if (raw) {
-        tasks.push(toGenerated(raw, index, total));
-      } else {
-        // One bad batch degrades those days, never the whole plan.
-        degradedDays.push(index + 1);
-        tasks.push(stubTask(window[i]!, index, total, defaultHours));
-      }
-    }
-
-    if (end < total) await pace();
-  }
-
-  // ---- Repair pass -------------------------------------------------------
-  // A single 429 should not leave a permanent hole in someone's plan. Retry
-  // the failed windows once, now that the token budget has recovered.
-  if (degradedDays.length > 0) {
-    const stillDegraded: number[] = [];
-
-    for (let i = 0; i < degradedDays.length; i += BATCH_SIZE) {
-      const days = degradedDays.slice(i, i + BATCH_SIZE);
-      onProgress?.({ stage: 'repairing', completed: total - degradedDays.length + i, total });
-      await pace();
-
-      const batch = await chatJson(
-        {
-          model: env.summaryModel,
-          system: EXPAND_SYSTEM,
-          user: [
-            describeInput(input),
-            `\nSPRINT LENGTH: ${outline.totalDays} days, ${total} tasks.`,
-            `\nFULL OUTLINE FOR CONTEXT:\n${contours}`,
-            '\nWRITE ONLY THESE DAYS, IN ORDER:',
-            days.map((day) => `${day}. ${titles[day - 1]}`).join('\n'),
-          ].join('\n'),
-          maxTokens: 3_200,
-          temperature: 0.4,
-          timeoutMs: 90_000,
-        },
-        (value) => {
-          const result = batchSchema.safeParse(value);
-          return result.success ? result.data : null;
-        },
-      );
-
-      days.forEach((day, offset) => {
-        const raw = batch?.tasks[offset];
-        if (raw) tasks[day - 1] = toGenerated(raw, day - 1, total);
-        else stillDegraded.push(day);
-      });
-    }
-
-    degradedDays.length = 0;
-    degradedDays.push(...stillDegraded);
-  }
-
-  onProgress?.({ stage: 'done', completed: total, total });
-
-  return {
-    // One task per day, so the sprint cannot be shorter than its task count.
-    totalDays: Math.max(outline.totalDays, total),
-    totalTasks: total,
-    rationale: outline.rationale.trim(),
-    tasks,
-    source: degradedDays.length === 0 ? 'model' : 'partial',
-    degradedDays,
-  };
-}
 
 // ---------------------------------------------------------------------------
 // Fallback

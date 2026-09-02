@@ -7,7 +7,9 @@ import { zonedParts, zonedTimeToUtc, formatMinuteLabel } from '@/lib/time';
 import { assignToCohort } from '@/lib/cohort';
 import { sendEmail } from '@/lib/email/client';
 import { sprintLaunchedEmail } from '@/lib/email/templates';
-import { env, SPRINT_LENGTH_DAYS } from '@/lib/env';
+import { env } from '@/lib/env';
+import { invitePartner } from '@/lib/partner';
+import { MIN_SPRINT_DAYS } from '@/lib/phases';
 import { track } from '@/lib/analytics';
 import { randomToken } from '@/lib/crypto';
 
@@ -39,10 +41,15 @@ export const POST = handler(async (req) => {
   });
   if (!draft) return fail(404, 'not_found', 'There is no sprint being set up.');
 
-  const charity = await prisma.antiCharity.findFirst({
-    where: { id: data.antiCharityId, isActive: true },
-  });
-  if (!charity) return fail(400, 'invalid_input', 'That organisation is no longer on the list.');
+  // Only validated when one was actually sent. A free sprint does not need it,
+  // and requiring it was blocking every launch on a choice that changes
+  // nothing until paid sprints exist.
+  const charity = data.antiCharityId
+    ? await prisma.antiCharity.findFirst({ where: { id: data.antiCharityId, isActive: true } })
+    : null;
+  if (data.antiCharityId && !charity) {
+    return fail(400, 'invalid_input', 'That organisation is no longer on the list.');
+  }
 
   // ---- Schedule -----------------------------------------------------------
   // Day 1 is the first day that actually receives a check-in, so the day count
@@ -68,8 +75,18 @@ export const POST = handler(async (req) => {
     );
   }
 
+  /*
+   * The end date, from the deadline they actually chose.
+   *
+   * This used to be a fixed thirty days regardless of anything, so a sprint
+   * launched with a fourteen-day target announced a date sixteen days past its
+   * own last task in the launch email - the very first thing it ever told
+   * them. The plan corrects this once the outline lands, but the correction
+   * arrives after the email, and the number they remember is the first one.
+   */
+  const plannedDays = draft.targetDays ?? MIN_SPRINT_DAYS;
   const lastDayParts = zonedParts(
-    new Date(startDate.getTime() + (SPRINT_LENGTH_DAYS - 1) * 86_400_000),
+    new Date(startDate.getTime() + (plannedDays - 1) * 86_400_000),
     data.timezone,
   );
   const endDate = zonedTimeToUtc(
@@ -100,7 +117,7 @@ export const POST = handler(async (req) => {
       timezone: data.timezone,
       checkinMinute: data.checkinMinute,
       intensityLevel: data.intensityLevel,
-      antiCharityId: charity.id,
+      antiCharityId: charity?.id ?? null,
       status: SprintStatus.ACTIVE,
       setupStep: 5,
       startDate,
@@ -114,7 +131,7 @@ export const POST = handler(async (req) => {
     where: { id: user.id },
     data: {
       timezone: data.timezone,
-      antiCharityId: charity.id,
+      ...(charity ? { antiCharityId: charity.id } : {}),
       ...(data.displayName ? { displayName: data.displayName } : {}),
       lastActiveAt: new Date(),
     },
@@ -127,6 +144,23 @@ export const POST = handler(async (req) => {
       where: { id: sprint.ideaLibraryId },
       data: { attemptCount: { increment: 1 } },
     });
+  }
+
+  /*
+   * The accountability partner, invited before the launch email goes out.
+   *
+   * Deliberately not fatal. Somebody who mistyped their friend's address has
+   * still started a sprint, and refusing to launch over a bounced invite would
+   * throw away the whole setup. The sprint runs; the invite can be re-sent.
+   */
+  if (data.intensityLevel === IntensityLevel.ACCOUNTABLE && data.partnerEmail) {
+    await invitePartner({
+      sprintId: sprint.id,
+      email: data.partnerEmail,
+      sprinterName: user.displayName ?? data.displayName ?? 'Someone you know',
+      commitment: sprint.commitment,
+      totalDays: plannedDays,
+    }).catch(() => null);
   }
 
   const firstCheckinLabel = describeFirstCheckin(startDate, now, data.timezone, data.checkinMinute);
@@ -144,6 +178,34 @@ export const POST = handler(async (req) => {
     userId: user.id,
     sprintId: sprint.id,
     transactional: true,
+  });
+
+  /*
+   * Two of the six north-star events, both fired here because this is the
+   * moment they are both true: an idea has been committed to, and a sprint has
+   * started. Everything the product is judged on is the ratio between these
+   * and `sprint_completed` further down the line.
+   */
+  await track('idea_committed', {
+    userId: user.id,
+    sprintId: sprint.id,
+    props: {
+      ideaLibraryId: sprint.ideaLibraryId,
+      ownIdea: !sprint.ideaLibraryId,
+      seriousness: draft.seriousness,
+      targetDays: draft.targetDays,
+    },
+  });
+
+  await track('sprint_started', {
+    userId: user.id,
+    sprintId: sprint.id,
+    props: {
+      intensity: data.intensityLevel,
+      schedule: data.scheduleType,
+      targetDays: draft.targetDays,
+      dailyMinutes: draft.dailyMinutes,
+    },
   });
 
   await track('l2_sprint_launched', {

@@ -33,19 +33,44 @@ export type WizardDraft = {
   customDays: number[];
   timezone: string;
   checkinMinute: number;
-  intensityLevel: 'PRIVATE' | 'COHORT' | 'PUBLIC';
+  intensityLevel: 'PRIVATE' | 'ACCOUNTABLE' | 'PUBLIC';
   displayName: string;
+  /** Only asked for on a paid sprint, which does not exist yet. */
   antiCharityId: string | null;
   setupStep: number;
+  /** Set when onboarding already answered the commitment question. */
+  fromOnboarding: boolean;
+  /** The deadline chosen in onboarding, shown on review. */
+  targetDays: number | null;
+  /** Emailed to the partner in Accountable mode. */
+  partnerEmail: string;
 };
 
-const STEPS = [
-  'Your commitment',
-  'Check-in style',
-  'Who sees it',
-  'Anti-charity',
-  'Review',
-] as const;
+/**
+ * The steps, and the two that are conditional.
+ *
+ * Step 1 is skipped when onboarding already asked what they are building -
+ * asking the same question twice, four screens apart, is the single most
+ * common way a funnel reads as unfinished.
+ *
+ * Step 4 is skipped always, for now. It picks an anti-charity for a deposit
+ * that cannot be taken: paid sprints do not exist, and the hosting plan this
+ * runs on forbids them. A required question whose own hint says it does
+ * nothing is worse than no question - it teaches people that the form is
+ * padding, right before the screen where the answers start to matter.
+ */
+const STEP_TITLES: Record<number, string> = {
+  1: 'Your commitment',
+  2: 'Check-in style',
+  3: 'Who sees it',
+  4: 'Anti-charity',
+  5: 'Review',
+};
+
+/** Good enough to catch a typo before an invite is sent to nobody. */
+function isEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+}
 
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -61,7 +86,26 @@ export function SetupWizard({
   antiCharities: AntiCharityOption[];
 }) {
   const router = useRouter();
-  const [step, setStep] = React.useState(Math.min(Math.max(draft.setupStep, 1), 5));
+
+  /*
+   * Which steps this person actually sees, in order. Every navigation goes
+   * through this list rather than through step + 1, so a skipped step cannot
+   * be reached by the Back button, by the indicator, or by a resumed draft
+   * whose stored setupStep points at it.
+   */
+  const visible = React.useMemo(() => {
+    const steps = [1, 2, 3, 5];
+    return draft.fromOnboarding ? steps.filter((n) => n !== 1) : steps;
+  }, [draft.fromOnboarding]);
+
+  const [step, setStep] = React.useState(
+    visible.includes(draft.setupStep) ? draft.setupStep : visible[0]!,
+  );
+
+  const position = visible.indexOf(step);
+  const isLast = step === visible[visible.length - 1];
+  const previous = position > 0 ? visible[position - 1]! : null;
+  const nextStep = position < visible.length - 1 ? visible[position + 1]! : null;
   const [state, setState] = React.useState<WizardDraft>(draft);
   const [saving, setSaving] = React.useState(false);
   const [launching, setLaunching] = React.useState(false);
@@ -148,11 +192,13 @@ export function SetupWizard({
     if (current === 2 && state.scheduleType === 'CUSTOM' && state.customDays.length === 0) {
       return 'Pick at least one day.';
     }
-    if (current === 3 && state.intensityLevel === 'PUBLIC' && !state.displayName.trim()) {
-      return 'A public sprint needs a display name.';
-    }
-    if (current === 4 && !state.antiCharityId) {
-      return 'Pick one from the list.';
+    if (current === 3) {
+      if (state.intensityLevel === 'PUBLIC' && !state.displayName.trim()) {
+        return 'A public sprint needs a display name.';
+      }
+      if (state.intensityLevel === 'ACCOUNTABLE' && !isEmail(state.partnerEmail)) {
+        return 'Accountable mode needs one email address to send the invite to.';
+      }
     }
     return null;
   }
@@ -163,7 +209,7 @@ export function SetupWizard({
       setError(problem);
       return;
     }
-    goTo(step + 1);
+    if (nextStep !== null) goTo(nextStep);
   }
 
   async function requestRewrite() {
@@ -187,7 +233,7 @@ export function SetupWizard({
   }
 
   async function launch() {
-    for (let i = 1; i <= 4; i += 1) {
+    for (const i of visible) {
       const problem = validateStep(i);
       if (problem) {
         setError(problem);
@@ -210,7 +256,11 @@ export function SetupWizard({
           checkinMinute: state.checkinMinute,
           intensityLevel: state.intensityLevel,
           displayName: state.displayName.trim() || undefined,
-          antiCharityId: state.antiCharityId,
+          antiCharityId: state.antiCharityId ?? undefined,
+          partnerEmail:
+            state.intensityLevel === 'ACCOUNTABLE'
+              ? state.partnerEmail.trim().toLowerCase()
+              : undefined,
         }),
       });
       const data = await response.json();
@@ -230,7 +280,11 @@ export function SetupWizard({
 
   return (
     <div>
-      <StepIndicator step={step} onSelect={(n) => n < step && goTo(n)} />
+      <StepIndicator
+        step={step}
+        visible={visible}
+        onSelect={(n) => visible.indexOf(n) < position && goTo(n)}
+      />
 
       <AnimatePresence mode="wait">
         <motion.div
@@ -309,7 +363,7 @@ export function SetupWizard({
           {step === 2 && (
             <StepShell
               title="When should the check-in arrive?"
-              hint="One question a day, by email, at a time you pick. You can reply straight to it."
+              hint="One task a day, by email, at a time you pick. The whole task is in the email — you only open the site to submit proof."
             >
               <div className="grid gap-2.5">
                 {(
@@ -428,10 +482,10 @@ export function SetupWizard({
                   body="Only you. Your check-ins and your coach's replies are never shown to anyone else."
                 />
                 <OptionCard
-                  selected={state.intensityLevel === 'COHORT'}
-                  onClick={() => update({ intensityLevel: 'COHORT' })}
-                  title="Cohort"
-                  body="Shared with up to nine other people who start the same week. First names only. They can react, but they cannot comment or give advice."
+                  selected={state.intensityLevel === 'ACCOUNTABLE'}
+                  onClick={() => update({ intensityLevel: 'ACCOUNTABLE' })}
+                  title="Accountable"
+                  body="One person you name gets a link showing which day you are on, how much is done, and how many days you missed. They never see the plan, your proof, or anything you write."
                 />
                 <OptionCard
                   selected={state.intensityLevel === 'PUBLIC'}
@@ -440,6 +494,34 @@ export function SetupWizard({
                   body="Posted to a page on this site that anyone can read. Nothing is posted to social media unless you do it yourself."
                 />
               </div>
+
+              <AnimatePresence>
+                {state.intensityLevel === 'ACCOUNTABLE' && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pt-5">
+                      <Label htmlFor="partnerEmail" className="mb-2 block">
+                        Who should watch?
+                      </Label>
+                      <Input
+                        id="partnerEmail"
+                        type="email"
+                        value={state.partnerEmail}
+                        onChange={(e) => update({ partnerEmail: e.target.value.slice(0, 160) })}
+                        placeholder="a friend or mentor's email"
+                      />
+                      <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
+                        They get one invite and a read-only link. We never email them again
+                        unless you finish or stop, and they cannot message you through us.
+                      </p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <AnimatePresence>
                 {state.intensityLevel === 'PUBLIC' && (
@@ -521,13 +603,13 @@ export function SetupWizard({
                 <ReviewRow label="Visibility" onEdit={() => goTo(3)}>
                   {state.intensityLevel === 'PRIVATE'
                     ? 'Private — only you'
-                    : state.intensityLevel === 'COHORT'
-                      ? 'Cohort — up to nine others who start this week'
+                    : state.intensityLevel === 'ACCOUNTABLE'
+                      ? `Accountable — ${state.partnerEmail || 'one person'} can see your progress`
                       : `Public — as ${state.displayName || 'your display name'}`}
                 </ReviewRow>
-                <ReviewRow label="Anti-charity" onEdit={() => goTo(4)}>
-                  {selectedCharity?.name ?? 'Not chosen'}
-                </ReviewRow>
+                {state.targetDays !== null && (
+                  <ReviewRow label="Deadline">{state.targetDays} days from your first check-in</ReviewRow>
+                )}
               </dl>
 
               <div className="mt-8">
@@ -550,10 +632,10 @@ export function SetupWizard({
         </p>
       )}
 
-      {step < 5 && (
+      {!isLast && (
         <div className="mt-10 flex items-center justify-between">
-          {step > 1 ? (
-            <Button variant="quiet" onClick={() => goTo(step - 1)}>
+          {previous !== null ? (
+            <Button variant="quiet" onClick={() => goTo(previous)}>
               <ArrowLeft />
               Back
             </Button>
@@ -580,12 +662,22 @@ export function SetupWizard({
   );
 }
 
-function StepIndicator({ step, onSelect }: { step: number; onSelect: (n: number) => void }) {
+function StepIndicator({
+  step,
+  visible,
+  onSelect,
+}: {
+  step: number;
+  visible: number[];
+  onSelect: (n: number) => void;
+}) {
+  const position = visible.indexOf(step);
+
   return (
     <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
-      {STEPS.map((label, index) => {
-        const n = index + 1;
-        const done = n < step;
+      {visible.map((n, index) => {
+        const label = STEP_TITLES[n]!;
+        const done = index < position;
         const current = n === step;
         return (
           <li key={label} className="flex items-center gap-2">
@@ -608,11 +700,11 @@ function StepIndicator({ step, onSelect }: { step: number; onSelect: (n: number)
                   !done && !current && 'border-border',
                 )}
               >
-                {done ? <Check className="h-3 w-3" strokeWidth={3} /> : n}
+                {done ? <Check className="h-3 w-3" strokeWidth={3} /> : index + 1}
               </span>
               <span className="hidden sm:inline">{label}</span>
             </button>
-            {n < STEPS.length && <span className="h-px w-4 bg-border" aria-hidden />}
+            {index < visible.length - 1 && <span className="h-px w-4 bg-border" aria-hidden />}
           </li>
         );
       })}
@@ -647,7 +739,8 @@ function ReviewRow({
 }: {
   label: string;
   children: React.ReactNode;
-  onEdit: () => void;
+  /** Omitted for rows that were settled in onboarding and are not editable here. */
+  onEdit?: () => void;
 }) {
   return (
     <div className="flex items-start justify-between gap-6 p-4">
@@ -657,13 +750,15 @@ function ReviewRow({
         </dt>
         <dd className="mt-1 text-[0.9375rem] leading-relaxed">{children}</dd>
       </div>
-      <button
-        type="button"
-        onClick={onEdit}
-        className="shrink-0 text-[0.8125rem] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground"
-      >
-        Edit
-      </button>
+      {onEdit && (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="shrink-0 text-[0.8125rem] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground"
+        >
+          Edit
+        </button>
+      )}
     </div>
   );
 }

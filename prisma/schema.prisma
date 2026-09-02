@@ -11,7 +11,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   // Pooled at runtime: a serverless app opens and drops connections constantly,
   // and Postgres runs out of slots long before it runs out of capacity.
   url       = env("DATABASE_URL")
@@ -41,8 +41,50 @@ enum SprintStatus {
 
 enum IntensityLevel {
   PRIVATE
+  /// Superseded by ACCOUNTABLE. Kept so existing rows still read.
   COHORT
+  /// One named person, invited by the sprinter, sees progress and nothing else.
+  ACCOUNTABLE
   PUBLIC
+}
+
+/// How much of themselves the sprinter says they are putting in. Asked once,
+/// in onboarding, and used to set duration, strictness and tone - never to
+/// judge them.
+enum Seriousness {
+  EXPLORING
+  WANT_IT
+  COMMITTED
+}
+
+/// What kind of thing the deliverable IS. Decides which verification family
+/// runs, because "a repo exists" and "a video is public" are not the same
+/// question and cannot share one checker.
+enum ProofKind {
+  REPO
+  URL
+  VIDEO
+  DOCUMENT
+  HUMAN
+}
+
+/// Why a sprint stalled: a category plus the sprinter's own words. The
+/// category is what lets the plan adapt; the words are what make the reply
+/// worth reading.
+enum StallReason {
+  TOO_DIFFICULT
+  NOT_ENOUGH_TIME
+  WRONG_TASK
+  IDEA_CHANGED
+  EXTERNAL_BLOCKER
+  LOST_MOTIVATION
+}
+
+enum PartnerStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+  REVOKED
 }
 
 enum ScheduleType {
@@ -230,8 +272,8 @@ enum ModerationState {
 // ---------------------------------------------------------------------------
 
 model User {
-  id               String    @id @default(uuid())
-  email            String    @unique
+  id               String         @id @default(uuid())
+  email            String         @unique
   /// Only ever set for L3. L2 is passwordless.
   passwordHash     String?
   /// Anonymous L1 session that converted, for funnel attribution.
@@ -254,13 +296,13 @@ model User {
   problemFocus  String?
   preferredPace Pace?
 
-  timezone        String   @default("UTC")
+  timezone        String    @default("UTC")
   /// Bumped to invalidate every session cookie already issued.
-  sessionEpoch    Int      @default(1)
-  marketingOptOut Boolean  @default(false)
+  sessionEpoch    Int       @default(1)
+  marketingOptOut Boolean   @default(false)
   bannedAt        DateTime?
-  createdAt       DateTime @default(now())
-  lastActiveAt    DateTime @default(now())
+  createdAt       DateTime  @default(now())
+  lastActiveAt    DateTime  @default(now())
 
   antiCharity       AntiCharity?         @relation(fields: [antiCharityId], references: [id])
   sprints           Sprint[]
@@ -340,13 +382,13 @@ model IdeaLibrary {
 
 /// Anonymised, aggregated reasons shown on the idea card. Never attributable.
 model QuitReason {
-  id            String   @id @default(uuid())
-  ideaId        String
-  reason        String
+  id           String   @id @default(uuid())
+  ideaId       String
+  reason       String
   /// Bucketed label used for the "Lost motivation (3)" rollup.
-  category      String?
-  isAnonymized  Boolean  @default(true)
-  createdAt     DateTime @default(now())
+  category     String?
+  isAnonymized Boolean  @default(true)
+  createdAt    DateTime @default(now())
 
   idea IdeaLibrary @relation(fields: [ideaId], references: [id], onDelete: Cascade)
 
@@ -386,9 +428,26 @@ model L1Score {
   riskScore    Int
   totalScore   Int
 
+  // ---- Commitment score (v2) ----
+  //
+  // The five dimensions above are about the idea. These five are about whether
+  // THIS person finishes THIS thing, which is what decides where day one
+  // should point. Nullable: rows scored before v2 have none.
+  demandScore      Int?
+  feasibilityScore Int?
+  timeScore        Int?
+  evidenceScore    Int?
+  motivationScore  Int?
+  /// 0-100. Not a grade - the input to what the first deliverables should be.
+  confidence       Int?
+  /// The single largest thing nobody knows yet, named plainly.
+  biggestUnknown   String?
+  /// The day-one deliverable that would shrink that unknown fastest.
+  firstMove        String?
+
   interpretation String
   /// Populated when any dimension lands below 4.
-  warnings       Json    @default("[]")
+  warnings       Json   @default("[]")
   /// Experience level and hours, asked before scoring a library idea.
   followUp       Json?
 
@@ -425,6 +484,23 @@ model Sprint {
 
   /// Which wizard step to resume on.
   setupStep Int @default(1)
+
+  // ---- Onboarding answers (v2) ----
+  /// Stated commitment level. Feeds duration, strictness and tone.
+  seriousness  Seriousness @default(WANT_IT)
+  /// Minutes a day the sprinter says they realistically have. The planner is
+  /// held to this: a day it cannot fit inside this budget is a bad day.
+  dailyMinutes Int?
+  /// The deadline THEY chose, before any plan existed. The planner fits the
+  /// work to this rather than picking its own number.
+  targetDays   Int?
+
+  // ---- Adaptation ----
+  /// Set when a stall diagnosis rewrites the remaining days.
+  restructuredAt   DateTime?
+  restructureCount Int          @default(0)
+  stallReason      StallReason?
+  stallNote        String?
 
   totalDuration Int   @default(0)
   currentDay    Int   @default(0)
@@ -473,14 +549,15 @@ model Sprint {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  idea          IdeaLibrary?       @relation(fields: [ideaLibraryId], references: [id])
-  cohort        Cohort?            @relation(fields: [cohortId], references: [id])
-  antiCharity   AntiCharity?       @relation(fields: [antiCharityId], references: [id])
-  witness       User?              @relation("SprintWitness", fields: [witnessId], references: [id])
-  appealWitness User?              @relation("SprintAppealWitness", fields: [appealWitnessId], references: [id])
+  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  idea          IdeaLibrary?            @relation(fields: [ideaLibraryId], references: [id])
+  cohort        Cohort?                 @relation(fields: [cohortId], references: [id])
+  antiCharity   AntiCharity?            @relation(fields: [antiCharityId], references: [id])
+  witness       User?                   @relation("SprintWitness", fields: [witnessId], references: [id])
+  appealWitness User?                   @relation("SprintAppealWitness", fields: [appealWitnessId], references: [id])
   plan          ExecutionPlan?
   tasks         ExecutionTask[]
+  partners      AccountabilityPartner[]
   skipRequests  SkipRequest[]
   badges        Badge[]
   wallEntry     WallOfQuitters?
@@ -531,6 +608,26 @@ model ExecutionTask {
   aiRecommended          ToolChoice?
   aiRecommendationReason String?
 
+  /**
+   * Why this day exists, in one or two sentences: what it depends on, what it
+   * unblocks, and what breaks later if it is dropped. Someone following a plan
+   * they cannot interrogate is following orders.
+   */
+  whyThisTask String?
+
+  /**
+   * Day numbers that must be done before this one makes sense. Real ordering,
+   * not decoration: deferring a day drags everything that depends on it, and a
+   * day whose dependencies are unmet cannot be pulled forward over them.
+   */
+  dependsOn Int[] @default([])
+
+  /// Times this day has been pushed later. Deferring is allowed; hiding is not.
+  deferCount Int @default(0)
+
+  /// Which verification family applies. Decides the checks, not the strictness.
+  proofKind ProofKind @default(HUMAN)
+
   /// [{ title, url, description }]
   resources      Json  @default("[]")
   /**
@@ -559,14 +656,18 @@ model ExecutionTask {
   /// AI help text is appended here so it stays on the task permanently.
   helpNotes Json @default("[]")
 
+  /// [{ askedAt, question, answer, verdict }] - challenges to the task itself,
+  /// kept on the record rather than lost with a dismissed modal.
+  questions Json @default("[]")
+
   /// Local-time instant the task is due. Precomputed so the sweeper is cheap.
   dueAt       DateTime?
   completedAt DateTime?
   missedAt    DateTime?
   createdAt   DateTime  @default(now())
 
-  plan   ExecutionPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
-  sprint Sprint          @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  plan   ExecutionPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  sprint Sprint            @relation(fields: [sprintId], references: [id], onDelete: Cascade)
   proofs ProofSubmission[]
   stuck  StuckDay[]
   skips  SkipRequest[]
@@ -577,20 +678,20 @@ model ExecutionTask {
 }
 
 model ProofSubmission {
-  id       String @id @default(uuid())
-  taskId   String
-  userId   String
+  id     String @id @default(uuid())
+  taskId String
+  userId String
 
   proofType    ProofType
   proofContent String?
   storageUrl   String?
 
-  status         ProofStatus   @default(PENDING_REVIEW)
+  status         ProofStatus     @default(PENDING_REVIEW)
   verdict        ProofVerdict?
   reviewNote     String?
-  isResubmission Boolean       @default(false)
+  isResubmission Boolean         @default(false)
   moderation     ModerationState @default(APPROVED)
-  createdAt      DateTime      @default(now())
+  createdAt      DateTime        @default(now())
 
   task ExecutionTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -628,9 +729,9 @@ model StuckDay {
 
   blockDescription String
   aiHelpProvided   String
-  resolved         Boolean  @default(false)
+  resolved         Boolean         @default(false)
   moderation       ModerationState @default(APPROVED)
-  createdAt        DateTime @default(now())
+  createdAt        DateTime        @default(now())
 
   task ExecutionTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
   user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -657,19 +758,74 @@ model WallOfQuitters {
   totalDays   Int
   quitReason  String
   quitCount   Int
+  /// Bucketed blocker, so the wall reads as a map rather than a list.
+  blockerTag  String?
+  /// Whether they want to hear from people who have been past this point.
+  helpWanted  Boolean         @default(false)
   /// False for PRIVATE sprints and after an anonymisation request.
-  isVisible   Boolean   @default(true)
-  anonymized  Boolean   @default(false)
+  isVisible   Boolean         @default(true)
+  anonymized  Boolean         @default(false)
   /// Set when the quit is undone inside the window, or a comeback lands.
   undoneAt    DateTime?
   cameBackAt  DateTime?
   moderation  ModerationState @default(APPROVED)
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime        @default(now())
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sprint Sprint @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sprint Sprint      @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  offers WallOffer[]
 
   @@index([isVisible, createdAt])
+}
+
+/**
+ * Someone offering to help with a wall entry.
+ * Deliberately not a message thread and deliberately not an introduction. The
+ * offer is relayed to the entry's owner by email; neither side ever sees the
+ * other's address, and nothing is published back onto the wall. Opening a
+ * direct channel between a stranger and somebody who has just publicly failed
+ * is precisely the thing this product should not build.
+ */
+model WallOffer {
+  id         String          @id @default(uuid())
+  entryId    String
+  /// Null when the sender was not signed in.
+  fromUserId String?
+  /// What they can actually help with, in their own words.
+  message    String
+  /// Hashed, so a repeat sender is rate limited without storing who they are.
+  senderHash String
+  relayedAt  DateTime?
+  moderation ModerationState @default(PENDING)
+  createdAt  DateTime        @default(now())
+
+  entry WallOfQuitters @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId, createdAt])
+  @@index([moderation])
+}
+
+/**
+ * Accountable mode: one named person, invited by email.
+ * They get a signed read-only link showing current day, completion and misses.
+ * They never see the plan, the proof, or anything the sprinter wrote.
+ */
+model AccountabilityPartner {
+  id           String        @id @default(uuid())
+  sprintId     String
+  email        String
+  name         String?
+  /// SHA-256 of the view token. The raw value only exists in the invite email.
+  tokenHash    String        @unique
+  status       PartnerStatus @default(INVITED)
+  invitedAt    DateTime      @default(now())
+  respondedAt  DateTime?
+  lastViewedAt DateTime?
+
+  sprint Sprint @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+
+  @@unique([sprintId, email])
+  @@index([sprintId])
 }
 
 model QuitUndo {

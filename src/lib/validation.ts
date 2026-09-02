@@ -46,7 +46,15 @@ export const sprintSetupSchema = z
     checkinMinute: z.number().int().min(0).max(1439),
     intensityLevel: z.nativeEnum(IntensityLevel),
     displayName: z.string().trim().min(1).max(60).optional(),
-    antiCharityId: z.string().uuid(),
+    /*
+     * Optional now. It only ever mattered for a paid sprint, which does not
+     * exist - so a free sprint was being blocked on choosing a destination for
+     * money that never moves. It is still accepted, because the column and the
+     * upgrade path are both real.
+     */
+    antiCharityId: z.string().uuid().optional(),
+    /** Required by the refine below when the mode is ACCOUNTABLE. */
+    partnerEmail: z.string().trim().toLowerCase().email().max(160).optional(),
   })
   .refine(
     (value) => value.scheduleType !== ScheduleType.CUSTOM || value.customDays.length > 0,
@@ -55,6 +63,10 @@ export const sprintSetupSchema = z
   .refine(
     (value) => value.intensityLevel !== IntensityLevel.PUBLIC || Boolean(value.displayName),
     { message: 'Public sprints need a display name.', path: ['displayName'] },
+  )
+  .refine(
+    (value) => value.intensityLevel !== IntensityLevel.ACCOUNTABLE || Boolean(value.partnerEmail),
+    { message: 'Accountable mode needs one person to invite.', path: ['partnerEmail'] },
   );
 
 /**

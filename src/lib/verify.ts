@@ -53,8 +53,57 @@ export type Check =
   | { type: 'github_repo'; value: string }
   /** That repository has been pushed to since the sprint started. */
   | { type: 'github_pushed_since'; value: string }
+  /** A file exists in the repository's default branch, at this path. */
+  | { type: 'github_file'; value: string }
+  /** At least `count` commits landed on or after `value` (an ISO date). */
+  | { type: 'github_commits_since'; value: string; count?: number }
+  /** A video URL resolves to a real, publicly viewable video. */
+  | { type: 'video_public' }
+  /** That video runs at least this many seconds. */
+  | { type: 'video_min_seconds'; count: number }
+  /** The page or video declares a publication date on or after this one. */
+  | { type: 'published_since'; value: string }
+  /** A heading with this text exists, in the page or in the submitted text. */
+  | { type: 'section_present'; value: string }
   /** Written proof of at least this many words. Needs no network. */
   | { type: 'min_words'; count: number };
+
+/**
+ * Which family of checks a day's deliverable belongs to.
+ *
+ * The families are not strictness levels - a repo day is not held to a higher
+ * standard than a video day. They decide WHICH question is being asked, which
+ * is a different axis entirely from how hard the answer is marked. Mixing the
+ * two is what produced a single `url_resolves` check standing in for
+ * "published a demo video".
+ */
+export type ProofFamily = 'REPO' | 'URL' | 'VIDEO' | 'DOCUMENT' | 'HUMAN';
+
+/** The checks each family is allowed to use, for prompting and for validation. */
+export const FAMILY_CHECKS: Record<ProofFamily, Check['type'][]> = {
+  REPO: ['github_repo', 'github_pushed_since', 'github_file', 'github_commits_since'],
+  URL: ['url_resolves', 'text_present', 'html_contains', 'form_present', 'link_present', 'image_present', 'published_since'],
+  VIDEO: ['video_public', 'video_min_seconds', 'published_since'],
+  DOCUMENT: ['min_words', 'section_present', 'text_present', 'url_resolves'],
+  HUMAN: [],
+};
+
+export const FAMILY_LABEL: Record<ProofFamily, string> = {
+  REPO: 'Code',
+  URL: 'Something live on the web',
+  VIDEO: 'A published video',
+  DOCUMENT: 'A written document',
+  HUMAN: 'Read by your coach',
+};
+
+/** What to ask for, in the submission box, per family. */
+export const FAMILY_PROMPT: Record<ProofFamily, string> = {
+  REPO: 'Paste the repository URL.',
+  URL: 'Paste the live URL.',
+  VIDEO: 'Paste the video URL.',
+  DOCUMENT: 'Paste the document, or a link to it.',
+  HUMAN: 'Describe what you did, and link anything that shows it.',
+};
 
 export type CheckOutcome = 'pass' | 'fail' | 'inconclusive';
 
@@ -239,13 +288,48 @@ function looksClientRendered(fetched: Fetched): boolean {
 
 const GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 
+/** Checks that can be answered without fetching anything. */
+const OFFLINE_CHECKS = new Set<Check['type']>(['min_words']);
+
+/**
+ * Checks that read prose, and can therefore read the submitted text when no
+ * link was given. A customer-interview report pasted into the box is a real
+ * deliverable; refusing to look at it because there is no URL would send every
+ * document day to the model for no reason.
+ */
+const PROSE_CHECKS = new Set<Check['type']>(['text_present', 'section_present']);
+
+function needsNetwork(type: Check['type']): boolean {
+  return !OFFLINE_CHECKS.has(type);
+}
+
 async function runOne(
   check: Check,
   context: { url: string | null; page: Fetched | null; text: string },
 ): Promise<CheckResult> {
   const { url, page } = context;
 
-  const needsPage = check.type !== 'min_words' && !check.type.startsWith('github_');
+  // Prose checks fall back to the submitted text, so they only need a page
+  // when there is no text to read either.
+  if (PROSE_CHECKS.has(check.type) && !url && context.text.trim().length > 0) {
+    const value = (check as { value: string }).value;
+    const found =
+      check.type === 'section_present'
+        ? hasHeading(context.text, value)
+        : context.text.toLowerCase().includes(value.toLowerCase());
+    return {
+      check,
+      outcome: found ? 'pass' : 'fail',
+      detail: found
+        ? `Found "${value}" in what you wrote.`
+        : `Could not find "${value}" in what you wrote.`,
+    };
+  }
+
+  const needsPage =
+    needsNetwork(check.type) &&
+    !check.type.startsWith('github_') &&
+    !check.type.startsWith('video_');
   if (needsPage && !url) {
     return { check, outcome: 'inconclusive', detail: 'No link was submitted, so this could not be checked.' };
   }
@@ -375,6 +459,162 @@ async function runOne(
       };
     }
 
+    /*
+     * A named file exists in the default branch.
+     *
+     * "Push working authentication" is not checkable; "src/auth exists and the
+     * repo has commits from this week" is. The check is deliberately about
+     * presence, not correctness - claiming to have verified that the auth
+     * WORKS, from a file listing, would be exactly the confident wrong answer
+     * this module refuses to give.
+     */
+    case 'github_file': {
+      const [repoPart, pathPart] = splitRepoPath(check.value, url);
+      if (!repoPart || !pathPart) {
+        return { check, outcome: 'inconclusive', detail: 'No GitHub path could be identified.' };
+      }
+      const response = await githubGet(
+        `https://api.github.com/repos/${repoPart}/contents/${encodeURI(pathPart)}`,
+      );
+      if (response === 'unreachable') {
+        return { check, outcome: 'inconclusive', detail: 'GitHub could not be reached.' };
+      }
+      if (response === 'not_found') {
+        return { check, outcome: 'fail', detail: `No file at ${pathPart} in ${repoPart}.` };
+      }
+      return { check, outcome: 'pass', detail: `${pathPart} exists in ${repoPart}.` };
+    }
+
+    case 'github_commits_since': {
+      const repo = repoFromUrl(url) ?? (GITHUB_REPO.test(check.value) ? check.value : '');
+      if (!GITHUB_REPO.test(repo)) {
+        return { check, outcome: 'inconclusive', detail: 'No GitHub repository could be identified.' };
+      }
+      const since = Date.parse(check.value);
+      if (Number.isNaN(since)) {
+        return { check, outcome: 'inconclusive', detail: 'This check has no readable date.' };
+      }
+      const wanted = Math.max(1, check.count ?? 1);
+      const body = await githubGet(
+        `https://api.github.com/repos/${repo}/commits?since=${new Date(since).toISOString()}&per_page=${Math.min(100, wanted)}`,
+      );
+      if (body === 'unreachable') {
+        return { check, outcome: 'inconclusive', detail: 'GitHub could not be reached.' };
+      }
+      if (body === 'not_found') {
+        return { check, outcome: 'fail', detail: `No public repository at ${repo}.` };
+      }
+      const commits = Array.isArray(body) ? body.length : 0;
+      const ok = commits >= wanted;
+      return {
+        check,
+        outcome: ok ? 'pass' : 'fail',
+        detail: ok
+          ? `${commits} ${commits === 1 ? 'commit' : 'commits'} on ${repo} since this day opened.`
+          : `${commits} of the ${wanted} commits this day asks for.`,
+      };
+    }
+
+    /*
+     * Video.
+     *
+     * oEmbed is the reliable half: YouTube and Vimeo both answer it without a
+     * key, and an answer means the video exists and is viewable by someone who
+     * is not signed in. That is the question worth asking.
+     *
+     * Duration and publication date are the unreliable half. They live in page
+     * metadata that is present most of the time and absent the rest, so when
+     * they cannot be read this returns inconclusive and the model decides.
+     * Guessing "probably long enough" would be worse than not checking.
+     */
+    case 'video_public': {
+      if (!url) {
+        return { check, outcome: 'inconclusive', detail: 'No video link was submitted.' };
+      }
+      const embed = await oEmbed(url);
+      if (embed === 'unsupported') {
+        // Not YouTube or Vimeo. A self-hosted video still counts; the page
+        // fetch is the best available evidence and the model reads the rest.
+        return {
+          check,
+          outcome: page && page.status >= 200 && page.status < 300 ? 'inconclusive' : 'fail',
+          detail:
+            page && page.status < 300
+              ? 'That link is live, but it is not a video host we can query. Your coach will look at it.'
+              : 'That link could not be reached.',
+        };
+      }
+      if (embed === 'unreachable') {
+        return { check, outcome: 'inconclusive', detail: 'The video host did not answer.' };
+      }
+      if (embed === 'not_found') {
+        return {
+          check,
+          outcome: 'fail',
+          detail: 'That video is not publicly viewable — it may be private, or deleted.',
+        };
+      }
+      return { check, outcome: 'pass', detail: `"${embed.title}" is published and publicly viewable.` };
+    }
+
+    case 'video_min_seconds': {
+      const seconds = page ? durationSeconds(page.html) : null;
+      if (seconds === null) {
+        return {
+          check,
+          outcome: 'inconclusive',
+          detail: 'The video length could not be read from the page, so your coach will check it.',
+        };
+      }
+      const ok = seconds >= check.count;
+      return {
+        check,
+        outcome: ok ? 'pass' : 'fail',
+        detail: ok
+          ? `The video runs ${formatSeconds(seconds)}.`
+          : `The video runs ${formatSeconds(seconds)}, and this day asks for at least ${formatSeconds(check.count)}.`,
+      };
+    }
+
+    case 'published_since': {
+      const published = page ? publishedAt(page.html) : null;
+      const since = Date.parse(check.value);
+      if (published === null || Number.isNaN(since)) {
+        return {
+          check,
+          outcome: 'inconclusive',
+          detail: 'No publication date could be read from the page.',
+        };
+      }
+      const ok = published >= since;
+      return {
+        check,
+        outcome: ok ? 'pass' : 'fail',
+        detail: ok
+          ? 'It was published during this sprint.'
+          : 'The page says it was published before this sprint started.',
+      };
+    }
+
+    case 'section_present': {
+      const haystack = page ? page.text : context.text;
+      const found = hasHeading(page ? page.html : context.text, check.value) ||
+        haystack.toLowerCase().includes(check.value.toLowerCase());
+      if (found) return { check, outcome: 'pass', detail: `The "${check.value}" section is there.` };
+      if (page && looksClientRendered(page)) {
+        return {
+          check,
+          outcome: 'inconclusive',
+          detail: 'The document renders in the browser, so its headings cannot be read from the source.',
+        };
+      }
+      return {
+        check,
+        outcome: 'fail',
+        detail: `No "${check.value}" section was found. This day asks for one.`,
+      };
+    }
+
     case 'min_words': {
       const words = context.text.trim().split(/\s+/).filter(Boolean).length;
       const ok = words >= check.count;
@@ -398,6 +638,147 @@ function repoFromUrl(url: string | null): string | null {
   return match?.[1]?.replace(/\.git$/, '') ?? null;
 }
 
+/**
+ * One GitHub GET, with the three answers that matter kept apart.
+ *
+ * 'not_found' is a fact about the repository; 'unreachable' is a fact about
+ * us, and the two must never collapse into the same verdict. Unauthenticated
+ * GitHub is sixty requests an hour per IP, shared across every user on a
+ * serverless host, so 'unreachable' is a normal outcome here rather than an
+ * exception - and it falls through to the model, which is why that is safe.
+ */
+async function githubGet(url: string): Promise<unknown | 'not_found' | 'unreachable'> {
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (response.status === 404) return 'not_found';
+    if (!response.ok) return 'unreachable';
+    return (await response.json()) as unknown;
+  } catch {
+    return 'unreachable';
+  }
+}
+
+/**
+ * Splits "owner/repo:path" or a bare path into repo and path, taking the repo
+ * from the submitted URL when the check only names a file.
+ */
+function splitRepoPath(value: string, url: string | null): [string | null, string | null] {
+  const [left, right] = value.includes(':') ? value.split(':', 2) : [null, value];
+  const repo = left && GITHUB_REPO.test(left.trim()) ? left.trim() : repoFromUrl(url);
+  const path = (right ?? '').trim().replace(/^\/+/, '');
+  return [repo && GITHUB_REPO.test(repo) ? repo : null, path || null];
+}
+
+type EmbedInfo = { title: string };
+
+/**
+ * Asks a video host whether a video is real and public, without a key.
+ *
+ * oEmbed answers exactly one question and answers it well: a 200 means the
+ * video exists and can be seen by someone who is not signed in. It carries no
+ * duration and no publication date, which is why those are read separately and
+ * are allowed to come back unknown.
+ */
+async function oEmbed(rawUrl: string): Promise<EmbedInfo | 'not_found' | 'unreachable' | 'unsupported'> {
+  let host: string;
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return 'unsupported';
+  }
+
+  const endpoint =
+    host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com'
+      ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(rawUrl)}`
+      : host === 'vimeo.com' || host === 'player.vimeo.com'
+        ? `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(rawUrl)}`
+        : null;
+  if (!endpoint) return 'unsupported';
+
+  try {
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    // Both hosts answer 401/403/404 for private, removed, or nonexistent.
+    if (response.status === 404 || response.status === 401 || response.status === 403) {
+      return 'not_found';
+    }
+    if (!response.ok) return 'unreachable';
+    const body = (await response.json()) as { title?: unknown };
+    return { title: typeof body.title === 'string' ? body.title : 'Untitled' };
+  } catch {
+    return 'unreachable';
+  }
+}
+
+/** Video length from page metadata, in seconds. Null when it is not stated. */
+function durationSeconds(html: string): number | null {
+  // ISO 8601, as YouTube publishes it: <meta itemprop="duration" content="PT4M13S">
+  const iso = html.match(/itemprop=["']duration["'][^>]*content=["']([^"']+)["']/i)?.[1] ??
+    html.match(/content=["']([^"']+)["'][^>]*itemprop=["']duration["']/i)?.[1];
+  if (iso) {
+    const parts = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/i);
+    if (parts) {
+      const [, h, m, s] = parts;
+      const total = Number(h ?? 0) * 3600 + Number(m ?? 0) * 60 + Number(s ?? 0);
+      if (total > 0) return Math.round(total);
+    }
+  }
+
+  // Plain seconds, as Vimeo and Open Graph publish it.
+  const og = html.match(/property=["']og:video:duration["'][^>]*content=["'](\d+)["']/i)?.[1];
+  if (og) return Number(og);
+  const lengthSeconds = html.match(/"lengthSeconds"\s*:\s*"?(\d+)"?/)?.[1];
+  if (lengthSeconds) return Number(lengthSeconds);
+
+  return null;
+}
+
+/** Publication timestamp from page metadata. Null when it is not stated. */
+function publishedAt(html: string): number | null {
+  const candidates = [
+    /property=["']article:published_time["'][^>]*content=["']([^"']+)["']/i,
+    /itemprop=["']datePublished["'][^>]*content=["']([^"']+)["']/i,
+    /content=["']([^"']+)["'][^>]*itemprop=["']datePublished["']/i,
+    /"publishDate"\s*:\s*"([^"]+)"/,
+    /"uploadDate"\s*:\s*"([^"]+)"/,
+  ];
+  for (const pattern of candidates) {
+    const raw = html.match(pattern)?.[1];
+    if (!raw) continue;
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return null;
+}
+
+function formatSeconds(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
+}
+
+/**
+ * Whether `text` carries a heading with this label.
+ *
+ * Matches a Markdown heading, an HTML heading, or the label on its own line -
+ * which is how people actually write section titles into a textarea. Falling
+ * back to a plain substring test would pass a report that merely mentions
+ * "pricing" in a sentence, which is not the same as having a pricing section.
+ */
+function hasHeading(text: string, label: string): boolean {
+  const escaped = escapeRegExp(label.trim());
+  const patterns = [
+    new RegExp(`^\\s*#{1,6}\\s*${escaped}\\b`, 'im'),
+    new RegExp(`<h[1-6][^>]*>\\s*(?:<[^>]+>\\s*)*${escaped}`, 'i'),
+    new RegExp(`^\\s*(?:\\d+[.)]\\s*)?${escaped}\\s*:?\\s*$`, 'im'),
+    new RegExp(`^\\s*\\*\\*\\s*${escaped}\\s*\\*\\*`, 'im'),
+  ];
+  return patterns.some((pattern) => pattern.test(text));
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -416,8 +797,10 @@ export async function verifyProof(
     return { verdict: 'undecided', results: [], summary: 'Nothing here could be checked automatically.' };
   }
 
+  // Video checks read the same page as everything else; only the offline and
+  // GitHub families need no fetch at all.
   const wantsPage = checks.some(
-    (check) => check.type !== 'min_words' && !check.type.startsWith('github_'),
+    (check) => needsNetwork(check.type) && !check.type.startsWith('github_'),
   );
   const page = wantsPage && submission.url ? await fetchForCheck(submission.url) : null;
 
@@ -470,6 +853,7 @@ export function readChecks(value: unknown): Check[] {
     switch (type) {
       case 'url_resolves':
       case 'form_present':
+      case 'video_public':
         checks.push({ type });
         break;
       case 'text_present':
@@ -477,14 +861,30 @@ export function readChecks(value: unknown): Check[] {
       case 'link_present':
       case 'github_repo':
       case 'github_pushed_since':
+      case 'github_file':
+      case 'published_since':
+      case 'section_present':
         if (text) checks.push({ type, value: text } as Check);
         break;
+      case 'github_commits_since': {
+        if (!text) break;
+        const count = Number(item.count);
+        checks.push({
+          type,
+          value: text,
+          count: Number.isFinite(count) && count > 0 ? Math.round(count) : 1,
+        });
+        break;
+      }
       case 'image_present':
         checks.push(text ? { type, value: text } : { type });
         break;
+      case 'video_min_seconds':
       case 'min_words': {
         const count = Number(item.count);
-        if (Number.isFinite(count) && count > 0) checks.push({ type, count: Math.round(count) });
+        if (Number.isFinite(count) && count > 0) {
+          checks.push({ type, count: Math.round(count) } as Check);
+        }
         break;
       }
       default:
@@ -523,6 +923,18 @@ export function describeCheck(check: Check): string {
       return `${check.value} exists and is public`;
     case 'github_pushed_since':
       return 'the repository has been pushed to during this sprint';
+    case 'github_file':
+      return `${check.value.includes(':') ? check.value.split(':')[1] : check.value} exists in the repository`;
+    case 'github_commits_since':
+      return `at least ${check.count ?? 1} ${(check.count ?? 1) === 1 ? 'commit' : 'commits'} since this day opened`;
+    case 'video_public':
+      return 'the video is published and anyone can watch it';
+    case 'video_min_seconds':
+      return `the video runs at least ${formatSeconds(check.count)}`;
+    case 'published_since':
+      return 'it was published during this sprint';
+    case 'section_present':
+      return `it has a "${check.value}" section`;
     case 'min_words':
       return `at least ${check.count} words`;
     default:

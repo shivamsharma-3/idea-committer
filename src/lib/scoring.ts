@@ -57,6 +57,207 @@ export const DIMENSION_HELP: Record<Dimension, string> = {
 /** Higher is better on every axis, including risk (10 = least likely to quit). */
 export const WARN_THRESHOLD = 4;
 
+// ---------------------------------------------------------------------------
+// The commitment score
+// ---------------------------------------------------------------------------
+
+/**
+ * The five dimensions above answer "is this a good idea". These five answer
+ * the only question that decides what day one should be: is THIS person going
+ * to finish THIS thing, and what is the largest thing nobody knows yet?
+ *
+ * It is not a second opinion on the first score. It is a re-projection of it
+ * onto axes that have a consequence, plus two facts the first score never had
+ * access to - how much evidence actually exists, and what they said about
+ * themselves in onboarding.
+ *
+ * Deliberately NOT a third model call. Groq's allowance is 200,000 tokens a
+ * day for the whole product and one plan costs about 34,000; spending another
+ * call to re-derive numbers already in hand would buy nothing. Two of these
+ * axes are already scored, and the other three are facts about provenance and
+ * self-report that code knows better than a model does. The model contributes
+ * exactly one thing here, in forty tokens on a call already being made: which
+ * unknown is biggest, and what would shrink it fastest.
+ */
+export const COMMITMENT_DIMENSIONS = [
+  'demand',
+  'feasibility',
+  'time',
+  'evidence',
+  'motivation',
+] as const;
+export type CommitmentDimension = (typeof COMMITMENT_DIMENSIONS)[number];
+
+export const COMMITMENT_LABELS: Record<CommitmentDimension, string> = {
+  demand: 'Demand',
+  feasibility: 'Feasibility',
+  time: 'Time required',
+  evidence: 'Evidence',
+  motivation: 'Personal motivation',
+};
+
+export const COMMITMENT_HELP: Record<CommitmentDimension, string> = {
+  demand: 'Do people already pay for this kind of thing?',
+  feasibility: 'Can you build this with the skills and tools you actually have?',
+  time: 'Does the work fit the deadline and the hours you said you have?',
+  evidence: 'How much of this rests on something real rather than on an assumption?',
+  motivation: 'How much of yourself did you say you are putting in?',
+};
+
+export type CommitmentResult = {
+  scores: Record<CommitmentDimension, number>;
+  /** 0-100. Not a grade. The input to what the first deliverables should be. */
+  confidence: number;
+  /** The weakest axis. This is what the first days get pointed at. */
+  weakest: CommitmentDimension;
+  biggestUnknown: string;
+  firstMove: string;
+};
+
+export type CommitmentContext = {
+  /** Where the idea came from, which is what `evidence` is really about. */
+  provenance: 'library_sourced' | 'library_unsourced' | 'own_idea';
+  hasSuccessExamples: boolean;
+  attemptCount: number;
+  quitRate: number | null;
+  seriousness: 'EXPLORING' | 'WANT_IT' | 'COMMITTED' | null;
+  /** Their own idea, or one picked off a shelf. Ownership is motivation. */
+  isOwnIdea: boolean;
+  targetDays: number | null;
+  dailyMinutes: number | null;
+};
+
+/**
+ * How much of this rests on something real.
+ *
+ * The only axis computed purely from provenance, and the reason the whole
+ * score is worth having. A model asked "is there evidence for this" will
+ * cheerfully invent some. We actually KNOW where every idea came from - a
+ * linked public post, our own model's reasoning, or the person's head - and
+ * turning that fact into a number is both more honest and free.
+ */
+function evidenceScore(ctx: CommitmentContext): number {
+  let score =
+    ctx.provenance === 'library_sourced' ? 7 : ctx.provenance === 'library_unsourced' ? 5 : 3;
+
+  if (ctx.hasSuccessExamples) score += 1;
+  // Real attempts are evidence in both directions, and the direction matters.
+  if (ctx.attemptCount >= 3 && ctx.quitRate !== null) {
+    score += ctx.quitRate <= 0.4 ? 1 : -1;
+  }
+  return clampScore(score);
+}
+
+/**
+ * Whether the work fits the time on offer.
+ *
+ * Speed-to-value says how fast the idea can produce something; the deadline
+ * and the daily budget say how much room there is. A fast idea on a generous
+ * schedule scores high; a slow idea in seven days at twenty minutes a day
+ * scores low, and it should - that is the single most useful warning this
+ * product can give somebody before they start rather than on day nine.
+ */
+function timeFitScore(speed: number, ctx: CommitmentContext): number {
+  let score = speed;
+
+  if (ctx.targetDays !== null) {
+    if (ctx.targetDays <= 7) score -= 2;
+    else if (ctx.targetDays <= 14) score -= 1;
+    else if (ctx.targetDays >= 30) score += 1;
+  }
+  if (ctx.dailyMinutes !== null) {
+    if (ctx.dailyMinutes <= 30) score -= 2;
+    else if (ctx.dailyMinutes <= 60) score -= 1;
+    else if (ctx.dailyMinutes >= 120) score += 1;
+  }
+  return clampScore(score);
+}
+
+/**
+ * A self-report, treated as one.
+ *
+ * Nobody is penalised for saying they are exploring - they get a shorter
+ * sprint and a quieter tone. But a stated commitment is the best single
+ * predictor available before any work has happened, and pretending otherwise
+ * would leave the most informative answer in onboarding doing nothing.
+ */
+function motivationScore(ctx: CommitmentContext): number {
+  const base = ctx.seriousness === 'COMMITTED' ? 9 : ctx.seriousness === 'WANT_IT' ? 7 : 4;
+  // Something you thought of yourself survives week three better than
+  // something you picked off a shelf.
+  return clampScore(base + (ctx.isOwnIdea ? 1 : 0));
+}
+
+function clampScore(value: number): number {
+  return Math.max(1, Math.min(10, Math.round(value)));
+}
+
+/**
+ * Builds the commitment score from an idea score plus the facts we hold.
+ *
+ * The weights are not equal, and the two heaviest are the ones that decide
+ * whether anything exists at the end: whether the work fits the time, and
+ * whether it rests on anything real. An idea can sit in a wonderful market and
+ * still produce nothing in seven days at twenty minutes a day.
+ */
+export function commitmentScore(
+  scores: Scores,
+  ctx: CommitmentContext,
+  model?: { biggestUnknown?: string | null; firstMove?: string | null } | null,
+): CommitmentResult {
+  const values: Record<CommitmentDimension, number> = {
+    demand: scores.market,
+    feasibility: scores.fit,
+    time: timeFitScore(scores.speed, ctx),
+    evidence: evidenceScore(ctx),
+    motivation: motivationScore(ctx),
+  };
+
+  const weights: Record<CommitmentDimension, number> = {
+    demand: 0.2,
+    feasibility: 0.2,
+    time: 0.25,
+    evidence: 0.25,
+    motivation: 0.1,
+  };
+
+  const weighted = COMMITMENT_DIMENSIONS.reduce((sum, key) => sum + values[key] * weights[key], 0);
+  const weakest = COMMITMENT_DIMENSIONS.reduce((a, b) => (values[b] < values[a] ? b : a));
+
+  return {
+    scores: values,
+    confidence: Math.round(weighted * 10),
+    weakest,
+    biggestUnknown: model?.biggestUnknown?.trim() || DEFAULT_UNKNOWN[weakest],
+    firstMove: model?.firstMove?.trim() || DEFAULT_FIRST_MOVE[weakest],
+  };
+}
+
+/**
+ * What to attack first when the model did not say.
+ *
+ * Every one of these is a real day-one deliverable rather than a research
+ * task, because "look into whether people want this" is not something anybody
+ * can prove they did.
+ */
+const DEFAULT_UNKNOWN: Record<CommitmentDimension, string> = {
+  demand: 'Whether anyone is already paying for something like this.',
+  feasibility: 'Whether you can build the hardest part of this with the tools you have.',
+  time: 'Whether this fits the deadline you chose, at the hours you have.',
+  evidence: 'Whether people actually want this. Nothing here rests on anything real yet.',
+  motivation: 'Whether this is the thing you will still care about in two weeks.',
+};
+
+const DEFAULT_FIRST_MOVE: Record<CommitmentDimension, string> = {
+  demand:
+    'Find five products people already pay for that solve this, and write down what each of them charges.',
+  feasibility: 'Build the single hardest piece, badly, and get it running.',
+  time: 'Cut the scope to the smallest version that would still be worth having, and write it down.',
+  evidence: 'Talk to five people with this problem and write down what they said, in their words.',
+  motivation:
+    'Write down, in one paragraph, what has to be true in a month for this to have been worth it.',
+};
+
 export type ScoreContext = {
   ideaText: string;
   idea?: Pick<
@@ -78,6 +279,9 @@ export type ScoreResult = {
   interpretation: string;
   warnings: Array<{ dimension: Dimension; concern: string; suggestion: string }>;
   source: 'model' | 'heuristic';
+  /** Raw model hints for the commitment score. Null when it did not answer. */
+  biggestUnknown: string | null;
+  firstMove: string | null;
 };
 
 /**
@@ -110,6 +314,14 @@ const fitSchema = z.object({
    * responses and silently dropped the whole pairing call to the heuristic.
    */
   interpretation: z.string().min(180).max(1200),
+  /*
+   * The commitment score's one model-supplied part, riding on a call that is
+   * already being made. Both are optional and both have code-side defaults, so
+   * a model that omits them costs a slightly blunter first day rather than a
+   * failed score.
+   */
+  biggestUnknown: z.string().max(200).nullish().catch(null),
+  firstMove: z.string().max(240).nullish().catch(null),
   warnings: z
     .array(
       z.object({
@@ -214,7 +426,19 @@ RULES
 - Add a warning for every dimension below 4, with a concrete concern and one
   concrete suggestion. No warnings for anything at 4 or above.
 
-Return JSON: {fit, risk, interpretation, warnings:[{dimension, concern, suggestion}]}`;
+--- THE BIGGEST UNKNOWN -----------------------------------------------------
+Name the single largest thing NOBODY KNOWS YET about this: the assumption
+which, if it turns out to be wrong, makes the rest of the work worthless.
+Usually one of - whether anyone wants it, whether this person can build it, or
+whether it fits the time available. One sentence, no hedging.
+
+Then firstMove: the ONE deliverable on day one that would shrink that unknown
+fastest. It must be something a person can FINISH in a day and PROVE they
+finished. "Talk to five people with this problem and write down what they
+said" is correct. "Research the market" is not, because nobody can show they
+did it.
+
+Return JSON: {fit, risk, interpretation, biggestUnknown, firstMove, warnings:[{dimension, concern, suggestion}]}`;
 
 /** The idea alone. Deliberately excludes every builder fact. */
 function describeIdea(ctx: ScoreContext): string {
@@ -369,6 +593,8 @@ export async function scoreIdea(ctx: ScoreContext): Promise<ScoreResult> {
       interpretation: fallback.interpretation,
       warnings: fallback.warnings.filter((w) => scores[w.dimension] < WARN_THRESHOLD),
       source: 'heuristic',
+      biggestUnknown: null,
+      firstMove: null,
     };
   }
 
@@ -387,6 +613,8 @@ export async function scoreIdea(ctx: ScoreContext): Promise<ScoreResult> {
     // Trust the dimension scores over the model's own warning list.
     warnings: pairing.warnings.filter((w) => scores[w.dimension] < WARN_THRESHOLD),
     source: 'model',
+    biggestUnknown: pairing.biggestUnknown ?? null,
+    firstMove: pairing.firstMove ?? null,
   };
 }
 
@@ -478,6 +706,10 @@ export function heuristicScore(ctx: ScoreContext): ScoreResult {
       suggestion: HEURISTIC_SUGGESTIONS[key],
     })),
     source: 'heuristic',
+    // No model ran, so the commitment score falls back to its own defaults,
+    // which are keyed off the weakest axis and are never invented.
+    biggestUnknown: null,
+    firstMove: null,
   };
 }
 

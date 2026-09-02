@@ -3,7 +3,8 @@ import { Budget } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
-import { scoreIdea } from '@/lib/scoring';
+import { commitmentScore, scoreIdea } from '@/lib/scoring';
+import { normaliseTarget } from '@/lib/plan';
 import { experienceSchema } from '@/lib/experience';
 import { moderateText } from '@/lib/moderation';
 import { track } from '@/lib/analytics';
@@ -20,6 +21,18 @@ const schema = z.object({
   experienceLevel: experienceSchema.optional(),
   dailyHours: z.number().int().min(1).max(16).optional(),
   budget: z.nativeEnum(Budget).optional(),
+  /*
+   * The onboarding answers, when this score is being run from /begin.
+   *
+   * They arrive here rather than at a second endpoint because the commitment
+   * score is not a separate calculation - it is the same score projected onto
+   * axes that have consequences, and two of those axes are these answers. A
+   * parallel /begin scoring route would have been a second thing doing the
+   * same job, drifting from this one the first time either changed.
+   */
+  seriousness: z.enum(['EXPLORING', 'WANT_IT', 'COMMITTED']).optional(),
+  dailyMinutes: z.number().int().min(10).max(720).optional(),
+  targetDays: z.number().int().min(1).max(120).optional(),
 });
 
 /**
@@ -80,6 +93,23 @@ export const POST = handler(async (req) => {
     attemptCount: idea?.attemptCount ?? 0,
   });
 
+  /*
+   * The commitment score. Costs nothing extra: two axes are already scored,
+   * and the other three come from provenance and from what they told us in
+   * onboarding, both of which code knows better than a model would.
+   */
+  const targetDays = normaliseTarget(input.targetDays ?? null);
+  const commitment = commitmentScore(result.scores, {
+    provenance: idea ? (idea.sourceUrl ? 'library_sourced' : 'library_unsourced') : 'own_idea',
+    hasSuccessExamples: Array.isArray(idea?.successExamples) && idea.successExamples.length > 0,
+    attemptCount: idea?.attemptCount ?? 0,
+    quitRate,
+    seriousness: input.seriousness ?? null,
+    isOwnIdea: !idea,
+    targetDays,
+    dailyMinutes: input.dailyMinutes ?? null,
+  }, result);
+
   const row = await prisma.l1Score.create({
     data: {
       sessionId: input.sessionId,
@@ -93,10 +123,30 @@ export const POST = handler(async (req) => {
       totalScore: result.total,
       interpretation: result.interpretation,
       warnings: result.warnings,
-      followUp:
-        input.experienceLevel || input.dailyHours
-          ? { experienceLevel: input.experienceLevel ?? null, dailyHours: input.dailyHours ?? null }
-          : undefined,
+      demandScore: commitment.scores.demand,
+      feasibilityScore: commitment.scores.feasibility,
+      timeScore: commitment.scores.time,
+      evidenceScore: commitment.scores.evidence,
+      motivationScore: commitment.scores.motivation,
+      confidence: commitment.confidence,
+      biggestUnknown: commitment.biggestUnknown,
+      firstMove: commitment.firstMove,
+      /*
+       * The onboarding answers ride here until an account exists.
+       *
+       * There is no sprint to hold them yet - the person has not registered -
+       * and this row is the only thing that survives the magic-link round
+       * trip. Setup reads them straight back out, which is what makes the
+       * four questions actually construct the first commitment rather than
+       * being asked twice.
+       */
+      followUp: {
+        experienceLevel: input.experienceLevel ?? null,
+        dailyHours: input.dailyHours ?? null,
+        seriousness: input.seriousness ?? null,
+        dailyMinutes: input.dailyMinutes ?? null,
+        targetDays,
+      },
     },
   });
 
@@ -117,6 +167,7 @@ export const POST = handler(async (req) => {
     total: result.total,
     interpretation: result.interpretation,
     warnings: result.warnings,
+    commitment,
     degraded: result.source === 'heuristic',
   });
 });

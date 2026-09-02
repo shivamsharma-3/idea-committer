@@ -98,14 +98,16 @@ export function sprintLaunchedEmail(args: {
 <p style="margin:0 0 16px;padding:14px 16px;background:#f5f2ec;border-radius:8px;">${escapeHtml(
         args.commitment,
       )}</p>
-<p style="margin:0 0 16px;">Your first check-in arrives ${escapeHtml(args.firstCheckinLabel)}. You can reply straight to that email, or use the dashboard.</p>
+<p style="margin:0 0 16px;">Your first check-in arrives ${escapeHtml(args.firstCheckinLabel)}. It carries the whole task, so you will know what today asks without opening anything.</p>
 <p style="margin:0 0 8px;"><a href="${args.dashboardUrl}" style="${BUTTON_STYLE}">Open dashboard</a></p>`,
       `You can stop the check-in emails at any time: <a href="${unsubscribeUrl(
         args.userId,
         'checkins',
       )}">pause this sprint</a>.`,
     ),
-    text: `Your sprint is running.\n\n${args.commitment}\n\nYour first check-in arrives ${args.firstCheckinLabel}. Reply to that email, or use ${args.dashboardUrl}`,
+    text: `Your sprint is running.\n\n${args.commitment}\n\nYour first check-in arrives ${args.firstCheckinLabel}. It carries the whole task.
+
+${args.dashboardUrl}`,
   };
 }
 
@@ -191,7 +193,7 @@ export function reviewOpenedEmail(args: {
 }): EmailContent {
   const body = `Your sprint is open for review. ${args.missedDays} days have gone by without proof, and after ${args.hoursToRespond} hours with no reply it closes as incomplete.
 
-Submitting anything for the open day closes the review. So does telling us what happened - reply to this email and a person reads it.
+Submitting anything for the open day closes the review. So does telling us what happened: open your sprint and use "I'm stuck", which reaches the same place and does not get lost.
 
 Nothing has been decided yet.`;
 
@@ -338,7 +340,7 @@ const MISSED_COPY: Record<MissedStage, { subject: string; body: string }> = {
   },
   day3: {
     subject: 'Checking in',
-    body: 'It has been a few days. Want to talk about what is going on?\n\nYou can reply to this email with as much or as little as you like.',
+    body: 'It has been a few days. Want to talk about what is going on?\n\nOpen your sprint and use "I\'m stuck". Say as much or as little as you like — it goes to your coach and it does not cost you the day.',
   },
   day5: {
     subject: 'Still here',
@@ -464,5 +466,35 @@ ${paragraphs(args.reason)}
       'Sent because of a moderation decision on your account.',
     ),
     text: `One of your check-ins has been taken down after review.\n\n${args.reason}\n\nYour sprint is unaffected and still running. If you think we got this wrong, reply to this email and a person will read it.`,
+  };
+}
+
+/**
+ * The Accountable-mode invite.
+ *
+ * Says exactly what they will and will not see, before they click. Somebody
+ * asked to hold a friend accountable needs to know they are not being handed
+ * a diary - and the sprinter needs to be able to promise that truthfully.
+ */
+export function partnerInviteEmail(args: {
+  sprinterName: string;
+  commitment: string;
+  totalDays: number;
+  viewUrl: string;
+}): EmailContent {
+  const lead = `${args.sprinterName} has started a ${args.totalDays}-day sprint and asked you to watch it.`;
+
+  return {
+    subject: `${args.sprinterName} asked you to hold them to something`,
+    html: layout(
+      `<p style="margin:0 0 16px;">${escapeHtml(lead)}</p>
+<p style="margin:0 0 16px;padding:14px 16px;background:#f5f2ec;border-radius:8px;">${escapeHtml(
+        args.commitment,
+      )}</p>
+<p style="margin:0 0 16px;">Your link shows which day they are on, how much is done, and how many days they missed. You will not see the plan, their proof, or anything they write.</p>
+<p style="margin:0 0 8px;"><a href="${args.viewUrl}" style="${BUTTON_STYLE}">See how it is going</a></p>`,
+      'You will not be emailed again unless they finish or stop. There is nothing to sign up for, and you cannot be contacted through us.',
+    ),
+    text: `${lead}\n\n${args.commitment}\n\nYour link shows which day they are on, how much is done, and how many days they missed. You will not see the plan or their proof.\n\n${args.viewUrl}`,
   };
 }

@@ -116,6 +116,27 @@ export const POST = handler(async (req) => {
   const skills = body.skills.length ? body.skills : user.skills;
   const dailyHours = body.dailyHours ?? user.dailyHours;
 
+  /*
+   * The commitment score's biggest unknown, if this idea was scored.
+   *
+   * This is the point of scoring at all. A score that only produces a number
+   * is a verdict; a score that decides what day one attacks is a plan. Someone
+   * whose weakest axis is evidence should spend day one talking to buyers
+   * rather than choosing a font, however good the rest of the plan is.
+   */
+  const score = await prisma.l1Score
+    .findFirst({
+      where: {
+        OR: [
+          ...(sprint.ideaLibraryId ? [{ ideaLibraryId: sprint.ideaLibraryId }] : []),
+          ...(user.l1SessionId ? [{ sessionId: user.l1SessionId }] : []),
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { firstMove: true },
+    })
+    .catch(() => null);
+
   let pace: Exclude<Pace, 'AI_RECOMMENDED'>;
   let paceReason: string | null = null;
 
@@ -142,6 +163,11 @@ export const POST = handler(async (req) => {
     budget: body.budget ?? user.budget,
     pace,
     experienceLevel: (body.experienceLevel ?? null) as ExperienceLevel | null,
+    // Answered in onboarding, before any of this existed. The planner fits the
+    // work to them rather than choosing its own numbers.
+    targetDays: sprint.targetDays,
+    dailyMinutes: sprint.dailyMinutes,
+    firstMove: score?.firstMove ?? null,
   };
 
   const outline = await planOutline(input);

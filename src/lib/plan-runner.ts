@@ -78,7 +78,7 @@ export async function expandPlanChunk(
     const count = Math.min(EXPAND_BATCH_SIZE, total - from);
 
     try {
-      const batch = await expandRange(draft.input, draft.outline, from, count);
+      const batch = await expandRange(draft.input, draft.outline, from, count, sprint.startDate);
       const stubbed = new Set(batch.degraded);
 
       // Only what the model actually wrote. Days it failed on are left with no

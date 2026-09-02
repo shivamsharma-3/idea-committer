@@ -50,18 +50,69 @@ const PHASE_BOUNDS: Array<{ phase: Phase; upTo: number }> = [
 ];
 
 /**
+ * How many tasks each phase gets, given `total`.
+ *
+ * The proportions are the intent; one task per phase is the guarantee. Reading
+ * the bounds directly, as this used to, silently deleted the Honeymoon from
+ * any plan shorter than ten days: a seven-day sprint opened in BUILDING, with
+ * standard proof strictness and no gentle start at all. Invisible in the code,
+ * extremely visible on day one - and the new seven-day option would have made
+ * it the common case rather than the edge case.
+ */
+export function phaseCounts(total: number): Record<Phase, number> {
+  const counts: Record<Phase, number> = {
+    HONEYMOON: 0,
+    BUILDING: 0,
+    GRIND: 0,
+    FINISH_LINE: 0,
+  };
+  if (total <= 0) return counts;
+
+  if (total <= PHASE_ORDER.length) {
+    // Fewer days than phases: drop from the front, because a plan with no
+    // Finish Line ships nothing to anybody.
+    for (let i = 0; i < total; i += 1) {
+      counts[PHASE_ORDER[PHASE_ORDER.length - total + i]!] += 1;
+    }
+    return counts;
+  }
+
+  let previous = 0;
+  for (const { phase, upTo } of PHASE_BOUNDS) {
+    const boundary = Math.round(upTo * total);
+    counts[phase] = Math.max(1, boundary - previous);
+    previous += counts[phase];
+  }
+
+  // Rounding plus the per-phase floor can overshoot or undershoot. Settle the
+  // difference against the Grind, which is the phase meant to absorb it.
+  const drift = total - PHASE_ORDER.reduce((sum, phase) => sum + counts[phase], 0);
+  counts[Phase.GRIND] = Math.max(1, counts[Phase.GRIND] + drift);
+
+  // If the Grind alone could not absorb it, trim from the back until it fits.
+  let over = PHASE_ORDER.reduce((sum, phase) => sum + counts[phase], 0) - total;
+  for (let i = PHASE_ORDER.length - 1; i >= 0 && over > 0; i -= 1) {
+    const phase = PHASE_ORDER[i]!;
+    const take = Math.min(over, counts[phase] - 1);
+    counts[phase] -= take;
+    over -= take;
+  }
+
+  return counts;
+}
+
+/**
  * Which phase task `index` (0-based) falls in, given `total` tasks.
- * Guarantees at least one task per phase for short plans.
+ * Guarantees at least one task per phase whenever there are enough days.
  */
 export function phaseForIndex(index: number, total: number): Phase {
   if (total <= 0) return Phase.HONEYMOON;
-  if (total < PHASE_ORDER.length) {
-    return PHASE_ORDER[Math.min(index, PHASE_ORDER.length - 1)]!;
-  }
 
-  const fraction = (index + 1) / total;
-  for (const { phase, upTo } of PHASE_BOUNDS) {
-    if (fraction <= upTo) return phase;
+  const counts = phaseCounts(total);
+  let cursor = 0;
+  for (const phase of PHASE_ORDER) {
+    cursor += counts[phase];
+    if (index < cursor) return phase;
   }
   return Phase.FINISH_LINE;
 }
@@ -183,10 +234,86 @@ export const REVIEW_WINDOW_HOURS = 48;
 /** A suspicious proof gets one hour to be clarified before it counts as missed. */
 export const SUSPICION_WINDOW_HOURS = 1;
 
-export const MIN_SPRINT_DAYS = 14;
+/**
+ * Sprint length.
+ *
+ * The floor is seven because the deadline is now the sprinter's choice rather
+ * than the planner's, and "one week" is the honest answer for a real class of
+ * things - a landing page, a first video, five customer interviews. Refusing
+ * to plan those, or quietly inflating them to fourteen days to satisfy a
+ * constant, is how a plan starts lying on the first screen.
+ *
+ * The task floor moves with it: a seven-day sprint has seven tasks, not
+ * twenty-five. The old MIN_TASKS = 25 was a duration floor wearing a
+ * different name.
+ */
+export const MIN_SPRINT_DAYS = 7;
 export const MAX_SPRINT_DAYS = 45;
-export const MIN_TASKS = 25;
+export const MIN_TASKS = 5;
 export const MAX_TASKS = 50;
+
+/** The deadlines offered in onboarding. Custom is clamped to the bounds above. */
+export const DURATION_CHOICES = [7, 14, 30] as const;
+
+// ---------------------------------------------------------------------------
+// Seriousness
+// ---------------------------------------------------------------------------
+
+/**
+ * What the sprinter said about themselves in onboarding.
+ *
+ * This is a self-report, and it is treated as one: it sets the DEFAULTS the
+ * first commitment is built from, and it is never used to judge anyone or to
+ * gate a feature. Somebody who says they are exploring is not given a softer
+ * verdict on their proof - they are given a shorter sprint and a quieter tone,
+ * which is a different thing entirely.
+ */
+export type SeriousnessConfig = {
+  label: string;
+  /** Shown under the option, in the second person. */
+  blurb: string;
+  /** Default deadline when they do not pick one. */
+  defaultDays: number;
+  /** Default privacy. Exploring should not land on the wall by accident. */
+  defaultIntensity: 'PRIVATE' | 'ACCOUNTABLE' | 'PUBLIC';
+  /** Whether quitting carries the lockout. Exploring is a trial, not a vow. */
+  bindsToBan: boolean;
+};
+
+export const SERIOUSNESS: Record<'EXPLORING' | 'WANT_IT' | 'COMMITTED', SeriousnessConfig> = {
+  EXPLORING: {
+    label: 'Just exploring',
+    blurb:
+      'A short run to find out whether this is real. Nothing is published, and stopping costs you nothing.',
+    defaultDays: 7,
+    defaultIntensity: 'PRIVATE',
+    bindsToBan: false,
+  },
+  WANT_IT: {
+    label: 'I really want this done',
+    blurb:
+      'A full plan with proof on every day. You can stop, and stopping has a cost you can see in advance.',
+    defaultDays: 14,
+    defaultIntensity: 'PRIVATE',
+    bindsToBan: true,
+  },
+  COMMITTED: {
+    label: "I'm committing to finishing it",
+    blurb:
+      'The whole mechanism. Someone else can watch, the last quarter is acquisition only, and quitting goes on the record.',
+    defaultDays: 30,
+    defaultIntensity: 'ACCOUNTABLE',
+    bindsToBan: true,
+  },
+};
+
+/** The daily time budgets offered in onboarding, in minutes. */
+export const TIME_BUDGETS = [
+  { minutes: 22, label: '15–30 min/day', hint: 'Small, single-step days.' },
+  { minutes: 45, label: '30–60 min/day', hint: 'One real deliverable a day.' },
+  { minutes: 90, label: '1–2 hours/day', hint: 'Multi-step days from the start.' },
+  { minutes: 150, label: '2+ hours/day', hint: 'The plan will assume you mean it.' },
+] as const;
 
 /**
  * What a miss costs right now.
