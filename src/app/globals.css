@@ -448,6 +448,42 @@
   to { stroke-dashoffset: 0; }
 }
 
+/* ---------------------------------------------------------------------------
+   The hourglass loader.
+
+   The product's mark is an hourglass, so the waiting state is the mark doing
+   the one thing it is for. It replaced three rotating rings that read as a
+   generic spinner and said nothing about this product.
+   --------------------------------------------------------------------------- */
+
+/* A grain falling through the neck. Fades at both ends so it reads as a
+   stream rather than a shuttling dot. */
+@keyframes sand-fall {
+  0%   { transform: translateY(0); opacity: 0; }
+  15%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translateY(var(--fall, 9px)); opacity: 0; }
+}
+
+/* The upper chamber emptying, and the lower one filling, on the same clock.
+   Only used when there is no real progress to show. */
+@keyframes sand-drain {
+  from { transform: scaleY(1); }
+  to   { transform: scaleY(0.05); }
+}
+
+@keyframes sand-fill {
+  from { transform: scaleY(0.05); }
+  to   { transform: scaleY(1); }
+}
+
+/* The turn at the end of a cycle. Brief, and eased so it lands rather than
+   spins - the glass is being set down, not thrown. */
+@keyframes hourglass-turn {
+  0%, 88%  { transform: rotate(0deg); }
+  100%     { transform: rotate(180deg); }
+}
+
 @keyframes progress-indeterminate {
   0% { transform: translateX(-100%) scaleX(0.4); }
   50% { transform: translateX(0%) scaleX(0.7); }

@@ -198,18 +198,31 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
   if (phase === 'working' || phase === 'outlining') {
     return (
       <div className="mt-10">
-        <LoadingPanel title="Building your plan." steps={WAITING_STEPS} interval={9_000} />
+        {/*
+          The commitment stays on screen while the plan is built.
 
-        {progress && progress.total > 0 && (
-          <p className="mt-2 text-center text-[0.875rem] text-muted-foreground" aria-live="polite">
-            <span className="tabular-nums text-foreground">{progress.done}</span> of{' '}
-            <span className="tabular-nums">{progress.total}</span> days written
+          Without it this is a dark page with a small mark floating in the
+          middle of it, and several minutes of that reads as broken. Keeping
+          the one line that matters visible also means the wait is spent
+          looking at the thing being planned.
+        */}
+        <div className="border-l-2 border-primary bg-muted/40 p-4">
+          <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
+            Building a plan for
           </p>
-        )}
+          <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{commitment}</p>
+        </div>
 
-        <p className="mt-6 text-center text-[0.8125rem] text-muted-foreground">
-          This takes a few minutes. If you close the tab it carries on without you and
-          finishes within the hour.
+        <LoadingPanel
+          title="Building your plan."
+          steps={WAITING_STEPS}
+          interval={9_000}
+          progress={progress}
+          className="mt-4"
+        />
+
+        <p className="mx-auto max-w-[38ch] text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
+          Close the tab if you like. It carries on without you and finishes within the hour.
         </p>
       </div>
     );
