@@ -1,0 +1,287 @@
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { Budget, Pace } from '@prisma/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { OptionCard } from '@/components/ui/option-card';
+import { LoadingPanel } from '@/components/ui/loader';
+import { EXPERIENCE_LEVELS, EXPERIENCE_LABEL, type ExperienceLevel } from '@/lib/experience';
+import { cn } from '@/lib/utils';
+
+/**
+ * The pace screen: the last thing asked before a plan exists.
+ *
+ * It also collects skills, hours and budget. Those were not asked during setup
+ * because nothing read them yet - the planner is the first consumer, and a
+ * plan built without them is generic in exactly the way that makes people
+ * abandon it on day three.
+ *
+ * Generation runs on the server for minutes, so this polls rather than waits.
+ * The poll is the only honest progress signal available: the work happens in a
+ * background task with no channel back to this page.
+ */
+
+const PACE_OPTIONS: Array<{ value: Pace; title: string; body: string; badge?: string }> = [
+  {
+    value: Pace.AI_RECOMMENDED,
+    title: 'Let the planner decide',
+    body: 'It weighs the idea against the hours you actually have and picks one.',
+    badge: 'Recommended',
+  },
+  { value: Pace.SLOW, title: 'Slow', body: '1-2 hours a day. More days, smaller steps.' },
+  { value: Pace.MODERATE, title: 'Moderate', body: '3-4 hours a day. Balanced tasks and milestones.' },
+  { value: Pace.FAST, title: 'Fast', body: '5+ hours a day. Bigger tasks, less hand-holding.' },
+];
+
+const BUDGET_OPTIONS: Array<{ value: Budget; label: string }> = [
+  { value: Budget.ZERO, label: 'Nothing' },
+  { value: Budget.UNDER_50, label: 'Under $50' },
+  { value: Budget.UNDER_200, label: 'Under $200' },
+  { value: Budget.OVER_200, label: 'Over $200' },
+];
+
+const WAITING_STEPS = [
+  'Reading your commitment and working out how long this actually takes.',
+  'Laying out the days and deciding what lands in each phase.',
+  'Writing each task: what to do, what done looks like, which tool to use.',
+  'This is the slow part. Every task is written individually so none of them are filler.',
+  'Still going. You can leave this page open or come back later - it keeps running.',
+];
+
+export type PaceFormProps = {
+  commitment: string;
+  initial: {
+    skills: string[];
+    dailyHours: number | null;
+    budget: Budget | null;
+    experienceLevel: ExperienceLevel | null;
+    pace: Pace | null;
+  };
+  /** True when a run was already in flight when the page loaded. */
+  alreadyRunning: boolean;
+};
+
+type Phase = 'form' | 'working' | 'error';
+
+export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps) {
+  const router = useRouter();
+
+  const [phase, setPhase] = React.useState<Phase>(alreadyRunning ? 'working' : 'form');
+  const [error, setError] = React.useState<string | null>(null);
+
+  const [pace, setPace] = React.useState<Pace>(initial.pace ?? Pace.AI_RECOMMENDED);
+  const [skills, setSkills] = React.useState(initial.skills.join(', '));
+  const [hours, setHours] = React.useState(initial.dailyHours ? String(initial.dailyHours) : '');
+  const [budget, setBudget] = React.useState<Budget | null>(initial.budget);
+  const [experience, setExperience] = React.useState<ExperienceLevel | null>(
+    initial.experienceLevel,
+  );
+
+  // ---- Polling ------------------------------------------------------------
+  React.useEffect(() => {
+    if (phase !== 'working') return;
+
+    let cancelled = false;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch('/api/l2/plan', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { state: string; error?: string };
+        if (cancelled) return;
+
+        if (data.state === 'ready') {
+          clearInterval(timer);
+          // A full reload, not a soft push: the dashboard is a server
+          // component and its cached render predates the plan.
+          window.location.href = '/dashboard';
+        } else if (data.state === 'failed') {
+          clearInterval(timer);
+          setError(data.error ?? 'The planner did not finish. Try again.');
+          setPhase('error');
+        }
+      } catch {
+        // A dropped poll is not a failed run. Try again on the next tick.
+      }
+    }, 5_000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [phase, router]);
+
+  async function submit() {
+    setError(null);
+    setPhase('working');
+
+    const parsedHours = hours.trim() === '' ? null : Number(hours);
+
+    try {
+      const res = await fetch('/api/l2/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pace,
+          skills: skills
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 12),
+          dailyHours: Number.isFinite(parsedHours) ? parsedHours : null,
+          budget,
+          experienceLevel: experience,
+        }),
+      });
+
+      if (!res.ok && res.status !== 202) {
+        const data = (await res.json().catch(() => null)) as { message?: string } | null;
+        setError(data?.message ?? 'We could not start the planner.');
+        setPhase('error');
+      }
+    } catch {
+      setError('The network dropped before the planner started.');
+      setPhase('error');
+    }
+  }
+
+  if (phase === 'working') {
+    return (
+      <div className="mt-10">
+        <LoadingPanel title="Building your plan." steps={WAITING_STEPS} interval={9_000} />
+        <p className="mt-6 text-center text-[0.8125rem] text-muted-foreground">
+          This takes a few minutes. Closing the tab will not stop it.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-10">
+      <div className="border-l-2 border-primary bg-muted/40 p-4">
+        <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
+          Your commitment
+        </p>
+        <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{commitment}</p>
+      </div>
+
+      <section className="mt-10">
+        <h2 className="display text-[1.5rem] leading-snug">How hard do you want this?</h2>
+        <p className="mt-2.5 max-w-[38rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          This sets how much lands on each day and how long the sprint runs. It cannot be
+          changed once the plan is built.
+        </p>
+        <div className="mt-7 grid gap-2.5">
+          {PACE_OPTIONS.map((option) => (
+            <OptionCard
+              key={option.value}
+              selected={pace === option.value}
+              onClick={() => setPace(option.value)}
+              title={option.title}
+              body={option.body}
+              badge={option.badge}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-12">
+        <h2 className="display text-[1.5rem] leading-snug">How do you build?</h2>
+        <p className="mt-2.5 max-w-[38rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          This decides which tools the plan is allowed to reach for.
+        </p>
+        <div className="mt-7 grid gap-2.5">
+          {EXPERIENCE_LEVELS.map((level) => (
+            <OptionCard
+              key={level}
+              selected={experience === level}
+              onClick={() => setExperience(level)}
+              title={EXPERIENCE_LABEL[level]}
+              body={EXPERIENCE_BODY[level]}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-12 grid gap-7 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="hours">Hours a day, realistically</Label>
+          <Input
+            id="hours"
+            type="number"
+            min={1}
+            max={16}
+            inputMode="numeric"
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+            placeholder="3"
+            className="mt-2"
+          />
+          <p className="mt-2 text-[0.8125rem] text-muted-foreground">
+            The number you will still have on a bad week, not your best day.
+          </p>
+        </div>
+
+        <div>
+          <Label htmlFor="skills">What you are already good at</Label>
+          <Input
+            id="skills"
+            value={skills}
+            onChange={(e) => setSkills(e.target.value)}
+            placeholder="sales, writing, design"
+            className="mt-2"
+          />
+          <p className="mt-2 text-[0.8125rem] text-muted-foreground">
+            Comma separated. The plan spends fewer days on these.
+          </p>
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <Label>What you can spend on tools</Label>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {BUDGET_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={budget === option.value}
+              onClick={() => setBudget(budget === option.value ? null : option.value)}
+              className={cn(
+                'rounded-full border px-3.5 py-1.5 text-[0.8125rem] transition-colors',
+                budget === option.value
+                  ? 'border-primary bg-primary/10 text-foreground'
+                  : 'border-border text-muted-foreground hover:border-input',
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2.5 text-[0.8125rem] text-muted-foreground">
+          Every task names a free option regardless. This only decides what else gets suggested.
+        </p>
+      </section>
+
+      {error && (
+        <p role="alert" className="mt-8 text-[0.875rem] text-destructive">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-10 flex items-center gap-4">
+        <Button onClick={submit}>Build my plan</Button>
+        <p className="text-[0.8125rem] text-muted-foreground">Takes a few minutes.</p>
+      </div>
+    </div>
+  );
+}
+
+const EXPERIENCE_BODY: Record<ExperienceLevel, string> = {
+  NO_CODE_AI:
+    'You ship with AI and no-code tools. No task will require writing code by hand.',
+  BEGINNER: 'You can follow a tutorial and change things, but not build from nothing yet.',
+  INTERMEDIATE: 'You have shipped something before and can debug your own work.',
+  ADVANCED: 'You build custom backends and do not need the steps spelled out.',
+};

@@ -16,8 +16,9 @@ name: Scheduled jobs
 
 on:
   schedule:
-    # Every five minutes. GitHub rejects anything tighter in practice.
-    - cron: '*/5 * * * *'
+    # Every fifteen minutes. Check-ins are keyed per task, so an extra run
+    # costs nothing and a missed one costs somebody their day.
+    - cron: '*/15 * * * *'
     # Lifecycle sweeps hourly: missed-task escalation, dormancy, pruning.
     - cron: '0 * * * *'
     # Daily research at 07:00 IST. GitHub schedules in UTC, and IST is
@@ -35,11 +36,6 @@ jobs:
   checkins:
     name: Send due check-ins
     runs-on: ubuntu-latest
-    # /api/cron/checkins is not built yet - it belongs to the task loop. Until
-    # it exists this job fails every five minutes and mails a failure notice
-    # each time, which trains you to ignore the one alert that will matter.
-    # Flip to true with the endpoint.
-    if: false
     steps:
       - name: GET /api/cron/checkins
         env:
@@ -58,9 +54,10 @@ jobs:
   lifecycle:
     name: Lifecycle sweep
     runs-on: ubuntu-latest
-    # Same: /api/cron/lifecycle is not built yet. Restore the schedule
-    # condition below when it is.
-    if: false
+    # Hourly only. The sweep advances days, escalates misses and closes
+    # finished sprints - none of which needs quarter-hour resolution, and all
+    # of which writes to every live sprint.
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 * * * *'
     steps:
       - name: GET /api/cron/lifecycle
         env:

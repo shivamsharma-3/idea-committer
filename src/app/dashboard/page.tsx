@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { BanStatus, SprintStatus } from '@prisma/client';
+import { BanStatus, SprintStatus, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
-import { PHASE_LABEL } from '@/lib/phases';
+import { MAX_SKIPS, PHASE_LABEL, quitLabelFor, rulesFor } from '@/lib/phases';
+import { summarise } from '@/lib/sprint';
+import { SprintBoard } from '@/components/sprint-board';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,8 +17,14 @@ export const metadata: Metadata = {
 };
 
 const LIVE: SprintStatus[] = [SprintStatus.ACTIVE, SprintStatus.PAUSED];
+const OPEN: TaskStatus[] = [TaskStatus.UNLOCKED, TaskStatus.IN_PROGRESS, TaskStatus.DISPUTED];
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ restored?: string }>;
+}) {
+  const restored = (await searchParams).restored === '1';
   const user = await getCurrentUser();
   if (!user) redirect('/register');
 
@@ -125,21 +133,77 @@ export default async function DashboardPage() {
   }
 
   // ---- Running -------------------------------------------------------------
+  const tasks = await prisma.executionTask.findMany({
+    where: { sprintId: sprint.id },
+    orderBy: { dayNumber: 'asc' },
+    select: { dayNumber: true, taskTitle: true, status: true, dueAt: true },
+  });
+
+  const progress = summarise(tasks);
+  const today = tasks.find((task) => OPEN.includes(task.status)) ?? null;
+  const rules = rulesFor(sprint.currentPhase);
+  const daysRemaining = Math.max(0, sprint.totalDuration - sprint.currentDay);
+
   return (
     <div className="mx-auto w-full max-w-measure px-4 py-12 sm:px-6">
+      {restored && (
+        <p className="mb-8 rounded-lg border-l-2 border-primary bg-primary/[0.04] p-4 text-[0.9375rem] leading-relaxed">
+          Your sprint is back exactly as it was. Nothing was lost.
+        </p>
+      )}
+
       <p className="eyebrow">{PHASE_LABEL[sprint.currentPhase]}</p>
-      <h1 className="display-lower mt-4 max-w-[30ch] text-[clamp(1.5rem,4vw,2.25rem)]">{sprint.commitment}</h1>
+      <h1 className="display-lower mt-4 max-w-[30ch] text-[clamp(1.5rem,4vw,2.25rem)]">
+        {sprint.commitment}
+      </h1>
       <p className="stat mt-5 text-[0.8125rem] text-muted-foreground">
-        Day {sprint.currentDay} of {sprint.totalDuration} · {sprint._count.tasks} tasks ·{' '}
-        {sprint.skipsUsed}/3 skips used
+        Day {sprint.currentDay} of {sprint.totalDuration} · {progress.completed} done ·{' '}
+        {progress.missed} missed · {sprint.skipsUsed}/{MAX_SKIPS} skips used
       </p>
 
-      <div className="mt-12 border-t pt-8">
-        <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
-          The daily task view, proof submission, skips and disputes are the next thing being
-          built. Your plan is generated and stored; nothing here is lost.
-        </p>
-      </div>
+      {sprint.reviewOpenedAt && (
+        <div className="mt-8 rounded-lg border-l-2 border-destructive bg-destructive/[0.05] p-4">
+          <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
+            Open for review
+          </p>
+          <p className="mt-2 text-[0.9375rem] leading-relaxed">
+            {sprint.consecutiveMisses} days have gone by without proof. Submitting anything for
+            the open day closes this. Nothing has been decided.
+          </p>
+        </div>
+      )}
+
+      {/* ---- Today ------------------------------------------------------- */}
+      {today ? (
+        <section className="mt-10 rounded-xl border p-5 sm:p-6">
+          <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
+            Day {today.dayNumber}
+          </p>
+          <h2 className="display-lower mt-2 text-[1.375rem] leading-snug">{today.taskTitle}</h2>
+          <Button className="mt-5" asChild>
+            <Link href={`/sprint/day/${today.dayNumber}`}>Open today&rsquo;s task</Link>
+          </Button>
+        </section>
+      ) : (
+        <section className="mt-10 rounded-xl border p-5 sm:p-6">
+          <h2 className="display-lower text-[1.375rem] leading-snug">Nothing open right now.</h2>
+          <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+            The next day unlocks at your check-in time.
+          </p>
+        </section>
+      )}
+
+      <SprintBoard
+        currentDay={sprint.currentDay}
+        quitLabel={quitLabelFor(sprint.currentPhase, daysRemaining)}
+        undoWindowHours={rules.undoWindowHours}
+        days={tasks.map((task) => ({
+          dayNumber: task.dayNumber,
+          title: task.taskTitle,
+          status: task.status,
+          dueAt: task.dueAt ? task.dueAt.toISOString() : null,
+        }))}
+      />
     </div>
   );
 }

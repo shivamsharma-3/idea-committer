@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { IntensityLevel, ScheduleType } from '@prisma/client';
+import { Budget, IntensityLevel, Pace, ProofType, ScheduleType } from '@prisma/client';
 import { isValidTimeZone } from './time';
+import { EXPERIENCE_LEVELS } from './experience';
 
 /** Request schemas. Every API route parses its body through one of these. */
 
@@ -55,6 +56,67 @@ export const sprintSetupSchema = z
     (value) => value.intensityLevel !== IntensityLevel.PUBLIC || Boolean(value.displayName),
     { message: 'Public sprints need a display name.', path: ['displayName'] },
   );
+
+/**
+ * The pace screen. Skills, hours and budget are asked here rather than in
+ * setup because this is the first moment they change anything: they are what
+ * the planner reads, and setup ran before there was a plan to shape.
+ */
+export const planRequestSchema = z.object({
+  pace: z.nativeEnum(Pace),
+  skills: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+  dailyHours: z.number().int().min(1).max(16).nullable().default(null),
+  budget: z.nativeEnum(Budget).nullable().default(null),
+  experienceLevel: z.enum(EXPERIENCE_LEVELS).nullable().default(null),
+});
+
+export const proofSchema = z
+  .object({
+    proofType: z.nativeEnum(ProofType),
+    content: z.string().trim().max(10_000).default(''),
+    storageUrl: z.string().trim().url().max(600).nullable().default(null),
+  })
+  .refine((value) => value.content.length > 0 || value.storageUrl !== null, {
+    message: 'Attach a link or describe what you did.',
+    path: ['content'],
+  })
+  .refine(
+    (value) =>
+      value.proofType !== ProofType.URL || isHttpUrl(value.content) || value.storageUrl !== null,
+    { message: 'That does not look like a link.', path: ['content'] },
+  );
+
+export const stuckSchema = z.object({
+  blockDescription: z
+    .string()
+    .trim()
+    .min(15, 'Say a bit more about what is blocking you - at least 15 characters.')
+    .max(2000),
+});
+
+export const skipRequestSchema = z.object({
+  reason: z.string().trim().min(15, 'Tell us what happened - at least 15 characters.').max(1000),
+});
+
+export const disputeSchema = z.object({
+  argument: z.string().trim().min(20, 'Make the case in at least 20 characters.').max(2000),
+});
+
+export const quitSchema = z.object({
+  reason: z.string().trim().min(10, 'One line is enough, but we do need one.').max(1000),
+  confirm: z.literal(true, {
+    errorMap: () => ({ message: 'Tick the box to confirm.' }),
+  }),
+});
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export const checkinResponseSchema = z.object({
   response: z

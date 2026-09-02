@@ -1,0 +1,156 @@
+import { SprintStatus } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { fail, handler, ok } from '@/lib/api';
+import { checkBearer } from '@/lib/crypto';
+import { env } from '@/lib/env';
+import { sweepSprint, summarise } from '@/lib/sprint';
+import { REVIEW_WINDOW_HOURS, SUSPICION_WINDOW_HOURS } from '@/lib/phases';
+import { sendEmail } from '@/lib/email/client';
+import {
+  reviewOpenedEmail,
+  sprintCompletedEmail,
+  sprintFailedEmail,
+} from '@/lib/email/templates';
+import { TaskStatus } from '@prisma/client';
+import { track } from '@/lib/analytics';
+import { pruneMagicLinks } from '@/lib/auth';
+import { reportError } from '@/lib/observability';
+
+export const runtime = 'nodejs';
+export const maxDuration = 300;
+export const dynamic = 'force-dynamic';
+
+/**
+ * The sweeper. Runs hourly and is the only thing in the product that moves a
+ * sprint forward without the user doing anything.
+ *
+ * It does four jobs, in order:
+ *
+ *  1. Closes expired suspicion clocks. A proof flagged suspicious gets an hour
+ *     to be clarified; after that the day is missed like any other.
+ *  2. Sweeps every live sprint - unlocking days that have come due, marking
+ *     days that went by, advancing phase, and deciding review/fail/complete.
+ *  3. Emails on state changes, because a sprint that quietly fails while you
+ *     were away is the single most avoidable way to lose someone.
+ *  4. Housekeeping: expired magic links.
+ *
+ * Everything here is idempotent. Running it twice in an hour is a no-op the
+ * second time, which is the only safe assumption about external schedulers.
+ */
+export const GET = handler(async (req) => {
+  if (!checkBearer(req.headers.get('authorization'), env.cronSecret)) {
+    return fail(401, 'unauthorized', 'Bad cron secret.');
+  }
+
+  const now = new Date();
+
+  // ---- 1. Suspicion clocks that ran out -----------------------------------
+  const expiredSuspicion = await prisma.executionTask.updateMany({
+    where: {
+      status: TaskStatus.IN_PROGRESS,
+      suspicionDeadline: { not: null, lte: now },
+      completedAt: null,
+    },
+    data: { status: TaskStatus.MISSED, missedAt: now, suspicionDeadline: null },
+  });
+
+  // ---- 2. Sweep -----------------------------------------------------------
+  const sprints = await prisma.sprint.findMany({
+    where: { status: SprintStatus.ACTIVE, plan: { isNot: null } },
+    include: { user: { select: { id: true, email: true } } },
+  });
+
+  const counts = { unlocked: 0, missed: 0, review: 0, failed: 0, completed: 0, errors: 0 };
+
+  for (const sprint of sprints) {
+    try {
+      const before = sprint.reviewOpenedAt;
+      const result = await sweepSprint(sprint, now);
+
+      counts.unlocked += result.unlocked;
+      counts.missed += result.missed;
+
+      if (result.outcome === 'review' && !before) {
+        counts.review += 1;
+        await sendEmail({
+          to: sprint.user.email,
+          content: reviewOpenedEmail({
+            missedDays: sprint.consecutiveMisses + result.missed,
+            hoursToRespond: REVIEW_WINDOW_HOURS,
+            webUrl: `${env.appUrl}/dashboard`,
+            userId: sprint.user.id,
+          }),
+          kind: 'sprint_review',
+          idempotencyKey: `review:${sprint.id}:${now.toISOString().slice(0, 10)}`,
+          userId: sprint.user.id,
+          sprintId: sprint.id,
+          transactional: true,
+        });
+      }
+
+      if (result.outcome === 'failed' || result.outcome === 'completed') {
+        const tasks = await prisma.executionTask.findMany({
+          where: { sprintId: sprint.id },
+          select: { status: true },
+        });
+        const progress = summarise(tasks);
+        const skipped = tasks.filter((t) => t.status === TaskStatus.OVERRIDDEN).length;
+
+        const finished = await prisma.sprint.findUniqueOrThrow({ where: { id: sprint.id } });
+        const didComplete = finished.status === SprintStatus.COMPLETED;
+
+        if (result.outcome === 'failed') counts.failed += 1;
+        else counts.completed += 1;
+
+        await sendEmail({
+          to: sprint.user.email,
+          content: didComplete
+            ? sprintCompletedEmail({
+                commitment: sprint.commitment,
+                completed: progress.completed,
+                total: progress.total,
+                skipped,
+                webUrl: `${env.appUrl}/dashboard`,
+                userId: sprint.user.id,
+              })
+            : sprintFailedEmail({
+                completed: progress.completed,
+                total: progress.total,
+                webUrl: `${env.appUrl}/dashboard`,
+                userId: sprint.user.id,
+              }),
+          kind: didComplete ? 'sprint_completed' : 'sprint_failed',
+          idempotencyKey: `end:${sprint.id}`,
+          userId: sprint.user.id,
+          sprintId: sprint.id,
+          transactional: true,
+        });
+
+        await track(didComplete ? 'sprint_completed' : 'sprint_failed', {
+          userId: sprint.user.id,
+          sprintId: sprint.id,
+          props: { completed: progress.completed, total: progress.total, skipped },
+        });
+      }
+    } catch (error) {
+      reportError(error, { scope: 'cron.lifecycle', tags: { sprintId: sprint.id } });
+      counts.errors += 1;
+    }
+  }
+
+  // ---- 4. Housekeeping ----------------------------------------------------
+  const prunedLinks = await pruneMagicLinks();
+
+  const summary = {
+    live: sprints.length,
+    suspicionExpired: expiredSuspicion.count,
+    prunedLinks,
+    ...counts,
+  };
+
+  await prisma.analyticsEvent.create({
+    data: { name: 'checkin_missed', props: { run: 'lifecycle', ...summary } },
+  });
+
+  return ok(summary);
+});
