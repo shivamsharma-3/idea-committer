@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { HomeTabs } from '@/components/home/home-tabs';
-import { IdeaCarousel } from '@/components/idea-carousel';
+import { IdeaLattice } from '@/components/idea-lattice';
 import type { IdeaCardData } from '@/components/home/idea-card';
 import { prisma } from '@/lib/prisma';
 import { bucketQuitReasons } from '@/lib/ideas';
@@ -84,7 +84,7 @@ export default async function IdeasPage() {
           Positioned rather than laid out, so it cannot affect the height of
           the text beside it or reflow anything when it resizes.
         */}
-        <IdeaCarousel className="pointer-events-none absolute right-[4%] top-1/2 hidden h-[26rem] w-[26rem] -translate-y-1/2 lg:block xl:right-[8%] xl:h-[30rem] xl:w-[30rem]" />
+        <IdeaLattice className="pointer-events-none absolute right-[1%] top-1/2 hidden h-[26rem] w-[36rem] -translate-y-1/2 lg:block xl:right-[3%] xl:h-[30rem] xl:w-[44rem]" />
 
         <div className="relative mx-auto w-full max-w-measure px-5 py-16 sm:px-8 sm:py-20">
           <p className="eyebrow">The library</p>
