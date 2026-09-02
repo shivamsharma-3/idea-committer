@@ -456,25 +456,48 @@
    generic spinner and said nothing about this product.
    --------------------------------------------------------------------------- */
 
-/* A grain falling through the neck. Fades at both ends so it reads as a
-   stream rather than a shuttling dot. */
+/* Sand falling through the neck. Staggered copies read as a stream rather
+   than a metronome. */
 @keyframes sand-fall {
-  0%   { transform: translateY(0) scale(0.7); opacity: 0; }
-  20%  { opacity: 1; transform: translateY(calc(var(--fall, 9px) * 0.2)) scale(1); }
-  80%  { opacity: 1; }
-  100% { transform: translateY(var(--fall, 9px)) scale(0.7); opacity: 0; }
+  0%   { transform: translateY(0) scale(0.6); opacity: 0; }
+  18%  { opacity: 1; transform: translateY(1.4px) scale(1); }
+  82%  { opacity: 1; }
+  100% { transform: translateY(var(--fall, 8px)) scale(0.6); opacity: 0; }
 }
 
-/* The upper chamber emptying, and the lower one filling, on the same clock.
-   Only used when there is no real progress to show. */
-@keyframes sand-drain {
-  from { transform: scaleY(1); }
-  to   { transform: scaleY(0.05); }
+/* The upper chamber emptying.
+
+   A tall rect is clipped to the funnel and slid downwards, so what you see is
+   a flat sand surface dropping towards the neck - which is how an hourglass
+   actually empties. Scaling the sand instead squashed it, and read as the
+   sand shrinking rather than draining. */
+@keyframes sand-level-drop {
+  0%   { transform: translateY(0); }
+  84%  { transform: translateY(10.6px); }
+  100% { transform: translateY(10.6px); }
 }
 
-@keyframes sand-fill {
-  from { transform: scaleY(0.05); }
-  to   { transform: scaleY(1); }
+/* The lower chamber filling.
+
+   A triangle growing from the base, clipped to the chamber, so it piles into
+   a cone and only squares off at the corners once it is deep enough - the
+   shape real sand makes. A rising flat level looked like a filling glass of
+   water. */
+@keyframes sand-pile-grow {
+  0%   { transform: scaleY(0.02); }
+  84%  { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+
+/* The turn.
+
+   Held until the sand has run, then a half revolution. The reset is invisible
+   on purpose: a glass rotated 180 degrees with a full lower chamber is
+   pixel-identical to an upright one with a full upper chamber, so the loop
+   restarts without a jump. */
+@keyframes hourglass-turn {
+  0%, 84% { transform: rotate(0deg); }
+  100%    { transform: rotate(180deg); }
 }
 
 /* A sweeping arc on the ring. This is what says "still working" when the sand

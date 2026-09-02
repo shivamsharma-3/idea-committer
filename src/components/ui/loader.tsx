@@ -19,21 +19,40 @@ import { cn } from '@/lib/utils';
  *
  * This product's mark is an hourglass and its subject is a fixed window of
  * time with work accumulating inside it, so the waiting state is the mark
- * doing the one thing it is for. It replaced three rotating rings, which read
- * as a generic spinner and said nothing about this product in particular.
+ * doing the one thing it is for.
  *
- * It has two modes, and the difference matters:
+ * It behaves like real sand rather than like a progress bar wearing a costume:
  *
- *   indeterminate  the sand drains, the glass turns, it drains again. Honest
- *                  about knowing nothing except that work is happening.
- *   determinate    given `value`, the lower chamber fills to exactly that
- *                  fraction and stops. Plan generation genuinely knows it has
- *                  written 20 of 38 days, and a shape that tells you so beats
- *                  a spinner that cannot.
+ *   upper chamber   a flat surface DROPPING towards the neck. Drawn as a tall
+ *                   rectangle clipped to the funnel and slid down, because
+ *                   scaling the sand squashed it and read as shrinking.
+ *   lower chamber   a cone PILING UP from the base, clipped to the chamber so
+ *                   it squares off at the corners only once it is deep enough.
+ *                   A rising flat level looked like a glass filling with water.
+ *   the neck        a continuous stream, staggered so it is not a metronome.
+ *   the turn        held until the sand has run, then half a revolution.
  *
- * Nothing here invents progress. A determinate fill appears only when a real
- * fraction is passed in.
+ * Two modes, and the difference matters:
+ *
+ *   indeterminate   the sand runs, the glass turns, it runs again. Honest
+ *                   about knowing nothing except that work is happening.
+ *   determinate     given `value`, the level and the pile are set to exactly
+ *                   that fraction and stay there. Plan generation genuinely
+ *                   knows it has written 20 of 38 days, and a shape that tells
+ *                   you so beats a spinner that cannot.
+ *
+ * Nothing here invents progress: the fill only ever comes from a real number.
+ * The motion that says "still working" - the stream and the ring's sweep -
+ * lives on the parts that are not claiming to measure anything, so a
+ * determinate glass is never mistaken for a frozen one.
  */
+
+/** How far the upper sand slides, in viewBox units, to empty completely. */
+const DROP = 10.6;
+
+/** One full run of the sand. The turn is the last sixth of it. */
+const CYCLE = '7s';
+
 export function Hourglass({
   size = 76,
   value,
@@ -46,55 +65,36 @@ export function Hourglass({
 }) {
   const determinate = typeof value === 'number' && Number.isFinite(value);
   const fill = determinate ? Math.min(1, Math.max(0, value)) : 0;
-
-  // The glass, matching the proportions of the header mark so the two read as
-  // the same object.
   const stroke = 'currentColor';
+
+  // SVG transforms need an explicit box, or percentages and lengths are
+  // resolved against the element rather than the viewBox and everything lands
+  // in the wrong place.
+  const box = { transformBox: 'view-box', transformOrigin: '24px 34px' } as const;
 
   return (
     <div
       className={cn('relative shrink-0 text-primary', className)}
       style={{ width: size, height: size }}
       role="img"
-      aria-label={
-        determinate ? `${Math.round(fill * 100)} percent complete` : 'Working'
-      }
+      aria-label={determinate ? `${Math.round(fill * 100)} percent complete` : 'Working'}
     >
-      <svg
-        viewBox="0 0 48 48"
-        width={size}
-        height={size}
-        fill="none"
-        style={
-          determinate
-            ? undefined
-            : {
-                transformOrigin: '50% 50%',
-                animation: 'hourglass-turn 5.6s var(--ease-in-out) infinite',
-              }
-        }
-      >
+      <svg viewBox="0 0 48 48" width={size} height={size} fill="none">
         <defs>
-          {/* Clips the sand to the inside of each chamber, so a rectangle
-              scaled on the y axis reads as a sand level rather than a bar. */}
-          {/* Upper chamber only: down the left funnel to the neck, back up
-              the right. Spanning both chambers here filled the whole glass
-              and the thing read as a solid silhouette. */}
+          {/* Upper chamber: down the left funnel to the neck, back up the right. */}
           <clipPath id="ic-glass-top">
             <path d="M18.4 14 C18.4 19.2 24 22.5 24 24 C24 22.5 29.6 19.2 29.6 14 Z" />
           </clipPath>
-          {/* Lower chamber only: out from the neck to the base. */}
+          {/* Lower chamber: out from the neck to the base. */}
           <clipPath id="ic-glass-bottom">
             <path d="M24 24 C24 25.5 18.4 28.8 18.4 34 H29.6 C29.6 28.8 24 25.5 24 24 Z" />
           </clipPath>
         </defs>
 
-        {/* The ring, and an arc sweeping around it.
+        {/* The ring, and an arc sweeping it.
 
-            The arc is what carries "still working" when the sand is showing a
-            real progress level and is therefore, correctly, motionless. Without
-            it a determinate hourglass sits perfectly still for the minute
-            between one batch landing and the next, and reads as frozen. */}
+            The arc carries "still working" when the sand is showing a real
+            progress level and is therefore, correctly, motionless. */}
         <circle cx="24" cy="24" r="20" stroke={stroke} strokeWidth="1.4" opacity="0.28" />
         <circle
           cx="24"
@@ -104,94 +104,97 @@ export function Hourglass({
           strokeWidth="1.4"
           strokeLinecap="round"
           pathLength={1}
-          strokeDasharray="0.16 0.84"
-          opacity="0.85"
+          strokeDasharray="0.14 0.86"
+          opacity="0.8"
           style={{
-            transformOrigin: '50% 50%',
-            animation: 'ring-sweep 2.8s linear infinite',
+            transformBox: 'view-box',
+            transformOrigin: '24px 24px',
+            animation: 'ring-sweep 3s linear infinite',
           }}
         />
 
-        {/* Plates. */}
-        <path
-          d="M16.5 14 H31.5 M16.5 34 H31.5"
-          stroke={stroke}
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-
-        {/* Upper chamber: drains. */}
-        <g clipPath="url(#ic-glass-top)">
-          <rect
-            x="17"
-            y="14"
-            width="14"
-            height="20"
-            fill={stroke}
-            opacity="0.9"
-            style={{
-              transformOrigin: '50% 24px',
-              transform: determinate ? `scaleY(${1 - fill})` : undefined,
-              transition: determinate ? 'transform 700ms var(--ease-out-expo)' : undefined,
-              animation: determinate
-                ? undefined
-                : 'sand-drain 4.9s var(--ease-in-out) infinite',
-            }}
+        {/* Everything that turns. */}
+        <g
+          style={{
+            transformBox: 'view-box',
+            transformOrigin: '24px 24px',
+            animation: determinate ? undefined : `hourglass-turn ${CYCLE} linear infinite`,
+          }}
+        >
+          {/* Plates. */}
+          <path
+            d="M16.5 14 H31.5 M16.5 34 H31.5"
+            stroke={stroke}
+            strokeWidth="1.9"
+            strokeLinecap="round"
           />
-        </g>
 
-        {/* Lower chamber: fills. Anchored to the base, so it rises. */}
-        <g clipPath="url(#ic-glass-bottom)">
-          <rect
-            x="17"
-            y="24"
-            width="14"
-            height="10"
-            fill={stroke}
-            style={{
-              transformOrigin: '50% 34px',
-              transform: determinate ? `scaleY(${fill})` : undefined,
-              transition: determinate ? 'transform 700ms var(--ease-out-expo)' : undefined,
-              animation: determinate
-                ? undefined
-                : 'sand-fill 4.9s var(--ease-in-out) infinite',
-            }}
-          />
-        </g>
-
-        {/* The glass itself, drawn over the sand so the sand sits inside it. */}
-        <path
-          d="M18.4 14 C18.4 19.2 24 22.5 24 24 C24 25.5 18.4 28.8 18.4 34"
-          stroke={stroke}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M29.6 14 C29.6 19.2 24 22.5 24 24 C24 25.5 29.6 28.8 29.6 34"
-          stroke={stroke}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-
-        {/* Grains mid-fall, offset in time so the neck reads as a stream
-            rather than a metronome. */}
-        {(!determinate || fill < 1) && (
-          <g>
-            {[0, 0.4, 0.8, 1.2].map((delay, index) => (
-              <circle
-                key={index}
-                cx="24"
-                cy="25.2"
-                r="0.85"
-                fill={stroke}
-                style={{
-                  animation: `sand-fall 1.6s linear ${delay}s infinite`,
-                  ['--fall' as string]: '7.4px',
-                }}
-              />
-            ))}
+          {/* Upper sand: a flat surface dropping towards the neck. */}
+          <g clipPath="url(#ic-glass-top)">
+            <rect
+              x="16"
+              y="14"
+              width="16"
+              height="24"
+              fill={stroke}
+              style={{
+                transformBox: 'view-box',
+                transformOrigin: '24px 14px',
+                transform: determinate ? `translateY(${(DROP * fill).toFixed(2)}px)` : undefined,
+                transition: determinate ? 'transform 600ms var(--ease-out-expo)' : undefined,
+                animation: determinate ? undefined : `sand-level-drop ${CYCLE} linear infinite`,
+              }}
+            />
           </g>
-        )}
+
+          {/* Lower sand: a cone piling up from the base. */}
+          <g clipPath="url(#ic-glass-bottom)">
+            <path
+              d="M11 34 L24 19.6 L37 34 Z"
+              fill={stroke}
+              style={{
+                ...box,
+                transform: determinate ? `scaleY(${Math.max(0.02, fill).toFixed(3)})` : undefined,
+                transition: determinate ? 'transform 600ms var(--ease-out-expo)' : undefined,
+                animation: determinate ? undefined : `sand-pile-grow ${CYCLE} linear infinite`,
+              }}
+            />
+          </g>
+
+          {/* The glass, over the sand so the sand sits inside it. */}
+          <path
+            d="M18.4 14 C18.4 19.2 24 22.5 24 24 C24 25.5 18.4 28.8 18.4 34"
+            stroke={stroke}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M29.6 14 C29.6 19.2 24 22.5 24 24 C24 25.5 29.6 28.8 29.6 34"
+            stroke={stroke}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+
+          {/* The stream. Runs whenever there is anything left to fall. */}
+          {(!determinate || fill < 1) && (
+            <g>
+              <rect x="23.65" y="24.4" width="0.7" height="8.4" fill={stroke} opacity="0.22" />
+              {[0, 0.34, 0.68, 1.02].map((delay, index) => (
+                <circle
+                  key={index}
+                  cx="24"
+                  cy="24.9"
+                  r="0.8"
+                  fill={stroke}
+                  style={{
+                    animation: `sand-fall 1.36s linear ${delay}s infinite`,
+                    ['--fall' as string]: '7.8px',
+                  }}
+                />
+              ))}
+            </g>
+          )}
+        </g>
       </svg>
     </div>
   );
