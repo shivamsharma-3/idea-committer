@@ -40,8 +40,17 @@ async function alreadyRanThisSlot(now: Date): Promise<boolean> {
   const slotStart = new Date(now);
   slotStart.setUTCHours(now.getUTCHours() < 12 ? 0 : 12, 0, 0, 0);
 
+  // Only a SUCCESSFUL run claims the slot. A failed one must not, or a single
+  // transient rejection costs the whole half-day: the run at 14:58 on 2 Sep
+  // died in 1.2 seconds because plan generation was spending the same 8,000
+  // tokens-per-minute budget at that moment, and under the first version of
+  // this lock that one collision would have blocked every retry until midnight.
   const previous = await prisma.analyticsEvent.findFirst({
-    where: { name: 'research_run', createdAt: { gte: slotStart } },
+    where: {
+      name: 'research_run',
+      createdAt: { gte: slotStart },
+      props: { path: ['ok'], equals: true },
+    },
     select: { id: true },
   });
   return previous !== null;
