@@ -281,6 +281,123 @@ async function pace(): Promise<void> {
   if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Stage 1's output, held between invocations while stage 2 runs in chunks. */
+export type PlanOutline = {
+  totalDays: number;
+  rationale: string;
+  titles: string[];
+};
+
+/**
+ * Stage 1 on its own.
+ *
+ * Split out because the whole two-stage run does not fit in one serverless
+ * invocation. A 30-task plan is an outline call plus six paced expansion
+ * batches, which lands within a few seconds of the 300s ceiling and then dies
+ * having written nothing at all - no plan, no error, no way to tell the
+ * difference between "still working" and "gone". Callers that can span
+ * invocations run this once, persist the result, and drive `expandRange`
+ * until the plan is full.
+ *
+ * Returns null when the model could not produce a usable skeleton. There is no
+ * partial outline worth keeping.
+ */
+export async function planOutline(input: PlanInput): Promise<PlanOutline | null> {
+  const outline = await chatJson(
+    {
+      model: env.summaryModel,
+      system: OUTLINE_SYSTEM,
+      user: describeInput(input),
+      maxTokens: 2_600,
+      temperature: 0.4,
+      timeoutMs: 90_000,
+    },
+    (value) => {
+      const result = outlineSchema.safeParse(value);
+      return result.success ? result.data : null;
+    },
+  );
+
+  if (!outline) return null;
+
+  return {
+    // One task per day, so the sprint cannot be shorter than its task count.
+    totalDays: Math.max(outline.totalDays, outline.titles.length),
+    rationale: outline.rationale.trim(),
+    titles: outline.titles,
+  };
+}
+
+/** The compact whole-plan map each batch needs in order to fit into it. */
+function contoursOf(titles: string[]): string {
+  return titles
+    .map((title, i) => `${i + 1}. [${PHASE_LABEL[phaseForIndex(i, titles.length)]}] ${title}`)
+    .join('\n');
+}
+
+/**
+ * Expands one window of the outline into full tasks.
+ *
+ * `startIndex` is zero-based. Days the model fails on come back as stubs
+ * rather than as gaps, and are reported in `degraded` so the caller can retry
+ * them once the per-minute token budget has recovered.
+ */
+export async function expandRange(
+  input: PlanInput,
+  outline: PlanOutline,
+  startIndex: number,
+  count: number,
+): Promise<{ tasks: GeneratedTask[]; degraded: number[] }> {
+  const total = outline.titles.length;
+  const end = Math.min(startIndex + count, total);
+  const window = outline.titles.slice(startIndex, end);
+  const defaultHours = input.pace === 'FAST' ? 4 : input.pace === 'MODERATE' ? 3 : 1.5;
+
+  const batch = await chatJson(
+    {
+      model: env.summaryModel,
+      system: EXPAND_SYSTEM,
+      user: [
+        describeInput(input),
+        `\nSPRINT LENGTH: ${outline.totalDays} days, ${total} tasks.`,
+        `\nFULL OUTLINE FOR CONTEXT:\n${contoursOf(outline.titles)}`,
+        `\nWRITE ONLY DAYS ${startIndex + 1} TO ${end}, IN ORDER:`,
+        window.map((t, i) => `${startIndex + i + 1}. ${t}`).join('\n'),
+      ].join('\n'),
+      maxTokens: 3_200,
+      temperature: 0.4,
+      timeoutMs: 90_000,
+    },
+    (value) => {
+      const result = batchSchema.safeParse(value);
+      return result.success ? result.data : null;
+    },
+  );
+
+  const tasks: GeneratedTask[] = [];
+  const degraded: number[] = [];
+
+  for (let i = 0; i < window.length; i += 1) {
+    const index = startIndex + i;
+    const raw = batch?.tasks[i];
+    if (raw) {
+      tasks.push(toGenerated(raw, index, total));
+    } else {
+      // One bad batch degrades those days, never the whole plan.
+      degraded.push(index + 1);
+      tasks.push(stubTask(window[i]!, index, total, defaultHours));
+    }
+  }
+
+  return { tasks, degraded };
+}
+
+/** How many tasks one expansion call writes. Exported so routes can budget. */
+export const EXPAND_BATCH_SIZE = BATCH_SIZE;
+
+/** Waits out the per-minute token budget between batches. Exported for the same reason. */
+export const pacePlanBatch = pace;
+
 export async function generatePlan(
   input: PlanInput,
   onProgress?: (progress: PlanProgress) => void,

@@ -3,6 +3,7 @@ import {
   Pace,
   SprintStatus,
   TaskStatus,
+  type ExecutionPlan,
   type ExecutionTask,
   type Prisma,
   type Sprint,
@@ -10,7 +11,7 @@ import {
 import { prisma } from './prisma';
 import { addDays, zonedParts, zonedTimeToUtc } from './time';
 import { outcomeForMiss, phaseForIndex, REVIEW_WINDOW_HOURS } from './phases';
-import type { GeneratedPlan } from './plan';
+import type { GeneratedTask, PlanInput, PlanOutline } from './plan';
 
 /**
  * The running sprint: turning a generated plan into dated tasks, and moving
@@ -75,79 +76,155 @@ export function dueDates(start: Date, count: number, schedule: Schedule): Date[]
 }
 
 // ---------------------------------------------------------------------------
-// Materialising a plan
+// Materialising a plan, in pieces
 // ---------------------------------------------------------------------------
 
 /**
- * Writes a generated plan to the database and re-dates the sprint around it.
+ * What is persisted between the outline and the last expansion batch.
  *
- * The end date set during setup assumed 30 days because that is all setup
- * knew. The plan decides the real length, so the sprint's `endDate` and
- * `totalDuration` are corrected here. Skipping this is what would make a
- * 21-day sprint keep telling the user it ends on day 30.
- *
- * One transaction: a plan row without its tasks would leave the dashboard
- * permanently on "your plan is not built yet" with no way to retry.
+ * The plan row exists from the moment the outline lands, holding the outline
+ * and the exact inputs it was built from, because expansion runs across
+ * several invocations and each one has to reconstruct the same prompt. Version
+ * is stamped so a future shape change can be detected rather than misread.
  */
-export async function materialisePlan(
+export type PlanDraft = {
+  version: 1;
+  input: PlanInput;
+  outline: PlanOutline;
+};
+
+export function readDraft(plan: Pick<ExecutionPlan, 'plan'>): PlanDraft | null {
+  const value = plan.plan as unknown;
+  if (!value || typeof value !== 'object') return null;
+  const draft = value as Partial<PlanDraft>;
+  if (draft.version !== 1 || !draft.input || !draft.outline) return null;
+  if (!Array.isArray(draft.outline.titles) || draft.outline.titles.length === 0) return null;
+  return draft as PlanDraft;
+}
+
+/**
+ * Opens a plan: the outline is known, no tasks are written yet.
+ *
+ * The sprint's length is corrected here rather than at the end. Setup assumed
+ * 30 days because that is all it knew; the outline is the first thing that
+ * knows the real answer, and leaving the correction until the last batch would
+ * mean a 21-day sprint spent the whole of generation claiming to be 30.
+ *
+ * `currentDay` stays 0 deliberately - it is the marker for "this plan is still
+ * being written", and every reader that must not act on a half-built plan
+ * (the dashboard, both crons) keys off it.
+ */
+export async function beginPlan(
   sprint: Sprint,
-  generated: GeneratedPlan,
+  draft: PlanDraft,
   pace: Exclude<Pace, 'AI_RECOMMENDED'>,
-): Promise<{ planId: string; totalTasks: number; endDate: Date }> {
+): Promise<{ planId: string; totalTasks: number }> {
+  const totalTasks = draft.outline.titles.length;
   const start = sprint.startDate ?? new Date();
-  const dates = dueDates(start, generated.tasks.length, sprint);
-  const endDate = dates[dates.length - 1] ?? start;
+  const dates = dueDates(start, totalTasks, sprint);
 
-  const planId = await prisma.$transaction(async (tx) => {
-    const plan = await tx.executionPlan.create({
-      data: {
-        sprintId: sprint.id,
-        pace,
-        totalTasks: generated.tasks.length,
-        plan: generated as unknown as Prisma.InputJsonValue,
-        rationale: generated.rationale,
-      },
-    });
-
-    await tx.executionTask.createMany({
-      data: generated.tasks.map((task, index) => ({
-        planId: plan.id,
-        sprintId: sprint.id,
-        dayNumber: task.dayNumber,
-        phase: task.phase,
-        taskTitle: task.taskTitle,
-        taskDescription: task.taskDescription,
-        deliverable: task.deliverable,
-        toolFree: task.toolFree,
-        toolFreeUrl: task.toolFreeUrl,
-        toolPaid: task.toolPaid,
-        toolPaidUrl: task.toolPaidUrl,
-        aiRecommended: task.aiRecommended,
-        aiRecommendationReason: task.aiRecommendationReason,
-        resources: task.resources as unknown as Prisma.InputJsonValue,
-        estimatedHours: task.estimatedHours,
-        dueAt: dates[index] ?? null,
-        // Day 1 is available the moment the plan lands; the rest unlock on
-        // their own day. Otherwise someone who set up at 9pm stares at a
-        // locked screen until tomorrow morning.
-        status: index === 0 ? TaskStatus.UNLOCKED : TaskStatus.LOCKED,
-      })),
-    });
-
-    await tx.sprint.update({
-      where: { id: sprint.id },
-      data: {
-        totalDuration: generated.totalDays,
-        currentDay: 1,
-        currentPhase: Phase.HONEYMOON,
-        endDate,
-      },
-    });
-
-    return plan.id;
+  const plan = await prisma.executionPlan.upsert({
+    where: { sprintId: sprint.id },
+    create: {
+      sprintId: sprint.id,
+      pace,
+      totalTasks,
+      plan: draft as unknown as Prisma.InputJsonValue,
+      rationale: draft.outline.rationale,
+    },
+    update: {
+      pace,
+      totalTasks,
+      plan: draft as unknown as Prisma.InputJsonValue,
+      rationale: draft.outline.rationale,
+    },
   });
 
-  return { planId, totalTasks: generated.tasks.length, endDate };
+  await prisma.sprint.update({
+    where: { id: sprint.id },
+    data: {
+      totalDuration: draft.outline.totalDays,
+      endDate: dates[dates.length - 1] ?? sprint.endDate,
+      currentDay: 0,
+      currentPhase: Phase.HONEYMOON,
+    },
+  });
+
+  return { planId: plan.id, totalTasks };
+}
+
+/**
+ * Writes one batch of expanded tasks.
+ *
+ * `skipDuplicates` against the [sprintId, dayNumber] unique key is what makes
+ * the whole chunked scheme safe to retry: a call that timed out after writing
+ * its rows but before returning is replayed harmlessly.
+ */
+export async function appendTasks(
+  sprint: Sprint,
+  planId: string,
+  tasks: GeneratedTask[],
+  totalTasks: number,
+): Promise<number> {
+  if (tasks.length === 0) return 0;
+
+  const start = sprint.startDate ?? new Date();
+  const dates = dueDates(start, totalTasks, sprint);
+
+  const { count } = await prisma.executionTask.createMany({
+    data: tasks.map((task) => ({
+      planId,
+      sprintId: sprint.id,
+      dayNumber: task.dayNumber,
+      phase: task.phase,
+      taskTitle: task.taskTitle,
+      taskDescription: task.taskDescription,
+      deliverable: task.deliverable,
+      toolFree: task.toolFree,
+      toolFreeUrl: task.toolFreeUrl,
+      toolPaid: task.toolPaid,
+      toolPaidUrl: task.toolPaidUrl,
+      aiRecommended: task.aiRecommended,
+      aiRecommendationReason: task.aiRecommendationReason,
+      resources: task.resources as unknown as Prisma.InputJsonValue,
+      estimatedHours: task.estimatedHours,
+      dueAt: dates[task.dayNumber - 1] ?? null,
+      // Day 1 is available the moment the plan opens; the rest unlock on their
+      // own day. Otherwise somebody who set up at 9pm stares at a locked
+      // screen until tomorrow morning.
+      status: task.dayNumber === 1 ? TaskStatus.UNLOCKED : TaskStatus.LOCKED,
+    })),
+    skipDuplicates: true,
+  });
+
+  return count;
+}
+
+/**
+ * Closes a plan once every task exists. Idempotent, and the only writer of the
+ * `currentDay > 0` marker that makes the sprint visible to the rest of the app.
+ */
+export async function finishPlan(sprintId: string, totalTasks: number): Promise<boolean> {
+  const written = await prisma.executionTask.count({ where: { sprintId } });
+  if (written < totalTasks) return false;
+
+  await prisma.sprint.updateMany({
+    where: { id: sprintId, currentDay: 0 },
+    data: { currentDay: 1, currentPhase: Phase.HONEYMOON },
+  });
+  return true;
+}
+
+/** Which day numbers still have no row. Drives the next expansion window. */
+export async function missingDays(sprintId: string, totalTasks: number): Promise<number[]> {
+  const rows = await prisma.executionTask.findMany({
+    where: { sprintId },
+    select: { dayNumber: true },
+  });
+  const have = new Set(rows.map((r) => r.dayNumber));
+  const missing: number[] = [];
+  for (let day = 1; day <= totalTasks; day += 1) if (!have.has(day)) missing.push(day);
+  return missing;
 }
 
 // ---------------------------------------------------------------------------

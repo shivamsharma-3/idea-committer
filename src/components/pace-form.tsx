@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import { Budget, Pace } from '@prisma/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,9 +18,14 @@ import { cn } from '@/lib/utils';
  * plan built without them is generic in exactly the way that makes people
  * abandon it on day three.
  *
- * Generation runs on the server for minutes, so this polls rather than waits.
- * The poll is the only honest progress signal available: the work happens in a
- * background task with no channel back to this page.
+ * Generation takes minutes and cannot fit in one request, so this page drives
+ * it: one call to draft the outline, then a loop of expand calls each writing
+ * a few days, until every task exists. That loop is also where the progress
+ * count comes from, which is why it is a real "17 of 30 days written" rather
+ * than a spinner and a guess.
+ *
+ * Closing the tab does not lose the work - the hourly sweep finishes stranded
+ * plans - it only means finishing later.
  */
 
 const PACE_OPTIONS: Array<{ value: Pace; title: string; body: string; badge?: string }> = [
@@ -67,10 +71,9 @@ export type PaceFormProps = {
 type Phase = 'form' | 'working' | 'error';
 
 export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps) {
-  const router = useRouter();
-
   const [phase, setPhase] = React.useState<Phase>(alreadyRunning ? 'working' : 'form');
   const [error, setError] = React.useState<string | null>(null);
+  const [progress, setProgress] = React.useState<{ done: number; total: number } | null>(null);
 
   const [pace, setPace] = React.useState<Pace>(initial.pace ?? Pace.AI_RECOMMENDED);
   const [skills, setSkills] = React.useState(initial.skills.join(', '));
@@ -80,38 +83,48 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
     initial.experienceLevel,
   );
 
-  // ---- Polling ------------------------------------------------------------
+  // ---- Driving the build --------------------------------------------------
+  // Expansion happens a few tasks per request because a whole plan does not
+  // fit in one serverless invocation. This page is the loop: it calls expand
+  // until every task exists. Closing the tab does not lose the work - the
+  // hourly sweep finishes stranded plans - it just finishes later.
+  const drive = React.useCallback(async () => {
+    for (let guard = 0; guard < 40; guard += 1) {
+      let res: Response;
+      try {
+        res = await fetch('/api/l2/plan/expand', { method: 'POST' });
+      } catch {
+        // A dropped connection loses at most one batch. Wait and resume.
+        await new Promise((r) => setTimeout(r, 4_000));
+        continue;
+      }
+
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { message?: string } | null;
+        setError(data?.message ?? 'The planner stopped partway. Try again.');
+        setPhase('error');
+        return;
+      }
+
+      const data = (await res.json()) as { state: string; done: number; total: number };
+      setProgress({ done: data.done, total: data.total });
+
+      if (data.state === 'ready') {
+        // A full reload, not a soft push: the dashboard is a server component
+        // and its cached render predates the plan.
+        window.location.href = '/dashboard';
+        return;
+      }
+    }
+
+    setError('That is taking longer than it should. Your progress is saved - try again.');
+    setPhase('error');
+  }, []);
+
   React.useEffect(() => {
     if (phase !== 'working') return;
-
-    let cancelled = false;
-    const timer = setInterval(async () => {
-      try {
-        const res = await fetch('/api/l2/plan', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = (await res.json()) as { state: string; error?: string };
-        if (cancelled) return;
-
-        if (data.state === 'ready') {
-          clearInterval(timer);
-          // A full reload, not a soft push: the dashboard is a server
-          // component and its cached render predates the plan.
-          window.location.href = '/dashboard';
-        } else if (data.state === 'failed') {
-          clearInterval(timer);
-          setError(data.error ?? 'The planner did not finish. Try again.');
-          setPhase('error');
-        }
-      } catch {
-        // A dropped poll is not a failed run. Try again on the next tick.
-      }
-    }, 5_000);
-
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [phase, router]);
+    void drive();
+  }, [phase, drive]);
 
   async function submit() {
     setError(null);
@@ -140,7 +153,11 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
         const data = (await res.json().catch(() => null)) as { message?: string } | null;
         setError(data?.message ?? 'We could not start the planner.');
         setPhase('error');
+        return;
       }
+
+      const data = (await res.json().catch(() => null)) as { total?: number } | null;
+      if (data?.total) setProgress({ done: 0, total: data.total });
     } catch {
       setError('The network dropped before the planner started.');
       setPhase('error');
@@ -151,8 +168,17 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
     return (
       <div className="mt-10">
         <LoadingPanel title="Building your plan." steps={WAITING_STEPS} interval={9_000} />
+
+        {progress && progress.total > 0 && (
+          <p className="mt-2 text-center text-[0.875rem] text-muted-foreground" aria-live="polite">
+            <span className="tabular-nums text-foreground">{progress.done}</span> of{' '}
+            <span className="tabular-nums">{progress.total}</span> days written
+          </p>
+        )}
+
         <p className="mt-6 text-center text-[0.8125rem] text-muted-foreground">
-          This takes a few minutes. Closing the tab will not stop it.
+          This takes a few minutes. If you close the tab it carries on without you and
+          finishes within the hour.
         </p>
       </div>
     );

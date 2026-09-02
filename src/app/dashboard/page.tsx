@@ -111,8 +111,12 @@ export default async function DashboardPage({
     );
   }
 
-  // ---- Launched, plan not generated yet ------------------------------------
-  if (!sprint.plan) {
+  // ---- Launched, plan not finished yet -------------------------------------
+  // `currentDay > 0` is the marker that a plan is fully written. A plan row
+  // exists from the moment its outline lands, with tasks arriving in batches
+  // after it, so `sprint.plan` alone would let someone into a dashboard whose
+  // day 1 does not exist yet.
+  if (!sprint.plan || sprint.currentDay < 1) {
     return (
       <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6">
         <h1 className="display text-[clamp(2rem,6vw,3rem)]">Your plan is not built yet.</h1>
@@ -126,7 +130,9 @@ export default async function DashboardPage({
           <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{sprint.commitment}</p>
         </div>
         <Button className="mt-8" asChild>
-          <Link href="/sprint/pace">Choose your pace and generate the plan</Link>
+          <Link href="/sprint/pace">
+            {sprint.plan ? 'Finish building my plan' : 'Choose your pace and generate the plan'}
+          </Link>
         </Button>
       </div>
     );

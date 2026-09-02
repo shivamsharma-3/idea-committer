@@ -63,7 +63,9 @@ export const GET = handler(async (req) => {
   const now = new Date();
 
   const sprints = await prisma.sprint.findMany({
-    where: { status: SprintStatus.ACTIVE, plan: { isNot: null } },
+    // currentDay > 0 means the plan is fully written. A sprint whose plan is
+    // still expanding has no day 1 to send or sweep.
+    where: { status: SprintStatus.ACTIVE, currentDay: { gt: 0 }, plan: { isNot: null } },
     include: { user: { select: { id: true, email: true, marketingOptOut: true } } },
   });
 

@@ -13,9 +13,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** A generation started less than this ago is presumed still alive. */
-const STALL_MS = 8 * 60_000;
-
 export default async function PacePage() {
   const user = await getCurrentUser();
   if (!user) redirect('/register');
@@ -28,21 +25,14 @@ export default async function PacePage() {
 
   // Nothing to pace. Both of these are normal states, not errors.
   if (!sprint) redirect('/dashboard');
-  if (sprint.plan) redirect('/dashboard');
+  // Only a FINISHED plan sends them away; a half-expanded one means this page
+  // still has work to drive.
+  if (sprint.currentDay > 0) redirect('/dashboard');
 
-  const run = await prisma.analyticsEvent.findFirst({
-    where: {
-      sprintId: sprint.id,
-      name: { in: ['plan_requested', 'plan_generated', 'plan_failed'] },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
-
-  const props = (run?.props ?? {}) as { ok?: boolean };
-  const alreadyRunning =
-    run !== null &&
-    props.ok !== false &&
-    Date.now() - run.createdAt.getTime() < STALL_MS;
+  // A plan row with currentDay still 0 means the outline landed but expansion
+  // did not finish - almost always a closed tab. Drop straight back into the
+  // build rather than making them answer the same questions again.
+  const alreadyRunning = sprint.plan !== null;
 
   // The experience level was captured during L1 scoring, if they scored an
   // idea before registering. Reusing it saves asking the same question twice.

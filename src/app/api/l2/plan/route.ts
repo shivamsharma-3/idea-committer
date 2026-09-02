@@ -1,14 +1,12 @@
 import { Pace, SprintStatus } from '@prisma/client';
-import { waitUntil } from '@vercel/functions';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth';
 import { planRequestSchema } from '@/lib/validation';
-import { generatePlan, fallbackPlan, recommendPace, type PlanInput } from '@/lib/plan';
-import { materialisePlan } from '@/lib/sprint';
+import { planOutline, recommendPace, type PlanInput } from '@/lib/plan';
+import { beginPlan, type PlanDraft } from '@/lib/sprint';
 import { isLlmConfigured } from '@/lib/openai';
 import { track } from '@/lib/analytics';
-import { reportError } from '@/lib/observability';
 import type { ExperienceLevel } from '@/lib/experience';
 
 export const runtime = 'nodejs';
@@ -16,25 +14,25 @@ export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
 /**
- * Plan generation.
+ * Plan generation, stage 1.
  *
- * The work does not fit in a request. A 30-task plan is an outline call plus
- * six expansion calls, and free inference tiers meter tokens per minute, so
- * the batches are paced apart deliberately - four minutes end to end is
- * normal. No browser waits that long without the user assuming it broke.
+ * Generation cannot run in one request. The outline call plus six paced
+ * expansion batches lands within seconds of the 300s function ceiling, and the
+ * first attempt at this did exactly that: the function was killed mid-run
+ * having written nothing, with no error recorded, so the page could not tell
+ * "still working" from "dead". Waiting longer would not have helped - the
+ * ceiling is the ceiling.
  *
- * So POST starts the work and returns immediately; the page polls GET until
- * the plan exists. `waitUntil` keeps the function alive past the response,
- * which is exactly what it is for.
+ * So the work is chunked and resumable instead. This route does the outline
+ * and opens the plan row; POST /api/l2/plan/expand writes the tasks a few at a
+ * time; the page drives it and GET reports progress. Every step is idempotent,
+ * so a dropped connection costs one batch rather than the whole plan.
  *
- * The consequence worth knowing: POST answering 202 means the run STARTED.
- * Whether it finished is only knowable from GET.
+ * A plan is finished when `sprint.currentDay > 0`. Nothing else in the app
+ * should read a half-written plan.
  */
 
-/** A run older than this is presumed dead and may be retried. */
-const STALL_MS = 8 * 60_000;
-
-type RunState = 'idle' | 'running' | 'ready' | 'failed';
+type RunState = 'idle' | 'outlining' | 'expanding' | 'ready' | 'failed';
 
 export const GET = handler(async () => {
   const user = await requireUser();
@@ -46,28 +44,26 @@ export const GET = handler(async () => {
   });
   if (!sprint) return fail(404, 'not_found', 'No sprint is running.');
 
-  if (sprint.plan) {
+  if (!sprint.plan) return ok({ state: 'idle' satisfies RunState, done: 0, total: 0 });
+
+  const done = sprint._count.tasks;
+  const total = sprint.plan.totalTasks;
+
+  if (sprint.currentDay > 0) {
     return ok({
       state: 'ready' satisfies RunState,
-      totalTasks: sprint._count.tasks,
+      done,
+      total,
       totalDays: sprint.totalDuration,
       rationale: sprint.plan.rationale,
     });
   }
 
-  const run = await latestRun(sprint.id);
-  if (!run) return ok({ state: 'idle' satisfies RunState });
-
-  const props = (run.props ?? {}) as { ok?: boolean; error?: string; stage?: string };
-  if (props.ok === false) {
-    return ok({ state: 'failed' satisfies RunState, error: props.error ?? 'Generation failed.' });
-  }
-
-  const stalled = Date.now() - run.createdAt.getTime() > STALL_MS;
   return ok({
-    state: (stalled ? 'failed' : 'running') satisfies RunState,
-    ...(stalled ? { error: 'That run stopped responding. Try again.' } : {}),
-    startedAt: run.createdAt,
+    state: 'expanding' satisfies RunState,
+    done,
+    total,
+    rationale: sprint.plan.rationale,
   });
 });
 
@@ -87,20 +83,24 @@ export const POST = handler(async (req) => {
     include: { plan: true, idea: true },
   });
   if (!sprint) return fail(404, 'not_found', 'No sprint is running.');
-  if (sprint.plan) return fail(409, 'plan_exists', 'This sprint already has a plan.');
+  if (sprint.currentDay > 0) return fail(409, 'plan_exists', 'This sprint already has a plan.');
 
-  // Two tabs, or an impatient second click, must not run this twice: the
-  // second run would spend a few minutes of inference to hit `plan_exists`.
-  const run = await latestRun(sprint.id);
-  if (run && Date.now() - run.createdAt.getTime() < STALL_MS) {
-    const props = (run.props ?? {}) as { ok?: boolean };
-    if (props.ok !== false) {
-      return ok({ state: 'running' satisfies RunState, startedAt: run.createdAt }, { status: 202 });
-    }
+  // Already outlined and part-expanded. Say so rather than starting again and
+  // throwing away tasks that have already been paid for.
+  if (sprint.plan) {
+    const done = await prisma.executionTask.count({ where: { sprintId: sprint.id } });
+    return ok(
+      { state: 'expanding' satisfies RunState, done, total: sprint.plan.totalTasks },
+      { status: 202 },
+    );
   }
 
-  // The profile is worth keeping: it is reused by scoring and by any later
-  // sprint, so the pace screen is not asking these questions again.
+  if (!isLlmConfigured()) {
+    return fail(503, 'llm_unavailable', 'The planner is not available right now.');
+  }
+
+  // The profile is worth keeping: scoring and any later sprint reuse it, so
+  // the pace screen is not asking these questions twice.
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -144,67 +144,38 @@ export const POST = handler(async (req) => {
     experienceLevel: (body.experienceLevel ?? null) as ExperienceLevel | null,
   };
 
-  const started = new Date();
-  await prisma.analyticsEvent.create({
-    data: {
-      name: 'plan_requested',
+  const outline = await planOutline(input);
+  if (!outline) {
+    await track('plan_failed', {
       userId: user.id,
       sprintId: sprint.id,
-      props: { pace, paceReason, requestedPace: body.pace },
-    },
+      props: { stage: 'outline' },
+    });
+    return fail(
+      502,
+      'planner_failed',
+      'The planner could not draft a plan for this. Try again in a minute.',
+    );
+  }
+
+  const draft: PlanDraft = { version: 1, input, outline };
+  const { totalTasks } = await beginPlan(sprint, draft, pace);
+
+  await track('plan_requested', {
+    userId: user.id,
+    sprintId: sprint.id,
+    props: { pace, paceReason, requestedPace: body.pace, totalTasks, totalDays: outline.totalDays },
   });
 
-  waitUntil(
-    (async () => {
-      try {
-        // No model configured is not an error the user should be stuck behind:
-        // the fallback plan is a real, usable 30-day skeleton.
-        const generated = isLlmConfigured() ? await generatePlan(input) : fallbackPlan(input);
-        const result = await materialisePlan(sprint, generated, pace);
-
-        await track('plan_generated', {
-          userId: user.id,
-          sprintId: sprint.id,
-          props: {
-            ok: true,
-            pace,
-            source: generated.source,
-            totalTasks: result.totalTasks,
-            totalDays: generated.totalDays,
-            degradedDays: generated.degradedDays.length,
-            durationMs: Date.now() - started.getTime(),
-          },
-        });
-      } catch (error) {
-        reportError(error, { scope: 'plan', tags: { sprintId: sprint.id } });
-        await prisma.analyticsEvent
-          .create({
-            data: {
-              name: 'plan_failed',
-              userId: user.id,
-              sprintId: sprint.id,
-              props: {
-                ok: false,
-                error: error instanceof Error ? error.message.slice(0, 300) : 'unknown',
-                durationMs: Date.now() - started.getTime(),
-              },
-            },
-          })
-          .catch(() => undefined);
-      }
-    })(),
-  );
-
   return ok(
-    { state: 'running' satisfies RunState, pace, paceReason, startedAt: started },
+    {
+      state: 'expanding' satisfies RunState,
+      pace,
+      paceReason,
+      done: 0,
+      total: totalTasks,
+      rationale: outline.rationale,
+    },
     { status: 202 },
   );
 });
-
-/** The most recent start/finish marker for this sprint's generation. */
-async function latestRun(sprintId: string) {
-  return prisma.analyticsEvent.findFirst({
-    where: { sprintId, name: { in: ['plan_requested', 'plan_generated', 'plan_failed'] } },
-    orderBy: { createdAt: 'desc' },
-  });
-}

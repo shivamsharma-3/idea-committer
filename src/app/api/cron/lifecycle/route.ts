@@ -14,6 +14,7 @@ import {
 import { TaskStatus } from '@prisma/client';
 import { track } from '@/lib/analytics';
 import { pruneMagicLinks } from '@/lib/auth';
+import { expandPlanChunk, type ExpandResult } from '@/lib/plan-runner';
 import { reportError } from '@/lib/observability';
 
 export const runtime = 'nodejs';
@@ -24,15 +25,16 @@ export const dynamic = 'force-dynamic';
  * The sweeper. Runs hourly and is the only thing in the product that moves a
  * sprint forward without the user doing anything.
  *
- * It does four jobs, in order:
+ * It does five jobs, in order:
  *
  *  1. Closes expired suspicion clocks. A proof flagged suspicious gets an hour
  *     to be clarified; after that the day is missed like any other.
- *  2. Sweeps every live sprint - unlocking days that have come due, marking
+ *  2. Finishes one stranded plan, for anyone who closed the tab mid-generation.
+ *  3. Sweeps every live sprint - unlocking days that have come due, marking
  *     days that went by, advancing phase, and deciding review/fail/complete.
- *  3. Emails on state changes, because a sprint that quietly fails while you
+ *  4. Emails on state changes, because a sprint that quietly fails while you
  *     were away is the single most avoidable way to lose someone.
- *  4. Housekeeping: expired magic links.
+ *  5. Housekeeping: expired magic links.
  *
  * Everything here is idempotent. Running it twice in an hour is a no-op the
  * second time, which is the only safe assumption about external schedulers.
@@ -54,9 +56,31 @@ export const GET = handler(async (req) => {
     data: { status: TaskStatus.MISSED, missedAt: now, suspicionDeadline: null },
   });
 
-  // ---- 2. Sweep -----------------------------------------------------------
+  // ---- 2. Rescue half-written plans ---------------------------------------
+  // Expansion is normally driven by the page that started it. If that tab was
+  // closed the plan would sit half-written forever, so it is finished here
+  // instead. One per pass: each is minutes of model calls, and the sweep has
+  // the same 300s ceiling as everything else.
+  const stranded = await prisma.sprint.findFirst({
+    where: { status: SprintStatus.ACTIVE, currentDay: 0, plan: { isNot: null } },
+    orderBy: { updatedAt: 'asc' },
+    include: { plan: true, user: { select: { id: true } } },
+  });
+
+  let rescued: ExpandResult | null = null;
+  if (stranded?.plan) {
+    try {
+      rescued = await expandPlanChunk(stranded, stranded.plan, { userId: stranded.user.id });
+    } catch (error) {
+      reportError(error, { scope: 'cron.lifecycle.plan', tags: { sprintId: stranded.id } });
+    }
+  }
+
+  // ---- 3. Sweep -----------------------------------------------------------
   const sprints = await prisma.sprint.findMany({
-    where: { status: SprintStatus.ACTIVE, plan: { isNot: null } },
+    // currentDay > 0 means the plan is fully written. A sprint whose plan is
+    // still expanding has no day 1 to send or sweep.
+    where: { status: SprintStatus.ACTIVE, currentDay: { gt: 0 }, plan: { isNot: null } },
     include: { user: { select: { id: true, email: true } } },
   });
 
@@ -153,6 +177,7 @@ export const GET = handler(async (req) => {
   const summary = {
     live: sprints.length,
     suspicionExpired: expiredSuspicion.count,
+    planRescue: rescued ? `${rescued.done}/${rescued.total}` : null,
     prunedLinks,
     ...counts,
   };
