@@ -33,6 +33,10 @@ export type SprintBoardProps = {
   quitLabel: string;
   undoWindowHours: number;
   currentDay: number;
+  paused: boolean;
+  /** False once the sprint's single pause has been used. */
+  canPause: boolean;
+  maxPauseDays: number;
 };
 
 const DOT: Record<TaskStatus, string> = {
@@ -47,13 +51,24 @@ const DOT: Record<TaskStatus, string> = {
 
 const OPEN: TaskStatus[] = [TaskStatus.UNLOCKED, TaskStatus.IN_PROGRESS, TaskStatus.DISPUTED];
 
-export function SprintBoard({ days, quitLabel, undoWindowHours, currentDay }: SprintBoardProps) {
+export function SprintBoard({
+  days,
+  quitLabel,
+  undoWindowHours,
+  currentDay,
+  paused,
+  canPause,
+  maxPauseDays,
+}: SprintBoardProps) {
   const [quitting, setQuitting] = React.useState(false);
+  const [pausing, setPausing] = React.useState(false);
   const [reason, setReason] = React.useState('');
   const [confirmed, setConfirmed] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [paused, setPaused] = React.useState<string | null>(null);
+  // The crisis response, not the pause state. Set when a quit reason trips
+  // the self-harm protocol, which pauses the sprint and replaces this screen.
+  const [crisis, setCrisis] = React.useState<string | null>(null);
 
   async function quit() {
     setBusy(true);
@@ -67,7 +82,7 @@ export function SprintBoard({ days, quitLabel, undoWindowHours, currentDay }: Sp
       const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
 
       if (data && data.paused === true) {
-        setPaused(String(data.message ?? ''));
+        setCrisis(String(data.message ?? ''));
         return;
       }
       if (!res.ok) {
@@ -82,10 +97,10 @@ export function SprintBoard({ days, quitLabel, undoWindowHours, currentDay }: Sp
     }
   }
 
-  if (paused !== null) {
+  if (crisis !== null) {
     return (
       <div className="mt-12 rounded-xl border border-primary/40 bg-primary/[0.04] p-6">
-        <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed">{paused}</p>
+        <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed">{crisis}</p>
         <p className="mt-5 text-[0.875rem] text-muted-foreground">
           Your sprint is paused rather than ended. Nothing counts against you.
         </p>
@@ -144,8 +159,88 @@ export function SprintBoard({ days, quitLabel, undoWindowHours, currentDay }: Sp
         </div>
       </section>
 
+      {/* ---- Stopping the clock ---------------------------------------------- */}
+      {/*
+        Deliberately placed above the quit door and given the friendlier
+        framing. Someone reaching for "quit" during a bad fortnight almost
+        always wants this instead, and they will not find it if it is hidden
+        behind the more dramatic option.
+      */}
+      <section className="mt-12 border-t pt-8">
+        {paused ? (
+          <div className="rounded-xl border border-primary/40 bg-primary/[0.04] p-5">
+            <p className="eyebrow text-primary">Paused</p>
+            <p className="mt-2.5 text-[0.9375rem] leading-relaxed">
+              Nothing is running: no emails, no missed days, no clock. When you come back, every
+              remaining day is re-dated from your next check-in, so none of this time counts
+              against you.
+            </p>
+            <Button
+              className="mt-5"
+              disabled={pausing}
+              onClick={async () => {
+                setPausing(true);
+                setError(null);
+                try {
+                  const res = await fetch('/api/l2/sprint/resume', { method: 'POST' });
+                  if (!res.ok) {
+                    const data = (await res.json().catch(() => null)) as { message?: string } | null;
+                    setError(data?.message ?? 'That did not go through.');
+                    return;
+                  }
+                  window.location.reload();
+                } catch {
+                  setError('The network dropped. Your sprint is untouched.');
+                } finally {
+                  setPausing(false);
+                }
+              }}
+            >
+              {pausing ? 'Starting again…' : 'Start again'}
+            </Button>
+          </div>
+        ) : (
+          canPause && (
+            <button
+              type="button"
+              disabled={pausing}
+              onClick={async () => {
+                setPausing(true);
+                setError(null);
+                try {
+                  const res = await fetch('/api/l2/sprint/pause', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ reason: '' }),
+                  });
+                  if (!res.ok) {
+                    const data = (await res.json().catch(() => null)) as { message?: string } | null;
+                    setError(data?.message ?? 'That did not go through.');
+                    return;
+                  }
+                  window.location.reload();
+                } catch {
+                  setError('The network dropped. Your sprint is untouched.');
+                } finally {
+                  setPausing(false);
+                }
+              }}
+              className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+            >
+              {pausing ? 'Pausing…' : `Something has happened - pause for up to ${maxPauseDays} days`}
+            </button>
+          )
+        )}
+
+        {error && !quitting && (
+          <p role="alert" className="mt-4 text-[0.875rem] text-destructive">
+            {error}
+          </p>
+        )}
+      </section>
+
       {/* ---- The door out ---------------------------------------------------- */}
-      <section className="mt-16 border-t pt-8">
+      <section className="mt-10 border-t pt-8">
         {!quitting ? (
           <button
             type="button"

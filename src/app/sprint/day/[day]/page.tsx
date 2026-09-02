@@ -80,10 +80,10 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
           Day {dayNumber} of {sprint.totalDuration} · {PHASE_LABEL[task.phase]}
         </p>
         <Link
-          href="/dashboard"
+          href="/sprint/plan"
           className="text-[0.8125rem] text-muted-foreground underline-offset-4 hover:underline"
         >
-          All days
+          Where this fits
         </Link>
       </div>
 
@@ -151,7 +151,27 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
         </section>
       )}
 
-      {missed ? (
+      {sprint.status === SprintStatus.PAUSED ? (
+        /*
+          The console would render, take a submission and then be refused by
+          the API, which requires an ACTIVE sprint. Saying so up front beats
+          letting someone write out their proof and then rejecting it.
+        */
+        <div className="mt-10 rounded-xl border p-6">
+          <p className="eyebrow">Paused</p>
+          <p className="mt-3 max-w-[52ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+            You can read the day, but nothing can be submitted while the sprint is paused - and
+            nothing is counting against you either. Start again from your sprint page when you
+            are ready.
+          </p>
+          <Link
+            href="/dashboard"
+            className="mt-5 inline-block text-[0.9375rem] underline underline-offset-4"
+          >
+            Back to your sprint
+          </Link>
+        </div>
+      ) : missed ? (
         <div className="mt-10 rounded-xl border p-6">
           <p className="eyebrow">This day closed</p>
           <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">

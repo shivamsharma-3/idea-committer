@@ -21,6 +21,26 @@ export const PHASE_LABEL: Record<Phase, string> = {
   FINISH_LINE: 'The Finish Line',
 };
 
+/**
+ * What each phase is for, in the user's terms.
+ *
+ * Written to be read before day one. Someone who can see that the last quarter
+ * is acquisition, and that the middle is meant to be the hard part, is
+ * following a shape they understand. Someone who only ever sees today's task
+ * is following orders - and quits on day nine without knowing why the work
+ * suddenly got heavier.
+ */
+export const PHASE_PURPOSE: Record<Phase, string> = {
+  HONEYMOON:
+    'Small, finishable days while the habit forms. Everything here is visibly done inside an hour, deliberately - momentum is the only thing being built.',
+  BUILDING:
+    'Real work starts. Multi-step days that leave something behind which did not exist before, while the routine is still new enough to need protecting.',
+  GRIND:
+    'The longest stretch and the hardest. This is where the thing actually gets made, where proof is checked most strictly, and where nearly everyone who quits, quits.',
+  FINISH_LINE:
+    'No building. Every day here puts it in front of people who could pay: launches, posts, outreach, listings. A finished thing nobody has seen is not finished.',
+};
+
 /** Cumulative upper bound of each phase, as a fraction of total tasks. */
 const PHASE_BOUNDS: Array<{ phase: Phase; upTo: number }> = [
   { phase: Phase.HONEYMOON, upTo: 0.1 },
@@ -132,6 +152,22 @@ export function quitLabelFor(phase: Phase, daysRemaining: number): string {
 }
 
 export const MAX_SKIPS = 3;
+
+/**
+ * Pausing.
+ *
+ * One pause, up to two weeks. Both numbers matter: unlimited pausing turns the
+ * commitment device into a to-do list you can mute, and a pause you can never
+ * take turns one bad fortnight into a failed sprint and a 90-day ban. Once is
+ * a life event; twice is a habit forming, and the habit is the thing this
+ * product exists to break.
+ *
+ * A paused sprint is swept by nothing and mailed nothing, so the ceiling is
+ * also what stops a sprint sitting in limbo forever.
+ */
+export const MAX_PAUSES = 1;
+export const MAX_PAUSE_DAYS = 14;
+
 export const MAX_RESUBMISSIONS = 2;
 export const BAN_DAYS = 90;
 export const EXTENSION_DAYS = 7;

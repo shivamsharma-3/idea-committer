@@ -227,6 +227,48 @@ export async function missingDays(sprintId: string, totalTasks: number): Promise
   return missing;
 }
 
+/**
+ * Re-dates every day that has not happened yet, starting from `from`.
+ *
+ * This is what makes a pause survivable. Days carry a stored `dueAt`, and the
+ * sweeper marks a day missed once the next one's deadline has passed - so
+ * resuming after a fortnight without re-dating would hand back a sprint with
+ * fourteen days already lost and a review window open. The pause would cost
+ * more than never pausing.
+ *
+ * Completed, skipped and missed days keep their real dates: what happened,
+ * happened. Only the future moves.
+ */
+export async function redateRemaining(sprint: Sprint, from: Date): Promise<Date | null> {
+  const open = await prisma.executionTask.findMany({
+    where: {
+      sprintId: sprint.id,
+      status: { in: [TaskStatus.LOCKED, TaskStatus.UNLOCKED, TaskStatus.IN_PROGRESS] },
+    },
+    orderBy: { dayNumber: 'asc' },
+    select: { id: true },
+  });
+
+  if (open.length === 0) return sprint.endDate;
+
+  const dates = dueDates(from, open.length, sprint);
+
+  await prisma.$transaction([
+    ...open.map((task, index) =>
+      prisma.executionTask.update({
+        where: { id: task.id },
+        data: { dueAt: dates[index] ?? null },
+      }),
+    ),
+    prisma.sprint.update({
+      where: { id: sprint.id },
+      data: { endDate: dates[dates.length - 1] ?? sprint.endDate },
+    }),
+  ]);
+
+  return dates[dates.length - 1] ?? sprint.endDate;
+}
+
 // ---------------------------------------------------------------------------
 // Reading the current state
 // ---------------------------------------------------------------------------

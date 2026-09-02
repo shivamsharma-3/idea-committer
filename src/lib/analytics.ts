@@ -24,6 +24,8 @@ export type AnalyticsName =
   | 'task_disputed'
   | 'sprint_failed'
   | 'sprint_quit_undone'
+  | 'sprint_paused'
+  | 'sprint_resumed'
   | 'checkin_sent'
   | 'checkin_responded'
   | 'checkin_missed'

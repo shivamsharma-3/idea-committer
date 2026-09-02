@@ -5,7 +5,14 @@ import { BanStatus, SprintStatus, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
-import { MAX_SKIPS, PHASE_LABEL, quitLabelFor, rulesFor } from '@/lib/phases';
+import {
+  MAX_PAUSE_DAYS,
+  MAX_PAUSES,
+  MAX_SKIPS,
+  PHASE_LABEL,
+  quitLabelFor,
+  rulesFor,
+} from '@/lib/phases';
 import { summarise } from '@/lib/sprint';
 import { SprintBoard } from '@/components/sprint-board';
 
@@ -18,6 +25,12 @@ export const metadata: Metadata = {
 
 const LIVE: SprintStatus[] = [SprintStatus.ACTIVE, SprintStatus.PAUSED];
 const OPEN: TaskStatus[] = [TaskStatus.UNLOCKED, TaskStatus.IN_PROGRESS, TaskStatus.DISPUTED];
+const ENDED: SprintStatus[] = [
+  SprintStatus.COMPLETED,
+  SprintStatus.INCOMPLETE,
+  SprintStatus.FAILED,
+  SprintStatus.QUIT,
+];
 
 export default async function DashboardPage({
   searchParams,
@@ -28,7 +41,7 @@ export default async function DashboardPage({
   const user = await getCurrentUser();
   if (!user) redirect('/register');
 
-  const [sprint, draft] = await Promise.all([
+  const [sprint, draft, finished] = await Promise.all([
     prisma.sprint.findFirst({
       where: { userId: user.id, status: { in: LIVE } },
       orderBy: { createdAt: 'desc' },
@@ -37,6 +50,15 @@ export default async function DashboardPage({
     prisma.sprint.findFirst({
       where: { userId: user.id, status: SprintStatus.SETUP },
       orderBy: { createdAt: 'desc' },
+    }),
+    // The most recent sprint that ended, whichever way it ended. Without this
+    // a finished sprint left LIVE, fell through every branch, and landed on
+    // "No sprint running" - the product's answer to thirty days of proven work
+    // being to offer you a different idea.
+    prisma.sprint.findFirst({
+      where: { userId: user.id, status: { in: ENDED } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, status: true, commitment: true },
     }),
   ]);
 
@@ -98,15 +120,40 @@ export default async function DashboardPage({
 
   // ---- Nothing running -----------------------------------------------------
   if (!sprint) {
+    const ended = finished
+      ? ENDED_COPY[finished.status] ?? ENDED_COPY.default
+      : null;
+
     return (
       <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6">
-        <h1 className="display text-[clamp(2rem,6vw,3rem)]">No sprint running.</h1>
-        <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Pick something to build and we will turn it into a day-by-day plan.
+        <h1 className="display text-[clamp(2rem,6vw,3rem)]">
+          {ended ? ended.title : 'No sprint running.'}
+        </h1>
+        <p className="mt-4 max-w-[52ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          {ended
+            ? ended.body
+            : 'Pick something to build and we will turn it into a day-by-day plan.'}
         </p>
-        <Button className="mt-8" asChild>
-          <Link href="/">Pick an idea</Link>
-        </Button>
+
+        {finished && (
+          <div className="mt-8 border-l-2 border-primary bg-muted/40 p-4">
+            <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
+              What you committed to
+            </p>
+            <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{finished.commitment}</p>
+          </div>
+        )}
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          {finished && (
+            <Button asChild>
+              <Link href={`/sprint/summary/${finished.id}`}>See what you did</Link>
+            </Button>
+          )}
+          <Button variant={finished ? 'outline' : 'default'} asChild>
+            <Link href="/ideas">{finished ? 'Start something else' : 'Pick an idea'}</Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -146,6 +193,9 @@ export default async function DashboardPage({
   });
 
   const progress = summarise(tasks);
+  const pausesUsed = await prisma.analyticsEvent.count({
+    where: { sprintId: sprint.id, name: 'sprint_paused' },
+  });
   const today = tasks.find((task) => OPEN.includes(task.status)) ?? null;
   const rules = rulesFor(sprint.currentPhase);
   const daysRemaining = Math.max(0, sprint.totalDuration - sprint.currentDay);
@@ -167,6 +217,13 @@ export default async function DashboardPage({
         {progress.missed} missed · {sprint.skipsUsed}/{MAX_SKIPS} skips used
       </p>
 
+      <Link
+        href="/sprint/plan"
+        className="mt-3 inline-block text-[0.875rem] underline underline-offset-4 decoration-border hover:decoration-foreground"
+      >
+        See the whole plan and why it is shaped this way
+      </Link>
+
       {sprint.reviewOpenedAt && (
         <div className="mt-8 rounded-lg border-l-2 border-destructive bg-destructive/[0.05] p-4">
           <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
@@ -180,7 +237,18 @@ export default async function DashboardPage({
       )}
 
       {/* ---- Today ------------------------------------------------------- */}
-      {today ? (
+      {sprint.status === SprintStatus.PAUSED ? (
+        <section className="mt-10 rounded-xl border p-5 sm:p-6">
+          <p className="eyebrow">Paused</p>
+          <h2 className="display-lower mt-2 text-[1.375rem] leading-snug">
+            The clock is stopped.
+          </h2>
+          <p className="mt-2.5 max-w-[52ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+            No tasks, no emails and no missed days while this lasts. Start again whenever you are
+            ready, at the bottom of this page.
+          </p>
+        </section>
+      ) : today ? (
         <section className="mt-10 rounded-xl border p-5 sm:p-6">
           <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
             Day {today.dayNumber}
@@ -200,6 +268,9 @@ export default async function DashboardPage({
       )}
 
       <SprintBoard
+        paused={sprint.status === SprintStatus.PAUSED}
+        canPause={pausesUsed < MAX_PAUSES}
+        maxPauseDays={MAX_PAUSE_DAYS}
         currentDay={sprint.currentDay}
         quitLabel={quitLabelFor(sprint.currentPhase, daysRemaining)}
         undoWindowHours={rules.undoWindowHours}
@@ -213,3 +284,26 @@ export default async function DashboardPage({
     </div>
   );
 }
+
+const ENDED_COPY: Record<string, { title: string; body: string }> = {
+  [SprintStatus.COMPLETED]: {
+    title: 'You finished.',
+    body: 'Every day proved. The record of it is below, with links to everything you made.',
+  },
+  [SprintStatus.INCOMPLETE]: {
+    title: 'You reached the end.',
+    body: 'Not every day landed, but you were there on the last one. The full record is below.',
+  },
+  [SprintStatus.FAILED]: {
+    title: 'That sprint closed.',
+    body: 'The days you did prove are still there, and so is everything you made in them.',
+  },
+  [SprintStatus.QUIT]: {
+    title: 'That sprint ended.',
+    body: 'The work you proved before stopping is still yours. It is all kept.',
+  },
+  default: {
+    title: 'No sprint running.',
+    body: 'Pick something to build and we will turn it into a day-by-day plan.',
+  },
+};
