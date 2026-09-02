@@ -204,7 +204,7 @@ You expand outline titles into full, executable tasks. You are given the whole o
 
 EVERY TASK NEEDS
 - taskTitle: keep the given title, lightly tidied.
-- taskDescription: step-by-step instructions someone could follow without asking a question. Name the exact screens, menu items, files or commands.
+- taskDescription: step-by-step instructions someone could follow without asking a question. Name the exact screens, menu items, files or commands. Number the steps "1. ", "2. " and so on. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered as prose and as an email, and the markup shows up literally in both.
 - deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
 - toolFree + toolFreeUrl: a genuinely free option.
 - toolPaid + toolPaidUrl: a paid option, or null when free is genuinely sufficient.

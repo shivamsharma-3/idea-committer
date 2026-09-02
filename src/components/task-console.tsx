@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { stripMarkdown } from '@/lib/prose';
 
 /**
  * Everything a person can do with today's task.
@@ -143,7 +144,7 @@ export function TaskConsole(props: TaskConsoleProps) {
       <section className="rounded-xl border p-5 sm:p-6">
         <h2 className="display text-[1.25rem]">Show it happened.</h2>
         <p className="mt-2 text-[0.875rem] leading-relaxed text-muted-foreground">
-          Graded against one thing only: <span className="text-foreground">{props.deliverable}</span>
+          Graded against one thing only: <span className="text-foreground">{stripMarkdown(props.deliverable)}</span>
         </p>
 
         <div className="mt-5 flex flex-wrap gap-1.5">

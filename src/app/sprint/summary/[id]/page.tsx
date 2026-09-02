@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { stripMarkdown } from '@/lib/prose';
 
 export const dynamic = 'force-dynamic';
 
@@ -116,7 +117,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
                   {String(artefact.day).padStart(2, '0')}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.9375rem] leading-snug">{artefact.title}</span>
+                  <span className="block text-[0.9375rem] leading-snug">{stripMarkdown(artefact.title)}</span>
                   <a
                     href={artefact.url}
                     target="_blank"

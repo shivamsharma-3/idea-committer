@@ -1,5 +1,6 @@
 import { env } from '../env';
 import { signPayload } from '../crypto';
+import { stripMarkdown } from '../prose';
 
 /**
  * Email copy.
@@ -154,9 +155,9 @@ export function dailyTaskEmail(args: {
 <p style="margin:0 0 14px;font-size:19px;line-height:1.4;font-weight:600;">${escapeHtml(
         args.taskTitle,
       )}</p>
-${paragraphs(args.taskDescription)}
+${paragraphs(stripMarkdown(args.taskDescription))}
 <p style="margin:0 0 20px;padding:14px 16px;background:#f5f2ec;border-radius:8px;"><strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.07em;color:#6b6259;">Done looks like</strong><br>${escapeHtml(
-        args.deliverable,
+        stripMarkdown(args.deliverable),
       )}</p>
 <p style="${MUTED}margin:0 0 20px;">About ${hours}.</p>
 ${toolLine}

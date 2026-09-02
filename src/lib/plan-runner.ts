@@ -1,4 +1,5 @@
 import type { ExecutionPlan, Sprint } from '@prisma/client';
+import { prisma } from './prisma';
 import { EXPAND_BATCH_SIZE, expandRange, pacePlanBatch } from './plan';
 import { appendTasks, finishPlan, missingDays, readDraft } from './sprint';
 import { track } from './analytics';
@@ -25,17 +26,23 @@ import { reportError } from './observability';
 const BUDGET_MS = 200_000;
 
 /**
- * How long to keep retrying a day before accepting a stub for it.
+ * How long expansion must be getting NOWHERE before a stub is accepted.
  *
- * A stub is a real cost to the user: "Evidence that this is done: <title>" is
- * filler, and thirty of them is not a plan. A rate limit is temporary, so the
+ * A stub is a real cost: "Evidence that this is done: <title>" is filler, and
+ * a plan half made of it is not a plan. A rate limit is temporary, so the
  * right response is to leave those days unwritten and come back - the day has
- * no row, `missingDays` returns it, and the next call tries again.
+ * no row, `missingDays` returns it, the next call retries it.
  *
- * But "retry forever" is its own failure: a provider that is genuinely broken
- * would leave the sprint stuck on the loading screen indefinitely. After this
- * long, stubs are accepted so the plan can at least open, degraded and
- * honestly so, rather than never.
+ * "Retry forever" is its own failure, though: a genuinely broken provider
+ * would leave someone on the loading screen indefinitely. So there is a
+ * ceiling.
+ *
+ * The clock runs from the last task actually WRITTEN, not from when the plan
+ * was created. Measuring from creation was wrong in a way that only showed up
+ * in practice: a plan repaired hours after it opened was already past the
+ * ceiling, so the very first rate limit it hit wrote seven stubs instead of
+ * waiting a minute and retrying. What matters is whether we are making
+ * progress now, not how old the plan is.
  */
 const STUB_AFTER_MS = 2 * 3_600_000;
 
@@ -60,8 +67,15 @@ export async function expandPlanChunk(
   const total = plan.totalTasks;
   const startedAt = Date.now();
   const degraded: number[] = [];
-  const allowStubs = Date.now() - plan.createdAt.getTime() > STUB_AFTER_MS;
   let failures = 0;
+
+  const newest = await prisma.executionTask.findFirst({
+    where: { sprintId: sprint.id },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  });
+  const lastProgress = newest?.createdAt ?? plan.createdAt;
+  const allowStubs = Date.now() - lastProgress.getTime() > STUB_AFTER_MS;
 
   let missing = await missingDays(sprint.id, total);
 

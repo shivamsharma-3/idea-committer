@@ -5,6 +5,8 @@ import { SprintStatus, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { TaskConsole } from '@/components/task-console';
+import { Prose } from '@/components/prose';
+import { stripMarkdown } from '@/lib/prose';
 import { MAX_SKIPS, PHASE_LABEL, rulesFor } from '@/lib/phases';
 
 export const dynamic = 'force-dynamic';
@@ -107,17 +109,15 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
         )}
       </p>
 
-      <div className="mt-8 space-y-4 text-[0.9375rem] leading-relaxed">
-        {task.taskDescription.split('\n\n').map((block, index) => (
-          <p key={index}>{block}</p>
-        ))}
-      </div>
+      <Prose text={task.taskDescription} className="mt-8" />
 
       <div className="mt-8 border-l-2 border-primary bg-muted/40 p-4">
         <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
           Done looks like
         </p>
-        <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{task.deliverable}</p>
+        <p className="mt-1.5 text-[0.9375rem] leading-relaxed">
+          {stripMarkdown(task.deliverable)}
+        </p>
       </div>
 
       {task.aiRecommendationReason && (

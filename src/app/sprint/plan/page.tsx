@@ -7,6 +7,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { PHASE_LABEL, PHASE_PURPOSE, phaseForIndex } from '@/lib/phases';
 import { COST_LABEL, DIFFICULTY_LABEL, TTFD_LABEL, CATEGORY_LABEL } from '@/lib/ideas';
 import { cn } from '@/lib/utils';
+import { stripMarkdown } from '@/lib/prose';
 
 export const dynamic = 'force-dynamic';
 
@@ -217,7 +218,7 @@ export default async function PlanPage() {
                           {task.taskTitle}
                         </span>
                         <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
-                          {task.deliverable}
+                          {stripMarkdown(task.deliverable)}
                         </span>
                       </span>
                       <span className="stat shrink-0 text-[0.75rem] text-muted-foreground">
