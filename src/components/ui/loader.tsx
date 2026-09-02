@@ -77,11 +77,15 @@ export function Hourglass({
         <defs>
           {/* Clips the sand to the inside of each chamber, so a rectangle
               scaled on the y axis reads as a sand level rather than a bar. */}
+          {/* Upper chamber only: down the left funnel to the neck, back up
+              the right. Spanning both chambers here filled the whole glass
+              and the thing read as a solid silhouette. */}
           <clipPath id="ic-glass-top">
-            <path d="M18.4 14 C18.4 19.2 24 22.5 24 24 C24 25.5 18.4 28.8 18.4 34 H29.6 C29.6 28.8 24 25.5 24 24 C24 22.5 29.6 19.2 29.6 14 Z" />
+            <path d="M18.4 14 C18.4 19.2 24 22.5 24 24 C24 22.5 29.6 19.2 29.6 14 Z" />
           </clipPath>
+          {/* Lower chamber only: out from the neck to the base. */}
           <clipPath id="ic-glass-bottom">
-            <path d="M18.4 34 C18.4 28.8 24 25.5 24 24 C24 25.5 29.6 28.8 29.6 34 Z" />
+            <path d="M24 24 C24 25.5 18.4 28.8 18.4 34 H29.6 C29.6 28.8 24 25.5 24 24 Z" />
           </clipPath>
         </defs>
 
@@ -106,7 +110,7 @@ export function Hourglass({
             fill={stroke}
             opacity="0.9"
             style={{
-              transformOrigin: '50% 14px',
+              transformOrigin: '50% 24px',
               transform: determinate ? `scaleY(${1 - fill})` : undefined,
               transition: determinate ? 'transform 700ms var(--ease-out-expo)' : undefined,
               animation: determinate
