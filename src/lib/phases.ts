@@ -158,7 +158,7 @@ export const MAX_SKIPS = 3;
  *
  * One pause, up to two weeks. Both numbers matter: unlimited pausing turns the
  * commitment device into a to-do list you can mute, and a pause you can never
- * take turns one bad fortnight into a failed sprint and a 90-day ban. Once is
+ * take turns one bad fortnight into a failed sprint and a ban. Once is
  * a life event; twice is a habit forming, and the habit is the thing this
  * product exists to break.
  *
@@ -169,7 +169,15 @@ export const MAX_PAUSES = 1;
 export const MAX_PAUSE_DAYS = 14;
 
 export const MAX_RESUBMISSIONS = 2;
-export const BAN_DAYS = 90;
+/**
+ * How long quitting locks you out of starting another sprint.
+ *
+ * Long enough to mean something, short enough to come back from. The ban is
+ * what makes the commitment a commitment rather than a preference - but a
+ * quarter of a year is punishment rather than friction, and someone who cannot
+ * return for three months does not return at all.
+ */
+export const BAN_DAYS = 15;
 export const EXTENSION_DAYS = 7;
 export const REVIEW_WINDOW_HOURS = 48;
 /** A suspicious proof gets one hour to be clarified before it counts as missed. */

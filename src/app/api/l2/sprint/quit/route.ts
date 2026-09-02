@@ -23,7 +23,7 @@ export const maxDuration = 60;
  * Three things happen, in this order and for reasons:
  *
  *  1. The reason is moderated FIRST. Somebody quitting in distress needs the
- *     crisis path, not a wall entry and a 90-day ban. That branch pauses the
+ *     crisis path, not a wall entry and a ban. That branch pauses the
  *     sprint and returns before anything is recorded.
  *  2. The sprint closes and, if it was public or in a cohort, the wall entry
  *     is written. Private sprints publish nothing, ever.

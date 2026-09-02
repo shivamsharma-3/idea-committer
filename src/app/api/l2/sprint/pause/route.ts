@@ -12,7 +12,7 @@ export const runtime = 'nodejs';
  *
  * The gap this fills: before it, a fortnight of illness had exactly two
  * outcomes - burn the three skips and then start missing days into a failed
- * sprint, or quit and take a 90-day ban. Neither is the right answer to
+ * sprint, or quit and take the ban. Neither is the right answer to
  * "something happened", and both push someone towards the behaviour this
  * product exists to prevent.
  *

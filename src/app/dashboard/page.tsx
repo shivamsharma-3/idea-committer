@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import {
+  BAN_DAYS,
   MAX_PAUSE_DAYS,
   MAX_PAUSES,
   MAX_SKIPS,
@@ -271,6 +272,7 @@ export default async function DashboardPage({
         paused={sprint.status === SprintStatus.PAUSED}
         canPause={pausesUsed < MAX_PAUSES}
         maxPauseDays={MAX_PAUSE_DAYS}
+        banDays={BAN_DAYS}
         currentDay={sprint.currentDay}
         quitLabel={quitLabelFor(sprint.currentPhase, daysRemaining)}
         undoWindowHours={rules.undoWindowHours}

@@ -61,7 +61,7 @@ export const POST = handler(async () => {
       });
       /**
        * The wall entry is anonymised rather than deleted: it is the evidence
-       * behind an active ban, and deleting it would let a 90-day ban be
+       * behind an active ban, and deleting it would let an active ban be
        * erased by deleting the account. Name and reason go; the row stays.
        */
       await tx.wallOfQuitters.updateMany({

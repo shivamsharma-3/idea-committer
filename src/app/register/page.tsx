@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BAN_DAYS } from '@/lib/phases';
 import { redirect } from 'next/navigation';
 import { RegisterForm } from '@/components/register-form';
 import { getCurrentUser } from '@/lib/auth';
@@ -39,7 +40,7 @@ export default async function RegisterPage({
           <li>Private by default. You choose who can see your progress before you start.</li>
           <li>Three skips across the whole sprint. Emergencies are approved without questions.</li>
           <li>
-            Quitting after you launch means you cannot start another sprint for 90 days. You are
+            Quitting after you launch means you cannot start another sprint for {BAN_DAYS} days. You are
             told this again, in writing, before you launch.
           </li>
         </ul>
