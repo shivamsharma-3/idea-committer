@@ -141,8 +141,15 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         <p className="mt-3 stat text-[3rem] leading-none">
           {pct(northStar.completionRate)}
         </p>
+        {/*
+          "were completed", not "reached a completion state". The set behind
+          this number is [COMPLETED] alone - quitting, failing and running out
+          are each their own outcome and none of them count here. The looser
+          phrasing was the label on a stricter number, which is the direction
+          that flatters.
+        */}
         <p className="mt-2 text-[0.9375rem] text-muted-foreground">
-          of launched sprints reached a completion state
+          of launched sprints were completed
           {northStar.sprintsLaunched > 0 && (
             <>
               {' '}
