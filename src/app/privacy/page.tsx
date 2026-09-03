@@ -137,7 +137,7 @@ export default function PrivacyPage() {
 
       <Section title="Where to reach a person">
         <p>
-          Write to <a className="underline underline-offset-4" href="mailto:privacy@ideacommitter.com">privacy@ideacommitter.com</a>. If
+          Write to <a className="underline underline-offset-4" href="mailto:ideacommitter@gmail.com">ideacommitter@gmail.com</a>. If
           you would rather read what you agreed to, the <Link className="underline underline-offset-4" href="/terms">Terms</Link> are next
           door.
         </p>

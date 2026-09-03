@@ -155,12 +155,13 @@ function SiteHeader() {
 }
 
 /*
- * Flat and recessed, not another mesh panel. The closing CTA above it is also
- * a full-bleed mesh section with the same top hairline, so the two ran
- * together as one continuous band and the page appeared to end twice.
+ * Flat and recessed, not another mesh panel. The closing CTA above it is a
+ * full-bleed mesh section, and two lit panels in a row read as one continuous
+ * band - the page appeared to end twice.
  *
- * The muted ground is the one the stats strip uses near the top, which gives
- * the page a single consistent treatment for its utility bands.
+ * It settles on the same muted ground the stats strip uses near the top, so
+ * the page has one consistent treatment for its utility bands. The hairline
+ * this comment used to describe is gone; see the note on the element itself.
  */
 function SiteFooter() {
   return (
@@ -212,7 +213,7 @@ function SiteFooter() {
             <Link href="/terms" className="link-reveal">
               Terms
             </Link>
-            <a href="mailto:hello@ideacommitter.com" className="link-reveal">
+            <a href="mailto:ideacommitter@gmail.com" className="link-reveal">
               Contact
             </a>
           </nav>

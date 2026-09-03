@@ -118,7 +118,7 @@ export default function TermsPage() {
           active sprint before the change takes effect.
         </p>
         <p>
-          Questions go to <a className="underline underline-offset-4" href="mailto:hello@ideacommitter.com">hello@ideacommitter.com</a>. What
+          Questions go to <a className="underline underline-offset-4" href="mailto:ideacommitter@gmail.com">ideacommitter@gmail.com</a>. What
           we do with your data is set out in the <Link className="underline underline-offset-4" href="/privacy">Privacy Policy</Link>.
         </p>
       </Section>

@@ -51,7 +51,7 @@ const EXCERPT = 240;
 const PER_SOURCE = 8;
 const TIMEOUT_MS = 12_000;
 
-const UA = 'idea-committer/1.0 (daily idea research; contact hello@archrevenues.com)';
+const UA = 'idea-committer/1.0 (daily idea research; contact ideacommitter@gmail.com)';
 
 function clean(input: string | null | undefined): string {
   if (!input) return '';
