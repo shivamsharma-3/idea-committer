@@ -4,7 +4,7 @@ import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth';
 import { quitSchema } from '@/lib/validation';
 import { summarise } from '@/lib/sprint';
-import { BAN_DAYS, rulesFor } from '@/lib/phases';
+import { BAN_DAYS, rulesFor, SERIOUSNESS } from '@/lib/phases';
 import { moderateText, runSelfHarmProtocol } from '@/lib/moderation';
 import { countryFromRequest } from '@/lib/crisis';
 import { sendEmail } from '@/lib/email/client';
@@ -78,7 +78,21 @@ export const POST = handler(async (req) => {
     sprint.intensityLevel === IntensityLevel.PUBLIC ||
     sprint.intensityLevel === IntensityLevel.COHORT;
 
-  const banLiftDate = new Date(now.getTime() + BAN_DAYS * 86_400_000);
+  /*
+   * Exploring sprints do not carry the lockout.
+   *
+   * `SERIOUSNESS.bindsToBan` has said so since the mode was added and nothing
+   * ever read it, so onboarding told people picking "Just exploring" that
+   * "stopping costs you nothing" and then charged them the same fifteen days
+   * as somebody who picked "I'm committing to finishing it".
+   *
+   * Honouring it is the right way round rather than deleting the promise. A
+   * commitment device that is loose about its own terms has nothing left to
+   * enforce, and a genuinely consequence-free trial is the point of offering
+   * the softest answer at all.
+   */
+  const binds = SERIOUSNESS[sprint.seriousness].bindsToBan;
+  const banLiftDate = binds ? new Date(now.getTime() + BAN_DAYS * 86_400_000) : null;
 
   // ---- 2. Close it --------------------------------------------------------
   await prisma.$transaction(async (tx) => {
@@ -103,19 +117,21 @@ export const POST = handler(async (req) => {
       data: { status: TaskStatus.MISSED, missedAt: now },
     });
 
-    await tx.user.update({
-      where: { id: user.id },
-      data: { banStatus: 'BANNED', banLiftDate },
-    });
+    if (banLiftDate) {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { banStatus: 'BANNED', banLiftDate },
+      });
 
-    await tx.userBan.create({
-      data: {
-        userId: user.id,
-        reason: BanReason.QUIT,
-        sprintId: sprint.id,
-        banEndsAt: banLiftDate,
-      },
-    });
+      await tx.userBan.create({
+        data: {
+          userId: user.id,
+          reason: BanReason.QUIT,
+          sprintId: sprint.id,
+          banEndsAt: banLiftDate,
+        },
+      });
+    }
 
     if (publishes) {
       await tx.wallOfQuitters.create({
@@ -169,6 +185,7 @@ export const POST = handler(async (req) => {
       undoUrl,
       undoWindowHours: rules.undoWindowHours,
       dayNumber: sprint.currentDay,
+      lockoutDays: binds ? BAN_DAYS : null,
       totalDays: sprint.totalDuration,
       onWall: publishes && sprint.intensityLevel === IntensityLevel.PUBLIC,
       userId: user.id,

@@ -5,6 +5,7 @@ import { checkBearer } from '@/lib/crypto';
 import { env } from '@/lib/env';
 import { sendEmail } from '@/lib/email/client';
 import { dailyTaskEmail, finalCheckinEmail } from '@/lib/email/templates';
+import { stageFor } from '@/lib/dormancy';
 import { PHASE_LABEL } from '@/lib/phases';
 import { minutesSinceLocalMidnight, QUIET_END_MINUTE, QUIET_START_MINUTE } from '@/lib/time';
 import { track } from '@/lib/analytics';
@@ -82,6 +83,23 @@ export const GET = handler(async (req) => {
       const since = (localMinutes - sendableMinute(sprint.checkinMinute) + 1440) % 1440;
 
       if (since >= WINDOW_MINUTES) continue;
+
+      /*
+       * The daily task stands down once the re-engagement ladder is speaking.
+       *
+       * Somebody who has missed several days in a row has already not read
+       * this exact email several times. Sending it again alongside a "we
+       * missed you" is two emails a day to a person who is reading neither,
+       * and it is how a product that meant well ends up in a spam folder -
+       * taking every other sprinter's daily task with it.
+       *
+       * The lifecycle sweep owns the message from here.
+       */
+      if (stageFor(sprint.consecutiveMisses)) {
+        skipped += 1;
+        continue;
+      }
+
       considered += 1;
 
       const task = await prisma.executionTask.findFirst({

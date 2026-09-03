@@ -8,10 +8,19 @@ import { MAX_PAUSE_DAYS, REVIEW_WINDOW_HOURS } from '@/lib/phases';
 import { resumeSprint } from '@/lib/pause';
 import { sendEmail } from '@/lib/email/client';
 import {
+  missedCheckinEmail,
   reviewOpenedEmail,
   sprintCompletedEmail,
   sprintFailedEmail,
 } from '@/lib/email/templates';
+import {
+  hasEngaged,
+  progressOf,
+  shouldPublish,
+  SILENT_EXIT_REASON,
+  silentSprints,
+  stageFor,
+} from '@/lib/dormancy';
 import { ProofKind, ProofStatus, TaskStatus } from '@prisma/client';
 import { track } from '@/lib/analytics';
 import { pruneMagicLinks } from '@/lib/auth';
@@ -109,7 +118,7 @@ export const GET = handler(async (req) => {
     // currentDay > 0 means the plan is fully written. A sprint whose plan is
     // still expanding has no day 1 to send or sweep.
     where: { status: SprintStatus.ACTIVE, currentDay: { gt: 0 }, plan: { isNot: null } },
-    include: { user: { select: { id: true, email: true } } },
+    include: { user: { select: { id: true, email: true, displayName: true } } },
   });
 
   const counts = { unlocked: 0, missed: 0, review: 0, failed: 0, completed: 0, errors: 0 };
@@ -153,6 +162,42 @@ export const GET = handler(async (req) => {
 
         if (result.outcome === 'failed') counts.failed += 1;
         else counts.completed += 1;
+
+        /*
+         * A public sprint that was abandoned leaves the same record whether it
+         * was abandoned by quitting or by vanishing.
+         *
+         * The wall entry used to be written only by the quit route, so the
+         * honest exit produced a public record and silence produced nothing.
+         * That made vanishing strictly the cheaper way out of a Public sprint
+         * and turned the mode into a promise the product only kept against the
+         * people who kept their word.
+         *
+         * This is not a new penalty - it is the consequence they read and
+         * chose before day one, finally applied to the way people actually
+         * leave. It is written at the end rather than during the silence,
+         * because until the sprint is over they have not abandoned anything.
+         */
+        if (!didComplete && shouldPublish(finished)) {
+          const reached = await progressOf(sprint.id);
+          await prisma.wallOfQuitters
+            .create({
+              data: {
+                userId: sprint.user.id,
+                sprintId: sprint.id,
+                displayName: sprint.user.displayName ?? 'Anonymous',
+                idea: sprint.ideaText ?? sprint.commitment.slice(0, 120),
+                quitDay: sprint.currentDay,
+                totalDays: reached.total,
+                quitReason: SILENT_EXIT_REASON,
+                quitCount: sprint.quitCount,
+                isVisible: true,
+              },
+            })
+            // sprintId is unique, so an entry already written by the quit
+            // route wins and this is a no-op rather than a crash.
+            .catch(() => null);
+        }
 
         // Point at the summary, not the dashboard. "Open my summary" used to
         // land on "No sprint running", because a finished sprint is no longer
@@ -234,7 +279,64 @@ export const GET = handler(async (req) => {
     }
   }
 
-  // ---- 5. Housekeeping ----------------------------------------------------
+  /*
+   * ---- 5. People who have gone quiet --------------------------------------
+   *
+   * The gap this fills: somebody who simply stopped opening the email kept
+   * receiving the same daily task into a void, accrued misses until the sprint
+   * failed, and the first message that acknowledged any of it was "your sprint
+   * has ended". The warm ladder written for exactly this case had never been
+   * called from anywhere.
+   *
+   * It changes the message and nothing else. No consequence is softened, no
+   * clock is stopped - a design that paused the sprint for absentees would
+   * make "stop opening it" cheaper than every honest exit, which is the
+   * behaviour this product exists to end. What the ladder does is stop
+   * repeating a task nobody is reading, say what is coming, and point at the
+   * rebuild rather than at a dashboard full of missed days.
+   */
+  let nudged = 0;
+  for (const sprint of await silentSprints(now)) {
+    try {
+      const stage = stageFor(sprint.consecutiveMisses);
+      if (!stage) continue;
+
+      // Somebody using stuck, a skip or proof is present and struggling, not
+      // absent. They get the review flow, which is built for them.
+      if (await hasEngaged(sprint.id)) continue;
+
+      const result = await sendEmail({
+        to: sprint.user.email,
+        content: missedCheckinEmail({
+          stage,
+          // The rebuild, not the dashboard. Landing on a wall of missed days
+          // is what makes returning feel not worth starting.
+          webUrl: `${env.appUrl}/dashboard`,
+          userId: sprint.user.id,
+        }),
+        kind: `missed:${stage}`,
+        // One per stage per sprint, ever. The ladder must not restart and
+        // re-send its whole sequence every hour the sprint stays silent.
+        idempotencyKey: `missed:${sprint.id}:${stage}`,
+        userId: sprint.user.id,
+        sprintId: sprint.id,
+      });
+
+      if (result.status === 'sent') {
+        nudged += 1;
+        await track('sprint_dormant', {
+          userId: sprint.user.id,
+          sprintId: sprint.id,
+          props: { stage, consecutiveMisses: sprint.consecutiveMisses },
+        });
+      }
+    } catch (error) {
+      reportError(error, { scope: 'cron.dormancy', tags: { sprintId: sprint.id } });
+      counts.errors += 1;
+    }
+  }
+
+  // ---- 6. Housekeeping ----------------------------------------------------
   const prunedLinks = await pruneMagicLinks();
 
   const summary = {
@@ -242,6 +344,7 @@ export const GET = handler(async (req) => {
     suspicionExpired: expiredSuspicion.count,
     autoResumed,
     planRescue: rescued ? `${rescued.done}/${rescued.total}` : null,
+    nudged,
     prunedLinks,
     ...counts,
   };

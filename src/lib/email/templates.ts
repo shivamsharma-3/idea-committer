@@ -221,6 +221,8 @@ export function quitConfirmedEmail(args: {
   dayNumber: number;
   totalDays: number;
   onWall: boolean;
+  /** Null when this mode carries no lockout, which is worth saying out loud. */
+  lockoutDays: number | null;
   userId: string;
 }): EmailContent {
   const undoBlock = args.undoUrl
@@ -232,11 +234,24 @@ export function quitConfirmedEmail(args: {
     ? 'Your sprint was public, so it is now on the wall. You can ask us to anonymise that entry at any time.'
     : 'Your sprint was private, so nothing has been published anywhere.';
 
+  /*
+   * Said plainly either way. The lockout is the main thing quitting costs and
+   * this email never mentioned it, so the first anybody heard of it was being
+   * refused a new sprint. And where there is no lockout, that is good news the
+   * person earned by taking the honest exit rather than vanishing - not a
+   * silence they should have to test for.
+   */
+  const lockoutLine =
+    args.lockoutDays === null
+      ? 'You were on a short exploring run, so there is no lockout. Start something else whenever you want.'
+      : `You cannot start another sprint for ${args.lockoutDays} days. That was the deal you saw before you launched.`;
+
   return {
     subject: 'Your sprint has ended',
     html: layout(
       `<p style="margin:0 0 16px;">Your sprint ended on day ${args.dayNumber} of ${args.totalDays}.</p>
 ${undoBlock}
+<p style="margin:0 0 12px;">${lockoutLine}</p>
 <p style="${MUTED}margin:0;">${wallLine}</p>`,
       `<a href="${unsubscribeUrl(args.userId, 'marketing')}">Unsubscribe</a>`,
     ),
@@ -246,6 +261,8 @@ ${undoBlock}
       args.undoUrl
         ? `You have ${args.undoWindowHours} hours to take it back: ${args.undoUrl}`
         : 'This one cannot be undone.',
+      '',
+      lockoutLine,
       '',
       wallLine,
     ].join('\n'),

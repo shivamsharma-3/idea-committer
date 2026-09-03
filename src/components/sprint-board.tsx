@@ -41,7 +41,8 @@ export type SprintBoardProps = {
   canPause: boolean;
   maxPauseDays: number;
   /** Passed in rather than imported, so the copy cannot drift from BAN_DAYS. */
-  banDays: number;
+  /** Null when this sprint's mode carries no lockout. */
+  banDays: number | null;
 };
 
 const DOT: Record<TaskStatus, string> = {
@@ -266,10 +267,11 @@ export function SprintBoard({
           <div className="rounded-xl border p-5 sm:p-6">
             <h2 className="display text-[1.25rem]">Ending your sprint.</h2>
             <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
-              Two things you should know before you do. You cannot start another sprint for{' '}
-              {banDays} days.{' '}
+              {banDays === null
+                ? 'You are on a short exploring run, so there is no lockout - you can start something else straight away. '
+                : `You cannot start another sprint for ${banDays} days. `}
               {undoWindowHours > 0
-                ? `And you will get an email with an undo link that works for ${undoWindowHours} hours.`
+                ? `You will get an email with an undo link that works for ${undoWindowHours} hours.`
                 : 'At this stage there is no undo link.'}
             </p>
 
@@ -339,7 +341,9 @@ export function SprintBoard({
                 className="mt-0.5"
               />
               <span className="text-[0.875rem] leading-relaxed">
-                I understand this ends the sprint and blocks a new one for {banDays} days.
+                {banDays === null
+                  ? 'I understand this ends the sprint.'
+                  : `I understand this ends the sprint and blocks a new one for ${banDays} days.`}
               </span>
             </label>
 

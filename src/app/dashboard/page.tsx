@@ -14,6 +14,7 @@ import {
   PHASE_LABEL,
   quitLabelFor,
   rulesFor,
+  SERIOUSNESS,
 } from '@/lib/phases';
 import { summarise } from '@/lib/sprint';
 import { SprintBoard } from '@/components/sprint-board';
@@ -280,7 +281,8 @@ export default async function DashboardPage({
         paused={sprint.status === SprintStatus.PAUSED}
         canPause={pausesUsed < MAX_PAUSES}
         maxPauseDays={MAX_PAUSE_DAYS}
-        banDays={BAN_DAYS}
+        // Null for an exploring sprint, which carries no lockout.
+        banDays={SERIOUSNESS[sprint.seriousness].bindsToBan ? BAN_DAYS : null}
         currentDay={sprint.currentDay}
         quitLabel={quitLabelFor(sprint.currentPhase, daysRemaining)}
         undoWindowHours={rules.undoWindowHours}
