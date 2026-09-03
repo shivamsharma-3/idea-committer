@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { ModerationState } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { computeMetrics, isAdmin } from '@/lib/admin';
+import { computeMetrics, isAdmin, loadPeople } from '@/lib/admin';
 import { env } from '@/lib/env';
 import { AdminLogin } from '@/components/admin/admin-login';
 import { MetricsView } from '@/components/admin/metrics-view';
+import { PeopleView } from '@/components/admin/people-view';
 import { ModerationQueue, type QueueItem } from '@/components/admin/moderation-queue';
 
 export const dynamic = 'force-dynamic';
@@ -97,7 +98,11 @@ export default async function AdminPage() {
     );
   }
 
-  const [metrics, queue] = await Promise.all([computeMetrics(), loadQueue()]);
+  const [metrics, queue, roster] = await Promise.all([
+    computeMetrics(),
+    loadQueue(),
+    loadPeople({ take: 100 }),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-[62rem] px-6 py-14">
@@ -115,7 +120,22 @@ export default async function AdminPage() {
         <MetricsView metrics={metrics} />
       </div>
 
-      <section className="border-t mt-12 pt-8">
+      <section className="mt-12 border-t pt-8">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            People
+          </h2>
+          <a
+            href="/api/admin/users"
+            className="text-[0.8125rem] text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            Raw JSON
+          </a>
+        </div>
+        <PeopleView people={roster.people} />
+      </section>
+
+      <section className="mt-12 border-t pt-8">
         <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
           Review queue
         </h2>

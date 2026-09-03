@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 import { Measurement } from '@/components/measurement';
+import { PageBeacon } from '@/components/page-beacon';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Seal } from '@/components/brand/seal';
 import { ScrollProgress } from '@/components/scroll-progress';
@@ -106,6 +107,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SiteFooter />
         </div>
         <Measurement measurementId={env.gaMeasurementId} />
+        <PageBeacon />
       </body>
     </html>
   );

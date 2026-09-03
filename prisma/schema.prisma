@@ -1143,3 +1143,34 @@ model DowntimeWindow {
   applied   Boolean   @default(false)
   createdAt DateTime  @default(now())
 }
+
+/**
+ * Anonymous page-view counts.
+ * Deliberately carries no identifier of any kind - not the anonymous scoring
+ * session, not a cookie, not an IP or a hash of one. The privacy policy says
+ * that session id "never leaves your device except attached to the score it
+ * created", and attaching it to a beacon would have bought a per-person
+ * visit-to-signup trace at the cost of making that sentence false.
+ * So this answers "how much traffic, from where" and cannot answer "who". A
+ * row is (day, path, source) with a counter, which also means growth is bounded
+ * by the number of pages rather than by the amount of traffic.
+ */
+model PageVisit {
+  id     String @id @default(uuid())
+  /// YYYY-MM-DD in UTC. A string because it is only ever grouped, never sorted
+  /// against an instant, and this keeps the unique key trivially stable.
+  day    String
+  /// Pathname only. Query strings are stripped before this is written, because
+  /// tokens and emails end up in them and none of that belongs in a counter.
+  path   String
+  /// The referrer's HOST, or "direct". Enough to see Reddit arriving, not
+  /// enough to reconstruct where in Reddit or who followed the link.
+  source String
+  count  Int    @default(0)
+
+  firstSeen DateTime @default(now())
+  lastSeen  DateTime @updatedAt
+
+  @@unique([day, path, source])
+  @@index([day])
+}

@@ -119,6 +119,13 @@ export default function PrivacyPage() {
           the funnel completed. Neither the analytics provider nor anyone else receives what you
           wrote in a check-in.
         </p>
+        <p>
+          Separately, and whether or not you accept those, we keep a plain count of how many times
+          each page was opened: the date, the page, and the name of the site the link came from.
+          Nothing identifying is attached to it — not your session identifier, not a cookie, not
+          your IP address — so it can tell us that forty people read the front page and cannot tell
+          us that you were one of them.
+        </p>
       </Section>
 
       <Section title="Keeping and deleting">

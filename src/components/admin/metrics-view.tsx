@@ -45,7 +45,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 export function MetricsView({ metrics }: { metrics: Metrics }) {
-  const { northStar, funnel, engagement, quality, retention, smokeTest, intensity } = metrics;
+  const { acquisition, northStar, funnel, engagement, quality, retention, smokeTest, intensity } =
+    metrics;
 
   const verdictTone =
     smokeTest.decision.verdict === 'BUILD_L3'
@@ -56,6 +57,82 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
 
   return (
     <div className="space-y-10">
+      {/*
+        ---- Acquisition ----------------------------------------------------
+
+        Two independent counts of the same funnel rather than one traced path.
+        The view counter carries no identifier, so it cannot be joined to the
+        conversion numbers below it - which is the deliberate trade, and the
+        reason this says "views" rather than "visitors". Without an identifier
+        there is no way to tell one person reading four pages from four people
+        reading one, and calling it visitors would be inventing a number.
+      */}
+      <section>
+        <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          Traffic
+        </h2>
+        <dl className="mt-2 grid grid-cols-2 gap-x-8 sm:grid-cols-4">
+          <Stat label="Views, 7 days" value={num(acquisition.views7)} />
+          <Stat label="Views, 30 days" value={num(acquisition.views30)} />
+          <Stat
+            label="Scored an idea"
+            value={num(acquisition.scored)}
+            note={`${pct(acquisition.viewToScore)} of 30-day views`}
+          />
+          <Stat
+            label="Signed up"
+            value={num(acquisition.registered)}
+            note={`${pct(acquisition.scoreToSignup)} of those who scored`}
+          />
+        </dl>
+
+        {(acquisition.topSources.length > 0 || acquisition.topPages.length > 0) && (
+          <div className="mt-4 grid gap-8 border-t pt-5 sm:grid-cols-2">
+            <div>
+              <p className="text-[0.75rem] uppercase tracking-[0.07em] text-muted-foreground">
+                Where they came from
+              </p>
+              <ul className="mt-2.5 space-y-1.5">
+                {acquisition.topSources.map((row) => (
+                  <li
+                    key={row.name}
+                    className="flex items-baseline justify-between gap-4 text-[0.875rem]"
+                  >
+                    <span className="truncate">{row.name}</span>
+                    <span className="stat shrink-0 tabular-nums text-muted-foreground">
+                      {num(row.count)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-[0.75rem] uppercase tracking-[0.07em] text-muted-foreground">
+                Most viewed
+              </p>
+              <ul className="mt-2.5 space-y-1.5">
+                {acquisition.topPages.map((row) => (
+                  <li
+                    key={row.name}
+                    className="flex items-baseline justify-between gap-4 text-[0.875rem]"
+                  >
+                    <span className="truncate font-mono text-[0.8125rem]">{row.name}</span>
+                    <span className="stat shrink-0 tabular-nums text-muted-foreground">
+                      {num(row.count)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        <p className="mt-4 max-w-[62ch] text-[0.8125rem] leading-relaxed text-muted-foreground">
+          Page views, not unique visitors. Nothing identifying is recorded, so one person
+          reading four pages and four people reading one look the same here.
+        </p>
+      </section>
+
       {/* ---- North star ---------------------------------------------------- */}
       <section>
         <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">

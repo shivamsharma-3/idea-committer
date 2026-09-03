@@ -65,7 +65,7 @@ function rate(numerator: number, denominator: number): number | null {
 }
 
 export async function computeMetrics() {
-  const funnel = await loadFunnel();
+  const [funnel, acquisition] = await Promise.all([loadFunnel(), loadAcquisition()]);
   const now = new Date();
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
 
@@ -178,6 +178,7 @@ export async function computeMetrics() {
 
   return {
     generatedAt: now,
+    acquisition,
     northStar: {
       /*
        * Launched sprints that were actually COMPLETED - not "reached a
@@ -326,4 +327,202 @@ export function pearson(xs: number[], ys: number[]): number | null {
   const denom = Math.sqrt(devX * devY);
   if (denom === 0) return null;
   return num / denom;
+}
+
+// ---------------------------------------------------------------------------
+// Who signed up, and where they got to
+// ---------------------------------------------------------------------------
+
+/**
+ * People, with their sprint history.
+ *
+ * Deliberately counts and statuses, never check-in text. Running the beta does
+ * not require reading what anybody wrote; moderation and the safety protocol
+ * are the only paths that surface that, and they exist for a reason this does
+ * not share.
+ *
+ * Lives here rather than inside its route because the admin page renders it
+ * too. It was inline in `/api/admin/users`, and a second copy for the UI would
+ * have been the third thing in this codebase to drift from its twin.
+ */
+export type PersonRow = {
+  id: string;
+  email: string;
+  createdAt: Date;
+  lastActiveAt: Date;
+  bannedAt: Date | null;
+  timezone: string;
+  sprintCount: number;
+  finished: number;
+  /** The one that is running now, or the most recent. Null before any exist. */
+  current: {
+    id: string;
+    status: SprintStatus;
+    intensityLevel: string;
+    currentDay: number;
+    totalDuration: number;
+    done: number;
+    missed: number;
+    startDate: Date | null;
+  } | null;
+};
+
+export async function loadPeople(
+  opts: { take?: number; cursor?: string | null } = {},
+): Promise<{ people: PersonRow[]; nextCursor: string | null }> {
+  const take = Math.min(200, opts.take ?? 50);
+
+  const users = await prisma.user.findMany({
+    take,
+    ...(opts.cursor ? { skip: 1, cursor: { id: opts.cursor } } : {}),
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      email: true,
+      createdAt: true,
+      lastActiveAt: true,
+      bannedAt: true,
+      timezone: true,
+      sprints: {
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          status: true,
+          tier: true,
+          intensityLevel: true,
+          startDate: true,
+          completedAt: true,
+          currentDay: true,
+          totalDuration: true,
+          consecutiveMisses: true,
+          _count: { select: { tasks: true } },
+        },
+      },
+    },
+  });
+
+  // One grouped query rather than one per sprint. At this size it hardly
+  // matters; the shape is what stops it mattering later either.
+  const sprintIds = users.flatMap((u) => u.sprints.map((s) => s.id));
+  const taskCounts = sprintIds.length
+    ? await prisma.executionTask.groupBy({
+        by: ['sprintId', 'status'],
+        where: { sprintId: { in: sprintIds } },
+        _count: { _all: true },
+      })
+    : [];
+
+  const tally = new Map<string, { done: number; missed: number }>();
+  for (const row of taskCounts) {
+    const entry = tally.get(row.sprintId) ?? { done: 0, missed: 0 };
+    if (row.status === TaskStatus.COMPLETED || row.status === TaskStatus.OVERRIDDEN) {
+      entry.done += row._count._all;
+    } else if (row.status === TaskStatus.MISSED) {
+      entry.missed += row._count._all;
+    }
+    tally.set(row.sprintId, entry);
+  }
+
+  const people = users.map((user) => {
+    const launched = user.sprints.filter((s) => s.status !== SprintStatus.SETUP);
+    // The live one if there is one, otherwise the most recent thing they did.
+    const current =
+      user.sprints.find(
+        (s) => s.status === SprintStatus.ACTIVE || s.status === SprintStatus.PAUSED,
+      ) ??
+      launched[0] ??
+      null;
+
+    return {
+      id: user.id,
+      email: user.email,
+      createdAt: user.createdAt,
+      lastActiveAt: user.lastActiveAt,
+      bannedAt: user.bannedAt,
+      timezone: user.timezone,
+      sprintCount: launched.length,
+      finished: launched.filter((s) => s.completedAt !== null).length,
+      current: current
+        ? {
+            id: current.id,
+            status: current.status,
+            intensityLevel: current.intensityLevel,
+            currentDay: current.currentDay,
+            totalDuration: current.totalDuration,
+            done: tally.get(current.id)?.done ?? 0,
+            missed: tally.get(current.id)?.missed ?? 0,
+            startDate: current.startDate,
+          }
+        : null,
+    };
+  });
+
+  return {
+    people,
+    nextCursor: users.length === take ? (users[users.length - 1]?.id ?? null) : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Acquisition
+// ---------------------------------------------------------------------------
+
+/**
+ * Traffic and what it turned into.
+ *
+ * The page-view half carries no identifier, so it cannot be joined to the
+ * conversion half - these are two independent counts of the same funnel, not a
+ * per-person trace. Which is the deliberate trade: it answers "did traffic
+ * arrive and did it convert" without the product having to know who anybody is.
+ *
+ * "Views", not "visitors". Without an identifier there is no way to tell one
+ * person reading four pages from four people reading one, and labelling it
+ * visitors would be inventing a number.
+ */
+export async function loadAcquisition() {
+  const since = (days: number) =>
+    new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+  const [recent, sessions, usersTotal, launched] = await Promise.all([
+    prisma.pageVisit.findMany({
+      where: { day: { gte: since(30) } },
+      select: { day: true, path: true, source: true, count: true },
+    }),
+    // Distinct anonymous sessions that got as far as scoring an idea. Already
+    // collected; it has simply never been read.
+    prisma.l1Score.findMany({ distinct: ['sessionId'], select: { sessionId: true } }),
+    prisma.user.count(),
+    prisma.sprint.count({ where: { status: { not: SprintStatus.SETUP } } }),
+  ]);
+
+  const sevenDayFloor = since(7);
+  const sum = (rows: typeof recent) => rows.reduce((total, row) => total + row.count, 0);
+
+  const bySource = new Map<string, number>();
+  const byPath = new Map<string, number>();
+  for (const row of recent) {
+    bySource.set(row.source, (bySource.get(row.source) ?? 0) + row.count);
+    byPath.set(row.path, (byPath.get(row.path) ?? 0) + row.count);
+  }
+
+  const top = (map: Map<string, number>) =>
+    [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, count]) => ({ name, count }));
+
+  const views30 = sum(recent);
+  const views7 = sum(recent.filter((row) => row.day >= sevenDayFloor));
+  const scored = sessions.length;
+
+  return {
+    views7,
+    views30,
+    topSources: top(bySource),
+    topPages: top(byPath),
+    scored,
+    registered: usersTotal,
+    launched,
+    // Against 30-day views, because that is the window the counter holds.
+    viewToScore: views30 > 0 ? scored / views30 : null,
+    scoreToSignup: scored > 0 ? usersTotal / scored : null,
+    signupToLaunch: usersTotal > 0 ? launched / usersTotal : null,
+  };
 }
