@@ -387,50 +387,57 @@ export default async function LandingPage() {
       */}
       <section className="seam-top relative overflow-hidden">
         <div className="mesh pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto w-full max-w-measure px-6 py-20 sm:py-24">
+        <div className="relative mx-auto w-full max-w-measure px-6 pb-14 pt-20 sm:pb-16 sm:pt-24">
           <div className="grid items-end gap-x-12 gap-y-10 lg:grid-cols-12">
             <h2 className="display text-[clamp(2.25rem,5.5vw,4rem)] leading-[1.03] lg:col-span-6">
               Pick one thing. <span className="text-rich">Finish it.</span>
             </h2>
 
             {/*
-              Sized to their labels rather than stretched across the column.
-              At full width these were the two largest objects on the page and
-              read as a toolbar; the headline is meant to carry this section.
-            */}
-            <div className="flex flex-wrap items-center gap-3 lg:col-span-5 lg:col-start-8">
-              {/* The transparent border keeps this the same height as the
-                  outline button beside it, which carries a real one. */}
-              <Link
-                href="/begin"
-                className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
-              >
-                <span className="cta-fill" aria-hidden />
-                <span
-                  className="font-mono text-[0.75rem] uppercase tracking-[0.13em]"
-                  data-label
-                >
-                  Start something
-                </span>
-                <ArrowRight className="size-3.5" data-arrow />
-              </Link>
+              Two buttons, one row, and a link.
 
-              <Link
-                href="/ideas"
-                className="cta cta-quiet inline-flex items-center justify-center border border-border px-5 py-3 font-mono text-[0.75rem] uppercase tracking-[0.13em]"
-              >
-                <span className="cta-fill" aria-hidden />
-                <span data-label>
-                  {ideaCount > 0 ? `${ideaCount} ideas` : 'The library'}
-                </span>
-              </Link>
+              There were three buttons here of near-equal weight, and the third
+              wrapped to its own line - so the page's last impression was a
+              ragged L of controls that out-weighed the headline meant to carry
+              the section. Only one of the three is the action. The library is
+              the alternative route for somebody without an idea, and the wall
+              is a curiosity: it should read like something you might glance
+              at, not a third thing to decide between.
+            */}
+            <div className="lg:col-span-5 lg:col-start-8">
+              <div className="flex flex-wrap items-center gap-3">
+                {/* The transparent border keeps this the same height as the
+                    outline button beside it, which carries a real one. */}
+                <Link
+                  href="/begin"
+                  className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
+                >
+                  <span className="cta-fill" aria-hidden />
+                  <span
+                    className="font-mono text-[0.75rem] uppercase tracking-[0.13em]"
+                    data-label
+                  >
+                    Start something
+                  </span>
+                  <ArrowRight className="size-3.5" data-arrow />
+                </Link>
+
+                <Link
+                  href="/ideas"
+                  className="cta cta-quiet inline-flex items-center justify-center border border-border px-5 py-3 font-mono text-[0.75rem] uppercase tracking-[0.13em]"
+                >
+                  <span className="cta-fill" aria-hidden />
+                  <span data-label>
+                    {ideaCount > 0 ? `${ideaCount} ideas` : 'The library'}
+                  </span>
+                </Link>
+              </div>
 
               <Link
                 href="/wall"
-                className="cta cta-quiet inline-flex items-center justify-center border border-border px-5 py-3 font-mono text-[0.75rem] uppercase tracking-[0.13em]"
+                className="mt-4 inline-block text-[0.875rem] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
-                <span className="cta-fill" aria-hidden />
-                <span data-label>See who did not</span>
+                Or see who did not
               </Link>
             </div>
           </div>

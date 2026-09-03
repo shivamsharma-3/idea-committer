@@ -171,10 +171,15 @@ function SiteFooter() {
       hairline was never the problem - a flat tint meeting the section above it
       makes a hard horizontal step whatever you draw on top of it. The tone
       fades in from nothing instead, so the boundary has no edge to see.
+
+      The fade is short on purpose. At 38% of a 550px footer it was two hundred
+      pixels of empty transition sitting on top of the content, which read as a
+      hole in the page rather than a soft edge - the page appeared to end, then
+      end again. Ten percent is enough to lose the line and no more.
     */
-    <footer className="relative overflow-hidden bg-[linear-gradient(to_bottom,transparent,hsl(var(--muted)/0.25)_38%)]">
+    <footer className="relative overflow-hidden bg-[linear-gradient(to_bottom,transparent,hsl(var(--muted)/0.25)_10%)]">
       <div className="relative mx-auto w-full max-w-measure px-6">
-        <div className="grid gap-10 py-14 sm:grid-cols-[1fr_auto]">
+        <div className="grid gap-10 pb-10 pt-12 sm:grid-cols-[1fr_auto]">
           <div>
             <div className="flex items-center gap-2.5">
               <Seal size={26} className="text-primary" />
