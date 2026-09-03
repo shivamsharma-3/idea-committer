@@ -164,7 +164,15 @@ function SiteHeader() {
  */
 function SiteFooter() {
   return (
-    <footer className="seam-top relative overflow-hidden bg-muted/25">
+    /*
+      No seam and no flat tint.
+
+      The footer used to carry a hairline plus a solid `bg-muted/25`, and the
+      hairline was never the problem - a flat tint meeting the section above it
+      makes a hard horizontal step whatever you draw on top of it. The tone
+      fades in from nothing instead, so the boundary has no edge to see.
+    */
+    <footer className="relative overflow-hidden bg-[linear-gradient(to_bottom,transparent,hsl(var(--muted)/0.55)_38%)]">
       <div className="relative mx-auto w-full max-w-measure px-6">
         <div className="grid gap-10 py-14 sm:grid-cols-[1fr_auto]">
           <div>
