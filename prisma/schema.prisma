@@ -1263,10 +1263,100 @@ model Campaign {
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
-  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tasks CampaignTask[]
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       CampaignTask[]
+  prospects   Prospect[]
+  experiments Experiment[]
 
   @@index([userId, status])
+}
+
+/// The seven funnel stages as a position a named person occupies, rather than
+/// a number somebody typed. Deliberately the same seven as `Funnel`, so counts
+/// derived from these rows and counts entered by hand mean the same thing.
+enum ProspectStage {
+  FOUND
+  CONTACTED
+  REPLIED
+  CONVERSATION
+  TRIAL
+  ACTIVE
+  PAYING
+  /// Said no, or went cold for good. Kept rather than deleted: a dead row is
+  /// the evidence that the channel was tried, and deleting it makes a funnel
+  /// look better the more people it loses.
+  DEAD
+}
+
+/// One person, tracked by name.
+///
+/// Optional throughout. The campaign's typed counts remain the fallback,
+/// because a tool that demands a row per prospect before you have any prospects
+/// is one nobody opens twice. Once rows exist they take over the arithmetic.
+model Prospect {
+  id         String @id @default(uuid())
+  campaignId String
+
+  name    String
+  /// Where you found them. The proof that this is a real person.
+  url     String?
+  channel String?
+  /// Their own words - the sentence that showed they have the problem. This is
+  /// what makes outreach readable, and it is the field the model is never
+  /// allowed to write.
+  note    String?
+
+  stage       ProspectStage @default(FOUND)
+  contactedAt DateTime?
+  repliedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, stage])
+}
+
+enum ExperimentVerdict {
+  RUNNING
+  WORKED
+  FAILED
+  /// Ran, but too small to read. Distinct from FAILED on purpose - calling an
+  /// underpowered test a failure is how a channel that would have worked gets
+  /// abandoned.
+  INCONCLUSIVE
+}
+
+/// One change, one number, one week.
+///
+/// The point is the shape, not the record-keeping: a hypothesis with a target
+/// written down BEFORE the week starts is the only version that can be wrong.
+/// A target filled in afterwards always matches.
+model Experiment {
+  id         String @id @default(uuid())
+  campaignId String
+
+  channel    String?
+  /// "If I open with their own words, more than one in four will reply."
+  hypothesis String
+  /// What is being counted, in the person's words. "Replies out of 20 sent."
+  metric     String
+  target     Float
+  actual     Float?
+
+  verdict    ExperimentVerdict @default(RUNNING)
+  /// What you will change because of this. Required to close an experiment -
+  /// a result with no next move is a result nobody used.
+  nextChange String?
+
+  startedAt DateTime  @default(now())
+  endsAt    DateTime?
+  closedAt  DateTime?
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, verdict])
 }
 
 model CampaignTask {

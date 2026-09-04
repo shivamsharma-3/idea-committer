@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { diagnoseFunnel, type Funnel } from '@/lib/acquire/funnel';
@@ -102,7 +103,7 @@ export function FunnelView({ initial }: { initial?: Partial<Funnel> }) {
                     </span>
                   )}
                   <span className="stat w-10 text-right text-[0.9375rem] tabular-nums">
-                    {stage.value.toLocaleString()}
+                    {stage.value.toLocaleString("en-US")}
                   </span>
                 </span>
               </span>
@@ -127,6 +128,16 @@ export function FunnelView({ initial }: { initial?: Partial<Funnel> }) {
           {result.action}
         </p>
       </section>
+
+      <p className="mt-6 text-[0.875rem]">
+        <Link href="/get-users/people" className="link">
+          Track these people by name instead
+        </Link>
+        <span className="mx-3 text-muted-foreground">·</span>
+        <Link href="/get-users/dashboard" className="link">
+          This week&rsquo;s read
+        </Link>
+      </p>
 
       {result.productProblem && (
         <p className="mt-4 max-w-[62ch] text-[0.8125rem] leading-relaxed text-muted-foreground">

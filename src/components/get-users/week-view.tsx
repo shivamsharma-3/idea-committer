@@ -190,8 +190,12 @@ export function WeekView({ initial, firstGoal }: { initial: WeekDay[]; firstGoal
       </p>
 
       <p className="mt-6 text-[0.875rem]">
-        <Link href="/get-users/funnel" className="link">
-          Track where people drop out
+        <Link href="/get-users/dashboard" className="link">
+          This week&rsquo;s read
+        </Link>
+        <span className="mx-3 text-muted-foreground">·</span>
+        <Link href="/get-users/people" className="link">
+          Your list of people
         </Link>
       </p>
     </div>
