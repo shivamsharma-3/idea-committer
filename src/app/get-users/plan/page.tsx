@@ -1,0 +1,90 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { CampaignStatus } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
+import { WeekView, type WeekDay } from '@/components/get-users/week-view';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Your week',
+  robots: { index: false, follow: false },
+};
+
+/**
+ * The campaign's week of work.
+ *
+ * Needs a campaign, because the plan is written from the diagnosis and the
+ * channel scoring rather than from the product alone - there is nothing
+ * sensible to show somebody who has not answered the questions, and inventing a
+ * generic week for them would be exactly the tip-generator this is not.
+ */
+export default async function CampaignPlanPage() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return (
+      <Shell>
+        <p className="eyebrow">Your week</p>
+        <h1 className="display mt-5 text-[clamp(1.75rem,5vw,2.75rem)] leading-tight">
+          You need an account first.
+        </h1>
+        <p className="mt-4 max-w-[48ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          Only so the plan is still here tomorrow. Email, no password, no card.
+        </p>
+        <Link href="/register" className="link mt-6 inline-block text-[0.9375rem]">
+          Get a sign-in link
+        </Link>
+      </Shell>
+    );
+  }
+
+  const campaign = await prisma.campaign.findFirst({
+    where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
+    orderBy: { createdAt: 'desc' },
+    include: { tasks: { orderBy: { dayNumber: 'asc' } } },
+  });
+
+  if (!campaign) {
+    return (
+      <Shell>
+        <p className="eyebrow">Your week</p>
+        <h1 className="display mt-5 text-[clamp(1.75rem,5vw,2.75rem)] leading-tight">
+          Nothing to plan yet.
+        </h1>
+        <p className="mt-4 max-w-[50ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          The week is written from your bottleneck and your channel, so it starts with the seven
+          questions rather than with a template.
+        </p>
+        <Link href="/get-users?start=1" className="link mt-6 inline-block text-[0.9375rem]">
+          Answer them
+        </Link>
+      </Shell>
+    );
+  }
+
+  const days: WeekDay[] = campaign.tasks.map((task) => ({
+    id: task.id,
+    dayNumber: task.dayNumber,
+    title: task.title,
+    description: task.description,
+    deliverable: task.deliverable,
+    whyThisTask: task.whyThisTask,
+    channel: task.channel,
+    proofKind: task.proofKind,
+    checks: task.checks,
+    estimatedHours: task.estimatedHours,
+    status: task.status,
+  }));
+
+  return (
+    <Shell>
+      <WeekView initial={days} firstGoal={campaign.firstGoal} />
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto w-full max-w-[48rem] px-6 py-14 sm:py-20">{children}</div>;
+}

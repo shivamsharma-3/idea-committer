@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import type { ChannelScore } from '@/lib/acquire/channels';
 import type { Positioning } from '@/lib/acquire/diagnose';
 import { cn } from '@/lib/utils';
@@ -195,10 +197,32 @@ export function Readout({
         </section>
       )}
 
-      <p className="mt-12 border-t pt-6 text-[0.875rem] leading-relaxed text-muted-foreground">
-        Saved. The day-by-day plan and the funnel are next — each day of it produces evidence that
-        distribution actually happened, not a note saying it did.
-      </p>
+      {/* ---- What happens next --------------------------------------------- */}
+      <section className="mt-12 border-t pt-8">
+        <p className="eyebrow">Now the week</p>
+        <h2 className="display-lower mt-3 text-[1.375rem]">Seven days, seven artefacts.</h2>
+        <p className="mt-2 max-w-[58ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          Saved. The plan turns the objective above into a day at a time, and each day ends in
+          something that exists — twenty links, a comment that is really there, notes you wrote.
+          Day one opens now; the rest open as you prove them.
+        </p>
+
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link
+            href="/get-users/plan"
+            className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
+          >
+            <span className="cta-fill" aria-hidden />
+            <span className="font-mono text-[0.75rem] uppercase tracking-[0.13em]" data-label>
+              Write the week
+            </span>
+            <ArrowRight className="size-3.5" data-arrow />
+          </Link>
+          <Link href="/get-users/funnel" className="link text-[0.875rem]">
+            Or track where people drop out
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

@@ -1286,6 +1286,11 @@ model CampaignTask {
   whyThisTask String?
   channel     String?
 
+  /// What kind of evidence closes this day. HUMAN means the artefact is
+  /// private - a DM thread, an inbox, a call - and no machine check can stand
+  /// in for looking at it.
+  proofKind      ProofKind @default(HUMAN)
+
   /// Machine-runnable assertions. See lib/verify.ts.
   checks         Json  @default("[]")
   estimatedHours Float @default(1)
