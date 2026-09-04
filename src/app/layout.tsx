@@ -143,6 +143,9 @@ function SiteHeader() {
           <Link href="/ideas" className="link-reveal">
             Ideas
           </Link>
+          <Link href="/get-users" className="link-reveal">
+            Get users
+          </Link>
           <Link href="/wall" className="link-reveal">
             The wall
           </Link>
@@ -205,6 +208,9 @@ function SiteFooter() {
           <nav className="flex flex-wrap items-start gap-x-8 gap-y-2 text-[0.8125rem] text-muted-foreground sm:justify-end">
             <Link href="/ideas" className="link-reveal">
               Ideas
+            </Link>
+            <Link href="/get-users" className="link-reveal">
+              Get users
             </Link>
             <Link href="/wall" className="link-reveal">
               The wall

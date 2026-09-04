@@ -1,0 +1,120 @@
+import { z } from 'zod';
+import { CampaignPricing, CampaignStage, CampaignStatus, Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
+import { requireUser } from '@/lib/auth';
+import { diagnose, writePositioning } from '@/lib/acquire/diagnose';
+import { recommend, scoreChannels, searchQueries } from '@/lib/acquire/channels';
+import { moderateText } from '@/lib/moderation';
+import { track } from '@/lib/analytics';
+
+export const runtime = 'nodejs';
+export const maxDuration = 90;
+
+const schema = z.object({
+  product: z.string().trim().min(10).max(600),
+  audience: z.string().trim().min(3).max(300),
+  problem: z.string().trim().min(10).max(600),
+  alternative: z.string().trim().min(3).max(600),
+  pricing: z.nativeEnum(CampaignPricing),
+  stage: z.nativeEnum(CampaignStage),
+  userCount: z.number().int().min(0).max(10_000_000).default(0),
+  idealUsers: z.string().trim().min(3).max(800),
+});
+
+/**
+ * Opens a campaign: intake in, diagnosis and channels out.
+ *
+ * Two model calls, and only two. Channel scoring, the search queries and the
+ * funnel arithmetic are all deterministic - see lib/acquire/channels.ts for why
+ * that is a better answer here than a model rather than merely a cheaper one.
+ *
+ * The plan itself is generated separately, on the campaign page, for the same
+ * reason sprint plans are: it is batched work that does not fit in one request,
+ * and holding this route open for it would mean an intake form that times out.
+ */
+export const POST = handler(async (req) => {
+  const user = await requireUser();
+
+  const limited = await enforceRateLimit(req, 'acquire_start', 6, 3600);
+  if (limited) return limited;
+
+  const parsed = await parseBody(req, schema);
+  if (!parsed.ok) return parsed.response;
+  const input = parsed.data;
+
+  // All eight answers are free text and all eight reach a model.
+  const moderation = await moderateText(
+    [input.product, input.audience, input.problem, input.alternative, input.idealUsers].join('\n'),
+    { surface: 'private' },
+  );
+  if (moderation.flagged && !moderation.selfHarm) {
+    return fail(
+      422,
+      'moderation',
+      'We cannot work with that description. Describe the product and the problem rather than the people involved.',
+    );
+  }
+
+  // One live campaign at a time, for the same reason as sprints: two at once
+  // is how somebody finishes neither.
+  const running = await prisma.campaign.findFirst({
+    where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
+  });
+  if (running) {
+    return fail(409, 'campaign_running', 'You already have a campaign open.', {
+      campaignId: running.id,
+    });
+  }
+
+  /*
+   * Diagnosis and positioning in parallel. They are independent - one names the
+   * bottleneck, the other writes the pitch - and running them together halves
+   * the time somebody sits looking at a spinner after answering eight
+   * questions.
+   */
+  const [verdict, positioning] = await Promise.all([
+    diagnose(input),
+    writePositioning(input),
+  ]);
+
+  const scores = scoreChannels(input);
+  const { primary, backup } = recommend(scores);
+
+  const campaign = await prisma.campaign.create({
+    data: {
+      userId: user.id,
+      ...input,
+      diagnosis: verdict.diagnosis,
+      biggestRisk: verdict.biggestRisk,
+      firstGoal: verdict.firstGoal,
+      positioning: (positioning ?? {}) as unknown as Prisma.InputJsonValue,
+      primaryChannel: primary?.channel ?? null,
+      backupChannel: backup?.channel ?? null,
+      channelScores: scores as unknown as Prisma.InputJsonValue,
+      status: CampaignStatus.DRAFT,
+    },
+  });
+
+  await track('idea_committed', {
+    userId: user.id,
+    props: {
+      kind: 'campaign',
+      campaignId: campaign.id,
+      stage: input.stage,
+      primaryChannel: primary?.channel,
+      diagnosisSource: verdict.source,
+      positioning: Boolean(positioning),
+    },
+  });
+
+  return ok({
+    campaignId: campaign.id,
+    diagnosis: verdict,
+    channels: scores,
+    primary,
+    backup,
+    queries: searchQueries(input),
+    positioning,
+  });
+});

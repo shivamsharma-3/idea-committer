@@ -306,6 +306,7 @@ model User {
 
   antiCharity       AntiCharity?         @relation(fields: [antiCharityId], references: [id])
   sprints           Sprint[]
+  campaigns         Campaign[]
   magicLinks        MagicLinkToken[]
   preferences       UserIdeaPreference[]
   proofs            ProofSubmission[]
@@ -1177,4 +1178,132 @@ model PageVisit {
 
   @@unique([day, hour, path, source])
   @@index([day])
+}
+
+// ---------------------------------------------------------------------------
+// Get Users
+// ---------------------------------------------------------------------------
+//
+// The acquisition system, kept deliberately apart from Sprint and
+// ExecutionTask. It is structurally the same machine - a plan of daily
+// deliverables, each proved before it closes - but the sprint flow is the
+// product's spine and is not worth destabilising to save a few columns.
+//
+// The proof columns below mirror ExecutionTask's on purpose, so submission
+// takes the same shape and lib/verify.ts can be reused unchanged.
+
+enum CampaignPricing {
+  FREE
+  ONE_TIME
+  SUBSCRIPTION
+  CUSTOM
+}
+
+/// Where they are, which is the single biggest input to the diagnosis. The
+/// advice for "launched, no users" and "some users" is not the same advice.
+enum CampaignStage {
+  NOT_LAUNCHED
+  NO_USERS
+  SOME_USERS
+  PAYING
+  GROWING
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  DONE
+  ABANDONED
+}
+
+model Campaign {
+  id     String @id @default(uuid())
+  userId String
+
+  // ---- What they told us --------------------------------------------------
+  product     String
+  audience    String
+  problem     String
+  /// What people do instead today. The most useful intake answer by far: it
+  /// names the real competitor, which is almost never another product.
+  alternative String
+  pricing     CampaignPricing
+  stage       CampaignStage
+  userCount   Int             @default(0)
+  idealUsers  String
+
+  // ---- What the system concluded ------------------------------------------
+  /// The bottleneck, named plainly. Allowed to say "you do not have a traffic
+  /// problem" - that is the point of it existing.
+  diagnosis   String?
+  biggestRisk String?
+  firstGoal   String?
+  /// { oneLiner, explanation, headline, dm, email, redditReply, linkedinPost }
+  positioning Json    @default("{}")
+
+  /// One primary and one backup. A list of ten channels is the failure mode.
+  primaryChannel String?
+  backupChannel  String?
+  /// [{ channel, fit, reach, effort, cost, speed, total, why }]
+  channelScores  Json    @default("[]")
+
+  // ---- The funnel, entered by hand ----------------------------------------
+  // Counts rather than rows, for now. The bottleneck arithmetic only needs the
+  // seven numbers, and asking somebody to log every prospect before they have
+  // any is how a tool goes unused.
+  found         Int @default(0)
+  contacted     Int @default(0)
+  replied       Int @default(0)
+  conversations Int @default(0)
+  trials        Int @default(0)
+  active        Int @default(0)
+  paying        Int @default(0)
+
+  status    CampaignStatus @default(DRAFT)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks CampaignTask[]
+
+  @@index([userId, status])
+}
+
+model CampaignTask {
+  id         String @id @default(uuid())
+  campaignId String
+
+  dayNumber   Int
+  /// Which week of the plan this belongs to, for grouping.
+  week        Int     @default(1)
+  title       String
+  description String
+  /// What has to exist afterwards. Always a number and an artefact - "20
+  /// profile URLs", never "reach out to people".
+  deliverable String
+  /// Why this day, in the person's own situation. Same job as
+  /// ExecutionTask.whyThisTask.
+  whyThisTask String?
+  channel     String?
+
+  /// Machine-runnable assertions. See lib/verify.ts.
+  checks         Json  @default("[]")
+  estimatedHours Float @default(1)
+
+  status TaskStatus @default(LOCKED)
+
+  proofType       ProofType?
+  proofContent    String?
+  proofStorageUrl String?
+  proofStatus     ProofStatus?
+  proofReviewNote String?
+
+  dueAt       DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, dayNumber])
+  @@index([campaignId, status])
 }

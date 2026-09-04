@@ -66,7 +66,21 @@ export type Check =
   /** A heading with this text exists, in the page or in the submitted text. */
   | { type: 'section_present'; value: string }
   /** Written proof of at least this many words. Needs no network. */
-  | { type: 'min_words'; count: number };
+  | { type: 'min_words'; count: number }
+  /*
+   * ---- Distribution ------------------------------------------------------
+   *
+   * Acquisition work is mostly NOT machine-checkable, and these exist to cover
+   * the part that is rather than to pretend the rest is. A list of prospects
+   * can be checked - the URLs are distinct, they resolve, they are on the site
+   * claimed. A public comment can be checked - it is there and it contains
+   * what you said. A DM cannot be checked by anybody but the two people in it,
+   * and the day page says so rather than inventing a test.
+   */
+  /** At least this many DISTINCT urls in the submission. */
+  | { type: 'min_urls'; count: number }
+  /** At least this many of those urls are on the named host. */
+  | { type: 'urls_on_host'; value: string; count?: number };
 
 /**
  * Which family of checks a day's deliverable belongs to.
@@ -289,7 +303,7 @@ function looksClientRendered(fetched: Fetched): boolean {
 const GITHUB_REPO = /^[\w.-]+\/[\w.-]+$/;
 
 /** Checks that can be answered without fetching anything. */
-const OFFLINE_CHECKS = new Set<Check['type']>(['min_words']);
+const OFFLINE_CHECKS = new Set<Check['type']>(['min_words', 'min_urls', 'urls_on_host']);
 
 /**
  * Checks that read prose, and can therefore read the submitted text when no
@@ -615,6 +629,44 @@ async function runOne(
       };
     }
 
+    /*
+     * Distribution. Both read the submitted text rather than fetching, because
+     * a prospect list is twenty links and fetching all of them would be twenty
+     * outbound requests per submission - and the claim being checked is about
+     * the LIST, not about whether each page is up today.
+     */
+    case 'min_urls': {
+      const urls = distinctUrls(context.text);
+      const ok = urls.length >= check.count;
+      return {
+        check,
+        outcome: ok ? 'pass' : 'fail',
+        detail: ok
+          ? `${urls.length} distinct links.`
+          : `${urls.length} distinct ${urls.length === 1 ? 'link' : 'links'}, and this day asks for ${check.count}. Repeats of the same link only count once.`,
+      };
+    }
+
+    case 'urls_on_host': {
+      const host = check.value.toLowerCase().replace(/^www\./, '');
+      const wanted = Math.max(1, check.count ?? 1);
+      const matching = distinctUrls(context.text).filter((url) => {
+        try {
+          return new URL(url).hostname.toLowerCase().replace(/^www\./, '').endsWith(host);
+        } catch {
+          return false;
+        }
+      });
+      const ok = matching.length >= wanted;
+      return {
+        check,
+        outcome: ok ? 'pass' : 'fail',
+        detail: ok
+          ? `${matching.length} of them are on ${check.value}.`
+          : `${matching.length} of the links are on ${check.value}, and this day asks for ${wanted}.`,
+      };
+    }
+
     case 'min_words': {
       const words = context.text.trim().split(/\s+/).filter(Boolean).length;
       const ok = words >= check.count;
@@ -630,6 +682,31 @@ async function runOne(
     default:
       return { check, outcome: 'inconclusive', detail: 'Unknown check.' };
   }
+}
+
+/**
+ * Distinct URLs in a blob of text.
+ *
+ * Deduplicated on host+path with the query and fragment dropped, because the
+ * same profile pasted twice with different tracking parameters is one prospect,
+ * and a list of twenty that is really the same five links is the thing this
+ * check exists to catch.
+ */
+function distinctUrls(text: string): string[] {
+  const found = text.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? [];
+  const seen = new Map<string, string>();
+
+  for (const raw of found) {
+    const cleaned = raw.replace(/[.,;:]+$/, '');
+    try {
+      const url = new URL(cleaned);
+      const key = `${url.hostname.toLowerCase().replace(/^www\./, '')}${url.pathname.replace(/\/$/, '')}`;
+      if (!seen.has(key)) seen.set(key, cleaned);
+    } catch {
+      // Not a URL after trimming punctuation. Ignore it rather than counting it.
+    }
+  }
+  return [...seen.values()];
 }
 
 function repoFromUrl(url: string | null): string | null {
@@ -879,6 +956,17 @@ export function readChecks(value: unknown): Check[] {
       case 'image_present':
         checks.push(text ? { type, value: text } : { type });
         break;
+      case 'urls_on_host': {
+        if (!text) break;
+        const count = Number(item.count);
+        checks.push({
+          type,
+          value: text,
+          count: Number.isFinite(count) && count > 0 ? Math.round(count) : 1,
+        });
+        break;
+      }
+      case 'min_urls':
       case 'video_min_seconds':
       case 'min_words': {
         const count = Number(item.count);
@@ -935,6 +1023,10 @@ export function describeCheck(check: Check): string {
       return 'it was published during this sprint';
     case 'section_present':
       return `it has a "${check.value}" section`;
+    case 'min_urls':
+      return `at least ${check.count} different links`;
+    case 'urls_on_host':
+      return `${check.count ?? 1} of them on ${check.value}`;
     case 'min_words':
       return `at least ${check.count} words`;
     default:
