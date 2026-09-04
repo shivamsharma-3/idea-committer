@@ -1160,6 +1160,10 @@ model PageVisit {
   /// YYYY-MM-DD in UTC. A string because it is only ever grouped, never sorted
   /// against an instant, and this keeps the unique key trivially stable.
   day    String
+  /// Hour of that day, 0-23 UTC. Without it a "last 24 hours" window could only
+  /// ever draw one point, which is the window you most want right after
+  /// posting something. Rows written before this existed default to 0.
+  hour   Int    @default(0)
   /// Pathname only. Query strings are stripped before this is written, because
   /// tokens and emails end up in them and none of that belongs in a counter.
   path   String
@@ -1171,6 +1175,6 @@ model PageVisit {
   firstSeen DateTime @default(now())
   lastSeen  DateTime @updatedAt
 
-  @@unique([day, path, source])
+  @@unique([day, hour, path, source])
   @@index([day])
 }

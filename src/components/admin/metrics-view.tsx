@@ -2,6 +2,8 @@ import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import type { Metrics } from '@/lib/admin';
 import { Trend } from './trend';
+import { EventLog } from './event-log';
+import { RANGE_LABEL } from '@/lib/range';
 import { cn } from '@/lib/utils';
 
 function pct(value: number | null): string {
@@ -73,8 +75,10 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 export function MetricsView({ metrics }: { metrics: Metrics }) {
   const {
+    range,
     acquisition,
     series,
+    events,
     northStar,
     funnel,
     engagement,
@@ -106,7 +110,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       <section>
         <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
           <span aria-hidden className="h-3 w-px bg-primary" />
-          Thirty days
+          {RANGE_LABEL[range]}
         </h2>
 
         {/*
@@ -117,33 +121,71 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           Separate scales, separate plots, one hue - the titles carry identity,
           so colour does not have to.
         */}
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Trend label="Page views" series={series.views} total={acquisition.views30} />
-          <Trend label="Signed up" series={series.signups} total={acquisition.registered} />
-          <Trend label="Sprints started" series={series.sprints} total={acquisition.launched} />
+        {/*
+          Every figure in this panel is a FLOW - what happened inside the
+          window. The stocks (total accounts, the completion rate, open safety
+          cases) live in the panels below and are labelled all time, because
+          filtering a stock by a date range produces a number that looks like
+          the metric and is not.
+        */}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <Trend
+            label="Page views"
+            series={series.views}
+            total={acquisition.views}
+            range={range}
+            grain={series.grain}
+          />
+          <Trend
+            label="Signed up"
+            series={series.signups}
+            total={acquisition.newUsers}
+            range={range}
+            grain={series.grain}
+          />
+          <Trend
+            label="Sprints started"
+            series={series.sprints}
+            total={acquisition.newSprints}
+            range={range}
+            grain={series.grain}
+          />
           <Trend
             label="Deliverables proved"
             series={series.deliverables}
             total={series.deliverables.reduce((sum, d) => sum + d.value, 0)}
+            range={range}
+            grain={series.grain}
+          />
+          <Trend
+            label="All activity"
+            series={series.events}
+            total={events.total}
+            range={range}
+            grain={series.grain}
           />
         </div>
 
         <dl className="mt-3 grid grid-cols-2 gap-y-2 sm:grid-cols-4">
-          <Stat label="Views, 7 days" value={num(acquisition.views7)} />
           <Stat
             label="Scored an idea"
             value={num(acquisition.scored)}
-            note={`${pct(acquisition.viewToScore)} of 30-day views`}
+            note={`${pct(acquisition.viewToScore)} of views`}
           />
           <Stat
             label="Score to signup"
             value={pct(acquisition.scoreToSignup)}
-            note={`${num(acquisition.registered)} accounts`}
+            note={`${num(acquisition.newUsers)} new accounts`}
           />
           <Stat
             label="Signup to launch"
             value={pct(acquisition.signupToLaunch)}
-            note={`${num(acquisition.launched)} launched`}
+            note={`${num(acquisition.newSprints)} launched`}
+          />
+          <Stat
+            label="Accounts, all time"
+            value={num(acquisition.registered)}
+            note={`${num(acquisition.launched)} sprints ever launched`}
           />
         </dl>
 
@@ -192,6 +234,15 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           Page views, not unique visitors. Nothing identifying is recorded, so one person
           reading four pages and four people reading one look the same here.
         </p>
+      </section>
+
+      {/* ---- Everything that happened -------------------------------------- */}
+      <section className="surface p-5 sm:p-6">
+        <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+          <span aria-hidden className="h-3 w-px bg-primary" />
+          Event log
+        </h2>
+        <EventLog total={events.total} byName={events.byName} stream={events.stream} />
       </section>
 
       {/* ---- North star ---------------------------------------------------- */}
@@ -304,7 +355,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       </section>
 
       {/* ---- Funnel -------------------------------------------------------- */}
-      <Group title="Funnel">
+      <Group title="Funnel · all time">
         <Stat label="Ideas scored" value={num(funnel.ideasScored)} />
         <Stat label="L1 to L2" value={pct(funnel.l1ToL2)} note={`${num(funnel.scoresConverted)} converted`} />
         <Stat label="Accounts" value={num(funnel.usersTotal)} />
@@ -316,7 +367,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       </Group>
 
       {/* ---- Engagement ---------------------------------------------------- */}
-      <Group title="Engagement">
+      <Group title="Engagement · all time">
         <Stat label="Task completion" value={pct(engagement.completionRate)} />
         <Stat
           label="Tasks done"
@@ -332,7 +383,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       </Group>
 
       {/* ---- Quality and safety -------------------------------------------- */}
-      <Group title="Quality and safety">
+      <Group title="Quality and safety · all time">
         <Stat
           label="Proof approval"
           value={pct(quality.approvalRate)}

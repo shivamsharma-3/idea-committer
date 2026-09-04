@@ -10,6 +10,13 @@ import {
 } from '@prisma/client';
 import { prisma } from './prisma';
 import { loadFunnel } from './stats';
+import {
+  bucketKey,
+  bucketSkeleton,
+  windowFor,
+  type Range,
+  type Window,
+} from './range';
 import { env } from './env';
 import { hmac, safeEqual } from './crypto';
 
@@ -64,11 +71,12 @@ function rate(numerator: number, denominator: number): number | null {
   return numerator / denominator;
 }
 
-export async function computeMetrics() {
-  const [funnel, acquisition, series] = await Promise.all([
+export async function computeMetrics(range: Range = '7d') {
+  const [funnel, acquisition, series, events] = await Promise.all([
     loadFunnel(),
-    loadAcquisition(),
-    loadSeries(),
+    loadAcquisition(range),
+    loadSeries(range),
+    loadEvents(range),
   ]);
   const now = new Date();
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
@@ -182,8 +190,10 @@ export async function computeMetrics() {
 
   return {
     generatedAt: now,
+    range,
     acquisition,
     series,
+    events,
     northStar: {
       /*
        * Launched sprints that were actually COMPLETED - not "reached a
@@ -484,51 +494,131 @@ export async function loadPeople(
  * person reading four pages from four people reading one, and labelling it
  * visitors would be inventing a number.
  */
-export async function loadAcquisition() {
-  const since = (days: number) =>
-    new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+export async function loadAcquisition(range: Range = '7d') {
+  const win = windowFor(range);
+  const sinceDay = win.since ? win.since.toISOString().slice(0, 10) : undefined;
 
-  const [recent, sessions, usersTotal, launched] = await Promise.all([
+  const [visits, sessions, usersTotal, launched, newUsers, newSprints] = await Promise.all([
     prisma.pageVisit.findMany({
-      where: { day: { gte: since(30) } },
-      select: { day: true, path: true, source: true, count: true },
+      where: sinceDay ? { day: { gte: sinceDay } } : {},
+      select: { day: true, hour: true, path: true, source: true, count: true },
     }),
-    // Distinct anonymous sessions that got as far as scoring an idea. Already
-    // collected; it has simply never been read.
-    prisma.l1Score.findMany({ distinct: ['sessionId'], select: { sessionId: true } }),
+    // Distinct anonymous sessions that got as far as scoring an idea.
+    prisma.l1Score.findMany({
+      where: win.since ? { createdAt: { gte: win.since } } : {},
+      distinct: ['sessionId'],
+      select: { sessionId: true },
+    }),
+    // Stocks - true as of now, not filtered by the window. See lib/range.ts.
     prisma.user.count(),
     prisma.sprint.count({ where: { status: { not: SprintStatus.SETUP } } }),
+    // Flows - what happened inside the window.
+    prisma.user.count({ where: win.since ? { createdAt: { gte: win.since } } : {} }),
+    prisma.sprint.count({
+      where: {
+        status: { not: SprintStatus.SETUP },
+        ...(win.since ? { startDate: { gte: win.since } } : {}),
+      },
+    }),
   ]);
 
-  const sevenDayFloor = since(7);
-  const sum = (rows: typeof recent) => rows.reduce((total, row) => total + row.count, 0);
+  /*
+   * The hourly window has to filter inside the day it starts in. Fetching by
+   * day is what keeps the query simple; dropping the hours before the cutoff
+   * here is what stops "last 24 hours" quietly meaning "last two days".
+   */
+  const cutoff = win.since ? bucketKey(win.since, 'hour') : null;
+  const rows =
+    win.grain === 'hour' && cutoff
+      ? visits.filter((v) => `${v.day}T${String(v.hour).padStart(2, '0')}` >= cutoff)
+      : visits;
 
   const bySource = new Map<string, number>();
   const byPath = new Map<string, number>();
-  for (const row of recent) {
+  for (const row of rows) {
     bySource.set(row.source, (bySource.get(row.source) ?? 0) + row.count);
     byPath.set(row.path, (byPath.get(row.path) ?? 0) + row.count);
   }
 
   const top = (map: Map<string, number>) =>
-    [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, count]) => ({ name, count }));
+    [...map.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([name, count]) => ({ name, count }));
 
-  const views30 = sum(recent);
-  const views7 = sum(recent.filter((row) => row.day >= sevenDayFloor));
+  const views = rows.reduce((total, row) => total + row.count, 0);
   const scored = sessions.length;
 
   return {
-    views7,
-    views30,
+    views,
     topSources: top(bySource),
     topPages: top(byPath),
     scored,
+    newUsers,
+    newSprints,
+    // Stocks, kept so the funnel panel can say what the totals are.
     registered: usersTotal,
     launched,
-    // Against 30-day views, because that is the window the counter holds.
-    viewToScore: views30 > 0 ? scored / views30 : null,
-    scoreToSignup: scored > 0 ? usersTotal / scored : null,
-    signupToLaunch: usersTotal > 0 ? launched / usersTotal : null,
+    viewToScore: views > 0 ? scored / views : null,
+    scoreToSignup: scored > 0 ? newUsers / scored : null,
+    signupToLaunch: newUsers > 0 ? newSprints / newUsers : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Everything the product records
+// ---------------------------------------------------------------------------
+
+/**
+ * The whole event log, which has been written since the product shipped and
+ * read by nothing.
+ *
+ * Forty-four event types carry a timestamp, the user, the sprint and a props
+ * blob, and until now the only way to see any of it was to query the database
+ * by hand. Counting them by name is what turns "is anything happening" into a
+ * question the page can answer; the stream underneath is what turns it into
+ * "what, exactly".
+ */
+export type EventRow = {
+  id: string;
+  name: string;
+  createdAt: Date;
+  userId: string | null;
+  sprintId: string | null;
+  props: unknown;
+};
+
+export async function loadEvents(range: Range = '7d') {
+  const win = windowFor(range);
+  const where = win.since ? { createdAt: { gte: win.since } } : {};
+
+  const [counts, stream, total] = await Promise.all([
+    prisma.analyticsEvent.groupBy({
+      by: ['name'],
+      where,
+      _count: { _all: true },
+      orderBy: { _count: { name: 'desc' } },
+    }),
+    prisma.analyticsEvent.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+      select: {
+        id: true,
+        name: true,
+        createdAt: true,
+        userId: true,
+        sprintId: true,
+        props: true,
+      },
+    }),
+    prisma.analyticsEvent.count({ where }),
+  ]);
+
+  return {
+    total,
+    byName: counts.map((row) => ({ name: row.name, count: row._count._all })),
+    stream: stream as EventRow[],
   };
 }
 
@@ -536,63 +626,64 @@ export async function loadAcquisition() {
 // Daily series
 // ---------------------------------------------------------------------------
 
-export type Series = { day: string; value: number }[];
+export type Series = { bucket: string; value: number }[];
 
 /**
- * Thirty days of real daily counts.
+ * Real counts per bucket, across the selected window.
  *
  * Every one of these is derived from a timestamp the product already writes -
- * PageVisit.day, User.createdAt, Sprint.startDate, ExecutionTask.completedAt.
- * Nothing here is smoothed, projected or inferred: a flat line means a flat
- * fortnight, and a dashboard that drew something more interesting than that
- * would be lying to the only person who reads it.
- *
- * Bucketed in JavaScript rather than by the database. At this size the query
- * cost is irrelevant and it keeps the window arithmetic in one obvious place;
- * if this ever gets slow the fix is a date_trunc group-by, not an index.
+ * PageVisit, User.createdAt, Sprint.startDate, ExecutionTask.completedAt.
+ * Nothing is smoothed, projected or inferred: a flat line means a flat window,
+ * and a dashboard that drew something more interesting than that would be
+ * lying to the only person who reads it.
  */
-export async function loadSeries(days = 30): Promise<{
+export async function loadSeries(range: Range = '7d'): Promise<{
   views: Series;
   signups: Series;
   sprints: Series;
   deliverables: Series;
+  events: Series;
+  grain: Window['grain'];
 }> {
-  const start = new Date(Date.now() - (days - 1) * 86_400_000);
-  const startDay = start.toISOString().slice(0, 10);
+  const win = windowFor(range);
+  const since = win.since ?? new Date(0);
+  const sinceDay = since.toISOString().slice(0, 10);
 
-  const [visits, users, sprints, tasks] = await Promise.all([
+  const [visits, users, sprints, tasks, events] = await Promise.all([
     prisma.pageVisit.findMany({
-      where: { day: { gte: startDay } },
-      select: { day: true, count: true },
+      where: { day: { gte: sinceDay } },
+      select: { day: true, hour: true, count: true },
     }),
     prisma.user.findMany({
-      where: { createdAt: { gte: start } },
+      where: { createdAt: { gte: since } },
       select: { createdAt: true },
     }),
     prisma.sprint.findMany({
-      where: { startDate: { gte: start }, status: { not: SprintStatus.SETUP } },
+      where: { startDate: { gte: since }, status: { not: SprintStatus.SETUP } },
       select: { startDate: true },
     }),
     prisma.executionTask.findMany({
-      where: { completedAt: { gte: start } },
+      where: { completedAt: { gte: since } },
       select: { completedAt: true },
+    }),
+    prisma.analyticsEvent.findMany({
+      where: { createdAt: { gte: since } },
+      select: { createdAt: true },
     }),
   ]);
 
-  // Every day in the window, including the empty ones. A series that silently
-  // omits zero days draws a rising line out of a quiet week.
-  const skeleton = Array.from({ length: days }, (_, i) =>
-    new Date(start.getTime() + i * 86_400_000).toISOString().slice(0, 10),
-  );
+  // Every bucket in the window, including the empty ones. A series that
+  // silently omits its zeroes draws a rising line out of a quiet week.
+  const skeleton = bucketSkeleton(win);
 
   const build = (counts: Map<string, number>): Series =>
-    skeleton.map((day) => ({ day, value: counts.get(day) ?? 0 }));
+    skeleton.map((bucket) => ({ bucket, value: counts.get(bucket) ?? 0 }));
 
   const bucket = (dates: (Date | null)[]): Map<string, number> => {
     const map = new Map<string, number>();
     for (const date of dates) {
       if (!date) continue;
-      const key = date.toISOString().slice(0, 10);
+      const key = bucketKey(date, win.grain);
       map.set(key, (map.get(key) ?? 0) + 1);
     }
     return map;
@@ -600,7 +691,11 @@ export async function loadSeries(days = 30): Promise<{
 
   const viewCounts = new Map<string, number>();
   for (const visit of visits) {
-    viewCounts.set(visit.day, (viewCounts.get(visit.day) ?? 0) + visit.count);
+    const key =
+      win.grain === 'hour'
+        ? `${visit.day}T${String(visit.hour).padStart(2, '0')}`
+        : visit.day;
+    viewCounts.set(key, (viewCounts.get(key) ?? 0) + visit.count);
   }
 
   return {
@@ -608,5 +703,7 @@ export async function loadSeries(days = 30): Promise<{
     signups: build(bucket(users.map((u) => u.createdAt))),
     sprints: build(bucket(sprints.map((s) => s.startDate))),
     deliverables: build(bucket(tasks.map((t) => t.completedAt))),
+    events: build(bucket(events.map((e) => e.createdAt))),
+    grain: win.grain,
   };
 }

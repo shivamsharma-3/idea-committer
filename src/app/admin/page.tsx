@@ -6,6 +6,8 @@ import { env } from '@/lib/env';
 import { AdminLogin } from '@/components/admin/admin-login';
 import { MetricsView } from '@/components/admin/metrics-view';
 import { PeopleView } from '@/components/admin/people-view';
+import { RangePicker } from '@/components/admin/range-picker';
+import { parseRange, RANGE_LABEL } from '@/lib/range';
 import { ModerationQueue, type QueueItem } from '@/components/admin/moderation-queue';
 
 export const dynamic = 'force-dynamic';
@@ -81,7 +83,12 @@ async function loadQueue(): Promise<QueueItem[]> {
   return items;
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string }>;
+}) {
+  const range = parseRange((await searchParams).range);
   const authorised = await isAdmin();
 
   if (!authorised) {
@@ -99,7 +106,7 @@ export default async function AdminPage() {
   }
 
   const [metrics, queue, roster] = await Promise.all([
-    computeMetrics(),
+    computeMetrics(range),
     loadQueue(),
     loadPeople({ take: 100 }),
   ]);
@@ -126,9 +133,13 @@ export default async function AdminPage() {
             Live
           </p>
           <h1 className="display mt-2 text-[2rem] leading-tight">Instrument panel</h1>
+          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
+            {RANGE_LABEL[range]}. Totals and rates are all time and say so.
+          </p>
         </div>
 
-        <div className="text-right">
+        <div className="flex flex-col items-end gap-2">
+          <RangePicker current={range} />
           <p className="stat text-[0.75rem] tabular-nums text-muted-foreground">
             {metrics.generatedAt.toISOString().replace('T', ' ').slice(0, 19)} UTC
           </p>

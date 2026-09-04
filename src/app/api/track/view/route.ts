@@ -89,12 +89,15 @@ export const POST = handler(async (req) => {
   })();
 
   const source = cleanSource(parsed.data.ref, selfHost);
-  const day = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  // Hour of the day in UTC, so a "last 24 hours" window has something to draw.
+  const hour = now.getUTCHours();
 
   try {
     await prisma.pageVisit.upsert({
-      where: { day_path_source: { day, path, source } },
-      create: { day, path, source, count: 1 },
+      where: { day_hour_path_source: { day, hour, path, source } },
+      create: { day, hour, path, source, count: 1 },
       update: { count: { increment: 1 } },
     });
   } catch {

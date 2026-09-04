@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import type { Series } from '@/lib/admin';
+import { formatBucket, RANGE_SHORT, type Range } from '@/lib/range';
 import { cn } from '@/lib/utils';
 
 /**
@@ -31,6 +32,8 @@ type Props = {
   /** Chart ink. Defaults to the brand primary. */
   tone?: 'primary' | 'moss' | 'ochre' | 'clay';
   suffix?: string;
+  range: Range;
+  grain: 'hour' | 'day';
 };
 
 const TONE: Record<NonNullable<Props['tone']>, string> = {
@@ -45,7 +48,7 @@ const H = 64;
 /** Room for the 2px stroke and the hover marker, so neither is clipped. */
 const PAD = 5;
 
-export function Trend({ label, series, total, tone = 'primary', suffix }: Props) {
+export function Trend({ label, series, total, tone = 'primary', suffix, range, grain }: Props) {
   const [hover, setHover] = React.useState<number | null>(null);
   const id = React.useId();
   const ink = TONE[tone];
@@ -67,7 +70,9 @@ export function Trend({ label, series, total, tone = 'primary', suffix }: Props)
         <span className="text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
           {label}
         </span>
-        <span className="stat text-[0.6875rem] tabular-nums text-muted-foreground">30d</span>
+        <span className="stat text-[0.6875rem] tabular-nums text-muted-foreground">
+          {RANGE_SHORT[range]}
+        </span>
       </figcaption>
 
       {/*
@@ -82,10 +87,7 @@ export function Trend({ label, series, total, tone = 'primary', suffix }: Props)
       </p>
       <p className="mt-1 h-4 text-[0.75rem] text-muted-foreground">
         {active
-          ? new Date(`${active.day}T00:00:00Z`).toLocaleDateString(undefined, {
-              day: 'numeric',
-              month: 'short',
-            })
+          ? formatBucket(active.bucket, grain)
           : peak === 1 && total === 0
             ? 'nothing yet'
             : `peak ${peak.toLocaleString()}`}
@@ -96,7 +98,7 @@ export function Trend({ label, series, total, tone = 'primary', suffix }: Props)
         className="mt-2 block w-full"
         style={{ height: H }}
         role="img"
-        aria-label={`${label}: ${total} over the last ${points} days`}
+        aria-label={`${label}: ${total} across ${points} ${grain === 'hour' ? 'hours' : 'days'}`}
         onMouseLeave={() => setHover(null)}
         onMouseMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
