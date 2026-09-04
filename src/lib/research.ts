@@ -185,6 +185,8 @@ Do NOT decide whether to keep anything. Score each candidate on four axes, 1-10,
 - buildable: can one ordinary person actually build the thing in that window, to a standard someone would pay for?
 - nicheSpecificity: how specific is the buyer? "Freelancers", "students" and "small businesses" score 1-2. "Independent driving instructors in the UK" scores 8-10.
 - signalQuality: is the demand evidence an observable behaviour - a recurring complaint, a manual workaround people already do, an adjacent tool that does not fit - or is it generic ambition? Generic ambition scores 1-3.
+  Each candidate says where its signal came from. "source: <url>" means the proposer was reading an actual public post when they wrote it, and that URL is checked against the evidence we collected before anything is published - it is provenance, not a claim. Judge those on how well the observation supports THIS product, starting from 5 rather than from suspicion.
+  "source: none" means the proposer reasoned it out unaided. That is allowed, but the signal is then an assertion nobody has checked, so it should not clear 4 unless the behaviour described is one you independently recognise as commonplace.
 
 Also flag \`duplicateOf\` with the name of an earlier candidate if this is a thin reskin of one, otherwise null.
 
@@ -422,11 +424,31 @@ export async function runDailyResearch(): Promise<ResearchResult> {
       temperature: 0.7,
       timeoutMs: 90_000,
     },
+    /*
+     * Per candidate, not all-or-nothing.
+     *
+     * This was `z.array(candidateSchema).min(3)`, which rejects the whole
+     * array when any single member fails - a premise one character under the
+     * floor, a name one over it - and the run then died with "survey pass
+     * failed" having thrown away fourteen good candidates with the bad one.
+     * It is why two runs produced nothing on 2 September and why the run that
+     * proved this fix produced nothing either.
+     *
+     * The critique pass already works this way and carries a comment calling
+     * it "the same over-strict packaging bug that has bitten this codebase
+     * four times already". It has now bitten it five.
+     */
     (value) => {
-      const parsed = z
-        .object({ candidates: z.array(candidateSchema).min(3).max(18) })
-        .safeParse(value);
-      return parsed.success ? parsed.data.candidates : null;
+      const outer = z.object({ candidates: z.array(z.unknown()) }).safeParse(value);
+      if (!outer.success) return null;
+
+      const candidates = parseEach(candidateSchema, outer.data.candidates.slice(0, 18), (reason, index) =>
+        console.error(`[research] dropped candidate ${index}: ${reason}`),
+      );
+
+      // Still a floor: two survivors is not a survey, and publishing from it
+      // would mean the spread came from whatever happened to parse.
+      return candidates.length >= 3 ? candidates : null;
     },
   );
 
@@ -450,10 +472,25 @@ export async function runDailyResearch(): Promise<ResearchResult> {
     {
       model: env.summaryModel,
       system: CRITIQUE_SYSTEM,
+      /*
+       * `source` is the field this pass used to be missing, and its absence
+       * was quietly failing every run.
+       *
+       * Pass 1 works hard to tie candidates to real posts and records the URL.
+       * Pass 2 was then handed the signal SENTENCE with no provenance, so a
+       * candidate traced to a real complaint and one invented unaided arrived
+       * looking identical. Its own rubric says an unverifiable claim is
+       * "generic ambition", so it scored them 2-4 - correctly, on what it
+       * could see - and the gate cut all fourteen for signalQuality. Two
+       * consecutive days published nothing.
+       *
+       * The gate was right and the generator was right; the evidence just
+       * never made it between them.
+       */
       user: survey
         .map(
           (c: Candidate, i: number) =>
-            `${i + 1}. ${c.name}\n   premise: ${c.premise}\n   niche: ${c.niche}\n   buyer: ${c.buyer}\n   signal: ${c.signal}\n   pricing: ${c.priceModel}`,
+            `${i + 1}. ${c.name}\n   premise: ${c.premise}\n   niche: ${c.niche}\n   buyer: ${c.buyer}\n   signal: ${c.signal}\n   source: ${c.sourceUrl?.trim() || 'none'}\n   pricing: ${c.priceModel}`,
         )
         .join('\n\n'),
       maxTokens: 4_800,
