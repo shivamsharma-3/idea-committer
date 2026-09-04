@@ -65,7 +65,11 @@ function rate(numerator: number, denominator: number): number | null {
 }
 
 export async function computeMetrics() {
-  const [funnel, acquisition] = await Promise.all([loadFunnel(), loadAcquisition()]);
+  const [funnel, acquisition, series] = await Promise.all([
+    loadFunnel(),
+    loadAcquisition(),
+    loadSeries(),
+  ]);
   const now = new Date();
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
 
@@ -179,6 +183,7 @@ export async function computeMetrics() {
   return {
     generatedAt: now,
     acquisition,
+    series,
     northStar: {
       /*
        * Launched sprints that were actually COMPLETED - not "reached a
@@ -524,5 +529,84 @@ export async function loadAcquisition() {
     viewToScore: views30 > 0 ? scored / views30 : null,
     scoreToSignup: scored > 0 ? usersTotal / scored : null,
     signupToLaunch: usersTotal > 0 ? launched / usersTotal : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Daily series
+// ---------------------------------------------------------------------------
+
+export type Series = { day: string; value: number }[];
+
+/**
+ * Thirty days of real daily counts.
+ *
+ * Every one of these is derived from a timestamp the product already writes -
+ * PageVisit.day, User.createdAt, Sprint.startDate, ExecutionTask.completedAt.
+ * Nothing here is smoothed, projected or inferred: a flat line means a flat
+ * fortnight, and a dashboard that drew something more interesting than that
+ * would be lying to the only person who reads it.
+ *
+ * Bucketed in JavaScript rather than by the database. At this size the query
+ * cost is irrelevant and it keeps the window arithmetic in one obvious place;
+ * if this ever gets slow the fix is a date_trunc group-by, not an index.
+ */
+export async function loadSeries(days = 30): Promise<{
+  views: Series;
+  signups: Series;
+  sprints: Series;
+  deliverables: Series;
+}> {
+  const start = new Date(Date.now() - (days - 1) * 86_400_000);
+  const startDay = start.toISOString().slice(0, 10);
+
+  const [visits, users, sprints, tasks] = await Promise.all([
+    prisma.pageVisit.findMany({
+      where: { day: { gte: startDay } },
+      select: { day: true, count: true },
+    }),
+    prisma.user.findMany({
+      where: { createdAt: { gte: start } },
+      select: { createdAt: true },
+    }),
+    prisma.sprint.findMany({
+      where: { startDate: { gte: start }, status: { not: SprintStatus.SETUP } },
+      select: { startDate: true },
+    }),
+    prisma.executionTask.findMany({
+      where: { completedAt: { gte: start } },
+      select: { completedAt: true },
+    }),
+  ]);
+
+  // Every day in the window, including the empty ones. A series that silently
+  // omits zero days draws a rising line out of a quiet week.
+  const skeleton = Array.from({ length: days }, (_, i) =>
+    new Date(start.getTime() + i * 86_400_000).toISOString().slice(0, 10),
+  );
+
+  const build = (counts: Map<string, number>): Series =>
+    skeleton.map((day) => ({ day, value: counts.get(day) ?? 0 }));
+
+  const bucket = (dates: (Date | null)[]): Map<string, number> => {
+    const map = new Map<string, number>();
+    for (const date of dates) {
+      if (!date) continue;
+      const key = date.toISOString().slice(0, 10);
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  };
+
+  const viewCounts = new Map<string, number>();
+  for (const visit of visits) {
+    viewCounts.set(visit.day, (viewCounts.get(visit.day) ?? 0) + visit.count);
+  }
+
+  return {
+    views: build(viewCounts),
+    signups: build(bucket(users.map((u) => u.createdAt))),
+    sprints: build(bucket(sprints.map((s) => s.startDate))),
+    deliverables: build(bucket(tasks.map((t) => t.completedAt))),
   };
 }

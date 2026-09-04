@@ -105,24 +105,50 @@ export default async function AdminPage() {
   ]);
 
   return (
-    <div className="mx-auto w-full max-w-[62rem] px-6 py-14">
-      <header className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="display text-[2rem] leading-tight">Admin</h1>
-        <a
-          href="/api/admin/metrics"
-          className="text-[0.8125rem] text-muted-foreground underline underline-offset-4 hover:text-foreground"
-        >
-          Raw JSON
-        </a>
+    <div className="mx-auto w-full max-w-[76rem] px-6 py-10">
+      {/*
+        A wider measure than the rest of the site. Every other page is prose
+        and wants 65 characters; this one is an instrument panel and wants as
+        many readings side by side as the screen will carry.
+      */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+        <div>
+          <p className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+            {/*
+              A live indicator that is telling the truth: this page is
+              force-dynamic, so every figure on it was read from the database
+              in the moment it rendered.
+            */}
+            <span aria-hidden className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
+            </span>
+            Live
+          </p>
+          <h1 className="display mt-2 text-[2rem] leading-tight">Instrument panel</h1>
+        </div>
+
+        <div className="text-right">
+          <p className="stat text-[0.75rem] tabular-nums text-muted-foreground">
+            {metrics.generatedAt.toISOString().replace('T', ' ').slice(0, 19)} UTC
+          </p>
+          <a
+            href="/api/admin/metrics"
+            className="mt-1 inline-block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            Raw JSON
+          </a>
+        </div>
       </header>
 
-      <div className="mt-10">
+      <div className="mt-6">
         <MetricsView metrics={metrics} />
       </div>
 
-      <section className="mt-12 border-t pt-8">
+      <section className="surface mt-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+            <span aria-hidden className="h-3 w-px bg-primary" />
             People
           </h2>
           <a
@@ -135,8 +161,9 @@ export default async function AdminPage() {
         <PeopleView people={roster.people} />
       </section>
 
-      <section className="mt-12 border-t pt-8">
-        <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+      <section className="surface mt-4 p-5 sm:p-6">
+        <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+          <span aria-hidden className="h-3 w-px bg-primary" />
           Review queue
         </h2>
         <ModerationQueue items={queue} />

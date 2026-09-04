@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import type { Metrics } from '@/lib/admin';
+import { Trend } from './trend';
 import { cn } from '@/lib/utils';
 
 function pct(value: number | null): string {
@@ -12,7 +13,15 @@ function num(value: number): string {
   return value.toLocaleString();
 }
 
-/** One figure. No sparkline, no trend arrow, no colour-coding of good and bad. */
+/**
+ * One reading.
+ *
+ * Still no trend arrow and still no red-for-bad. A dashboard read by the
+ * person who caused the numbers does not need to be told which way is good,
+ * and colouring a figure by its direction is how you stop reading the figure.
+ * Colour here is reserved for genuine status, where it means a state rather
+ * than a mood.
+ */
 function Stat({
   label,
   value,
@@ -25,28 +34,55 @@ function Stat({
   wide?: boolean;
 }) {
   return (
-    <div className={cn('py-4', wide && 'sm:col-span-2')}>
-      <dt className="text-[0.75rem] uppercase tracking-[0.07em] text-muted-foreground">{label}</dt>
-      <dd className="mt-1.5 stat text-[1.75rem] leading-none">{value}</dd>
-      {note && <p className="mt-1.5 text-[0.8125rem] text-muted-foreground">{note}</p>}
+    <div
+      className={cn(
+        'relative py-4 pl-4 first:pl-0',
+        // A hairline between readings rather than around them. Boxing every
+        // figure turns an instrument panel into a tray of cards.
+        'before:absolute before:inset-y-3 before:left-0 before:w-px before:bg-border/70 first:before:hidden',
+        wide && 'sm:col-span-2',
+      )}
+    >
+      <dt className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="stat mt-2 text-[1.75rem] leading-none tabular-nums">{value}</dd>
+      {note && <p className="mt-1.5 text-[0.8125rem] leading-snug text-muted-foreground">{note}</p>}
     </div>
   );
 }
 
+/**
+ * A panel of readings.
+ *
+ * Deliberately not numbered. Numbered section markers are only honest when the
+ * content is a sequence, and these are four independent groups of figures -
+ * an index would be decoration pretending to be structure.
+ */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-t pt-8">
-      <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+    <section className="surface p-5 sm:p-6">
+      <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+        <span aria-hidden className="h-3 w-px bg-primary" />
         {title}
       </h2>
-      <dl className="mt-2 grid grid-cols-2 gap-x-8 sm:grid-cols-4">{children}</dl>
+      <dl className="mt-1 grid grid-cols-2 gap-y-2 sm:grid-cols-4">{children}</dl>
     </section>
   );
 }
 
 export function MetricsView({ metrics }: { metrics: Metrics }) {
-  const { acquisition, northStar, funnel, engagement, quality, retention, smokeTest, intensity } =
-    metrics;
+  const {
+    acquisition,
+    series,
+    northStar,
+    funnel,
+    engagement,
+    quality,
+    retention,
+    smokeTest,
+    intensity,
+  } = metrics;
 
   const verdictTone =
     smokeTest.decision.verdict === 'BUILD_L3'
@@ -56,7 +92,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         : 'neutral';
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-4">
       {/*
         ---- Acquisition ----------------------------------------------------
 
@@ -68,21 +104,46 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         reading one, and calling it visitors would be inventing a number.
       */}
       <section>
-        <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-          Traffic
+        <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+          <span aria-hidden className="h-3 w-px bg-primary" />
+          Thirty days
         </h2>
-        <dl className="mt-2 grid grid-cols-2 gap-x-8 sm:grid-cols-4">
+
+        {/*
+          Four charts rather than one with four lines. Views run in the
+          hundreds and signups in single digits; on a shared axis the small
+          series flattens into the baseline, and a second y-axis would let the
+          reader draw a conclusion from wherever the lines happen to cross.
+          Separate scales, separate plots, one hue - the titles carry identity,
+          so colour does not have to.
+        */}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Trend label="Page views" series={series.views} total={acquisition.views30} />
+          <Trend label="Signed up" series={series.signups} total={acquisition.registered} />
+          <Trend label="Sprints started" series={series.sprints} total={acquisition.launched} />
+          <Trend
+            label="Deliverables proved"
+            series={series.deliverables}
+            total={series.deliverables.reduce((sum, d) => sum + d.value, 0)}
+          />
+        </div>
+
+        <dl className="mt-3 grid grid-cols-2 gap-y-2 sm:grid-cols-4">
           <Stat label="Views, 7 days" value={num(acquisition.views7)} />
-          <Stat label="Views, 30 days" value={num(acquisition.views30)} />
           <Stat
             label="Scored an idea"
             value={num(acquisition.scored)}
             note={`${pct(acquisition.viewToScore)} of 30-day views`}
           />
           <Stat
-            label="Signed up"
-            value={num(acquisition.registered)}
-            note={`${pct(acquisition.scoreToSignup)} of those who scored`}
+            label="Score to signup"
+            value={pct(acquisition.scoreToSignup)}
+            note={`${num(acquisition.registered)} accounts`}
+          />
+          <Stat
+            label="Signup to launch"
+            value={pct(acquisition.signupToLaunch)}
+            note={`${num(acquisition.launched)} launched`}
           />
         </dl>
 
@@ -134,13 +195,31 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       </section>
 
       {/* ---- North star ---------------------------------------------------- */}
-      <section>
-        <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+      <section className="surface relative overflow-hidden p-5 sm:p-6">
+        {/*
+          The one number the page leads with, so it gets the hero treatment the
+          rest of the panel does not: a figure large enough to read across a
+          room, and nothing beside it competing for the same glance.
+        */}
+        <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+          <span aria-hidden className="h-3 w-px bg-primary" />
           North star
         </h2>
-        <p className="mt-3 stat text-[3rem] leading-none">
-          {pct(northStar.completionRate)}
-        </p>
+        {/*
+          A rate with no denominator is not a number, and rendering it as one
+          put a four-inch em-dash at the top of the page - the first thing the
+          eye lands on, saying nothing. Before any sprint has finished, the
+          honest hero is the sentence, not the placeholder.
+        */}
+        {northStar.completionRate === null ? (
+          <p className="display-lower mt-3 text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">
+            No sprint has finished yet.
+          </p>
+        ) : (
+          <p className="stat mt-3 text-[clamp(3rem,9vw,4.5rem)] leading-none tabular-nums">
+            {pct(northStar.completionRate)}
+          </p>
+        )}
         {/*
           "were completed", not "reached a completion state". The set behind
           this number is [COMPLETED] alone - quitting, failing and running out
@@ -149,14 +228,15 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           that flatters.
         */}
         <p className="mt-2 text-[0.9375rem] text-muted-foreground">
-          of launched sprints were completed
-          {northStar.sprintsLaunched > 0 && (
+          {northStar.completionRate === null
+            ? `${num(northStar.sprintsLaunched)} launched. This fills in the first time one is completed.`
+            : null}
+          {northStar.completionRate !== null && (
             <>
-              {' '}
-              ({num(northStar.sprintsFinished)} of {num(northStar.sprintsLaunched)})
+              of launched sprints were completed ({num(northStar.sprintsFinished)} of{' '}
+              {num(northStar.sprintsLaunched)}).
             </>
           )}
-          .
         </p>
         {northStar.sprintsLaunched > 0 && northStar.sprintsLaunched < 10 && (
           <p className="mt-2 text-[0.8125rem] text-muted-foreground/80">
@@ -176,11 +256,15 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 border-t pt-6 sm:grid-cols-3">
           <div>
             <dt className="text-[0.8125rem] text-muted-foreground">Left something real behind</dt>
-            <dd className="stat mt-1 text-[1.5rem]">
+            <dd className="stat mt-1 text-[1.5rem] tabular-nums">
               {num(northStar.shipped)}
-              <span className="ml-2 text-[0.9375rem] text-muted-foreground">
-                {pct(northStar.outcomeRate)} of completions
-              </span>
+              {/* "0 — of completions" read as a broken string. With nothing
+                  completed there is no share to quote, so nothing is quoted. */}
+              {northStar.outcomeRate !== null && (
+                <span className="ml-2 text-[0.9375rem] text-muted-foreground">
+                  {pct(northStar.outcomeRate)} of completions
+                </span>
+              )}
             </dd>
           </div>
           <div>
@@ -191,9 +275,10 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       </section>
 
       {/* ---- The gate ------------------------------------------------------ */}
-      <section className="border-t pt-8">
+      <section className="surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[0.8125rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+            <span aria-hidden className="h-3 w-px bg-primary" />
             L3 gate
           </h2>
           <Badge tone={verdictTone}>{smokeTest.decision.verdict.replace(/_/g, ' ')}</Badge>
