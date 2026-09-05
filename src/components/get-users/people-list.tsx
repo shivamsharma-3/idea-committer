@@ -57,7 +57,7 @@ export function PeopleList({ initial }: { initial: Prospect[] }) {
       setUrl('');
       setNote('');
     } catch {
-      setError('The network dropped. Nothing was lost — try again.');
+      setError('The network dropped. Nothing was lost, so try again.');
     } finally {
       setBusy(false);
     }

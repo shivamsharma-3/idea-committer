@@ -39,7 +39,7 @@ export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) 
         onClick={() => setOpen(true)}
         className="mt-3 text-[0.8125rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
-        I have been past this point — offer to help
+        I have been past this point, offer to help
       </button>
     );
   }
@@ -51,7 +51,7 @@ export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) 
       </p>
       <p className="mt-1 max-w-[52ch] text-[0.8125rem] leading-relaxed text-muted-foreground">
         This is passed on as one email and nothing else. You will not learn who they are, they
-        will not get your address, and there is no reply route back through us — so if you want
+        will not get your address, and there is no reply route back through us, so if you want
         them to be able to reach you, put that in the message.
       </p>
 

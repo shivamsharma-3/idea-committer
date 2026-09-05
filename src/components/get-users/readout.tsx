@@ -189,7 +189,7 @@ export function Readout({
           */}
           <p className="mt-5 max-w-[62ch] border-l-2 border-clay bg-clay/[0.06] px-5 py-4 text-[0.9375rem] leading-relaxed">
             Do not send these yet. The messages contain{' '}
-            <span className="font-mono text-[0.875rem]">[what they said]</span> on purpose — that
+            <span className="font-mono text-[0.875rem]">[what they said]</span> on purpose. That
             part is yours to write, from the actual post or profile in front of you. A message
             where the personal bit was generated reads exactly like the hundred others that person
             deletes.
@@ -203,7 +203,7 @@ export function Readout({
         <h2 className="display-lower mt-3 text-[1.375rem]">Seven days, seven artefacts.</h2>
         <p className="mt-2 max-w-[58ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
           Saved. The plan turns the objective above into a day at a time, and each day ends in
-          something that exists — twenty links, a comment that is really there, notes you wrote.
+          something that exists: twenty links, a comment that is really there, notes you wrote.
           Day one opens now; the rest open as you prove them.
         </p>
 

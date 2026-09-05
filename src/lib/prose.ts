@@ -20,9 +20,52 @@ export type ProseBlock =
   | { kind: 'paragraph'; text: string }
   | { kind: 'steps'; items: string[] };
 
+/**
+ * Replaces the dashes that make prose read as machine-written.
+ *
+ * An em-dash is the single most recognisable tell of generated text, and the
+ * model produces them constantly whatever the prompt says - along with
+ * en-dashes and non-breaking hyphens, which it slips into ordinary compound
+ * words ("Shot‑List", "MISRA‑C"). The prompts now forbid them, and this
+ * catches the ones that arrive anyway, including everything already written
+ * and sitting in the database.
+ *
+ * An em-dash between spaces becomes a comma, because that is what it was
+ * standing in for. Tight against words it is usually a range or a compound,
+ * so it becomes "to" between digits and a plain hyphen otherwise.
+ */
+export function plainDashes(value: string): string {
+  return value
+    .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2')
+    .replace(/\s+[–—]\s+/g, ', ')
+    .replace(/[–—]/g, '-')
+    .replace(/‑/g, '-')
+    .replace(/,\s*,/g, ',')
+    .replace(/\s+,/g, ',');
+}
+
+/**
+ * The same, applied to every string inside a parsed model response.
+ *
+ * Applied once at the JSON boundary in lib/openai.ts rather than at each of
+ * the several dozen places model text is rendered. Object keys are left alone;
+ * only values are touched, and only the three dash characters, so URLs and
+ * identifiers pass through unchanged.
+ */
+export function plainDashesDeep<T>(value: T): T {
+  if (typeof value === 'string') return plainDashes(value) as unknown as T;
+  if (Array.isArray(value)) return value.map(plainDashesDeep) as unknown as T;
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, inner] of Object.entries(value)) out[key] = plainDashesDeep(inner);
+    return out as T;
+  }
+  return value;
+}
+
 /** Strips markdown emphasis and code ticks, leaving the words. */
 export function stripMarkdown(value: string): string {
-  return value
+  return plainDashes(value)
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/(^|[\s(])\*(\S(?:.*?\S)?)\*(?=[\s.,;:!?)]|$)/g, '$1$2')
     .replace(/(^|[\s(])_(\S(?:.*?\S)?)_(?=[\s.,;:!?)]|$)/g, '$1$2')

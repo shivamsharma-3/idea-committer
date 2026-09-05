@@ -204,7 +204,7 @@ function applyGate(verdict: Verdict): { keep: boolean; reason: string } {
       keep: false,
       reason: `${failed
         .map((axis) => `${axis} ${verdict[axis]}/10`)
-        .join(', ')} — below threshold. ${verdict.reason}`,
+        .join(', ')} below threshold. ${verdict.reason}`,
     };
   }
 

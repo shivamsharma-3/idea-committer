@@ -42,7 +42,7 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(env.appUrl),
   title: {
-    default: 'Idea Committer — finish what you start',
+    default: 'Idea Committer · Finish what you start',
     template: '%s · Idea Committer',
   },
   description:
@@ -52,14 +52,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: 'Idea Committer',
-    title: 'Idea Committer — finish what you start',
+    title: 'Idea Committer · Finish what you start',
     description:
       'A day-by-day plan with a deliverable on every day. Proof required. The plan does not move until you do.',
     url: env.appUrl,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Idea Committer — finish what you start',
+    title: 'Idea Committer · Finish what you start',
     description: 'Proof-required sprints for people who keep abandoning things.',
   },
   ...(env.googleSiteVerification

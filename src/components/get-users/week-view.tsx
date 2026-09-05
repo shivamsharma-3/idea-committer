@@ -56,7 +56,7 @@ export function WeekView({ initial, firstGoal }: { initial: WeekDay[]; firstGoal
       }
       setDays(body.days ?? []);
     } catch {
-      setError('The network dropped. Nothing was lost — try again.');
+      setError('The network dropped. Nothing was lost, so try again.');
     } finally {
       setBusy(false);
     }
@@ -84,7 +84,7 @@ export function WeekView({ initial, firstGoal }: { initial: WeekDay[]; firstGoal
           {firstGoal
             ? `Built around the one objective: ${lowerFirst(firstGoal)}.`
             : 'Built around the objective the diagnosis named.'}{' '}
-          Every day ends in something that exists — a list of links, a comment that is really there,
+          Every day ends in something that exists: a list of links, a comment that is really there,
           notes you wrote. Day one opens now; the rest open as you prove them.
         </p>
 
@@ -185,7 +185,7 @@ export function WeekView({ initial, firstGoal }: { initial: WeekDay[]; firstGoal
       */}
       <p className="mt-8 max-w-[62ch] text-[0.875rem] leading-relaxed text-muted-foreground">
         Days that end in a public link are checked automatically. Days that end in a sent message
-        are not — nothing can verify a DM from the outside, so those go to review with a screenshot
+        are not. Nothing can verify a DM from the outside, so those go to review with a screenshot
         rather than pretending to be proved.
       </p>
 

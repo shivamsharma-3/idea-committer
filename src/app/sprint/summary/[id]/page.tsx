@@ -98,7 +98,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
       {sprint.startDate && (
         <p className="stat mt-5 text-[0.75rem] text-muted-foreground">
           {sprint.startDate.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}
-          {' — '}
+          {' · '}
           {(sprint.completedAt ?? sprint.quitAt ?? sprint.endDate ?? new Date()).toLocaleDateString(
             undefined,
             { day: 'numeric', month: 'long', year: 'numeric' },

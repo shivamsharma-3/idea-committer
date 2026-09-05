@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { env } from './env';
+import { plainDashesDeep } from './prose';
 
 /**
  * Thin wrapper around the OpenAI SDK.
@@ -262,7 +263,14 @@ export async function chatJson<T>(
   const raw = await chat({ ...opts, json: true });
   if (!raw) return null;
   try {
-    return validate(JSON.parse(raw));
+    /*
+     * Dashes are normalised here, before validation, so no caller has to
+     * remember to do it. An em-dash is the most recognisable tell of generated
+     * prose and the model emits them whatever the prompt says; catching them
+     * at the one boundary every model response passes through is the only
+     * version of this that stays fixed.
+     */
+    return validate(plainDashesDeep(JSON.parse(raw)));
   } catch {
     console.error('[openai] response was not valid JSON');
     return null;

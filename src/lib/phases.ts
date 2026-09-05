@@ -309,9 +309,9 @@ export const SERIOUSNESS: Record<'EXPLORING' | 'WANT_IT' | 'COMMITTED', Seriousn
 
 /** The daily time budgets offered in onboarding, in minutes. */
 export const TIME_BUDGETS = [
-  { minutes: 22, label: '15–30 min/day', hint: 'Small, single-step days.' },
-  { minutes: 45, label: '30–60 min/day', hint: 'One real deliverable a day.' },
-  { minutes: 90, label: '1–2 hours/day', hint: 'Multi-step days from the start.' },
+  { minutes: 22, label: '15-30 min/day', hint: 'Small, single-step days.' },
+  { minutes: 45, label: '30-60 min/day', hint: 'One real deliverable a day.' },
+  { minutes: 90, label: '1-2 hours/day', hint: 'Multi-step days from the start.' },
   { minutes: 150, label: '2+ hours/day', hint: 'The plan will assume you mean it.' },
 ] as const;
 

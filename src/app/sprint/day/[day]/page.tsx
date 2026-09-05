@@ -160,10 +160,10 @@ export default async function DayPage({ params }: { params: Promise<{ day: strin
                 </Link>
                 <span className="text-muted-foreground">
                   {done
-                    ? ' — done'
+                    ? ', done'
                     : lost
-                      ? ' — missed, so parts of today may be blocked'
-                      : ' — not finished yet'}
+                      ? ', missed, so parts of today may be blocked'
+                      : ', not finished yet'}
                 </span>
               </li>
             );

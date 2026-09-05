@@ -68,18 +68,18 @@ export default function PrivacyPage() {
         <List
           items={[
             <>
-              <span className="font-medium text-foreground">Private</span> — nobody. Not other
+              <span className="font-medium text-foreground">Private</span>: nobody. Not other
               users, not visitors. Team members can only reach it through a flagged safety or
               moderation review.
             </>,
             <>
-              <span className="font-medium text-foreground">Accountable</span> — one person you
+              <span className="font-medium text-foreground">Accountable</span>: one person you
               name, by email. They see which day you are on, how much is done and how many days
               you missed. They never see the plan, your proof, or anything you write, and they
               cannot contact you through us.
             </>,
             <>
-              <span className="font-medium text-foreground">Public</span> — anyone with the link.
+              <span className="font-medium text-foreground">Public</span>: anyone with the link.
               Your display name and check-ins appear on a page we do not submit to search engines,
               and never on social media unless you post it yourself.
             </>,
@@ -122,8 +122,8 @@ export default function PrivacyPage() {
         <p>
           Separately, and whether or not you accept those, we keep a plain count of how many times
           each page was opened: the date, the page, and the name of the site the link came from.
-          Nothing identifying is attached to it — not your session identifier, not a cookie, not
-          your IP address — so it can tell us that forty people read the front page and cannot tell
+          Nothing identifying is attached to it, not your session identifier, not a cookie and not
+          your IP address, so it can tell us that forty people read the front page and cannot tell
           us that you were one of them.
         </p>
       </Section>

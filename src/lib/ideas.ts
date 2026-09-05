@@ -114,7 +114,7 @@ Each idea must be:
 - Within their stated budget. If they said zero, every idea must be startable free.
 - Specific enough to act on. "A SaaS tool" is a failure. "A Chrome extension that strips tracking parameters from URLs before you paste them, sold once at $12" is correct.
 
-For "validation", describe the real-world evidence this category works — the kind of product, where people like this sell it, roughly what they charge. Be concrete but do not fabricate named people, specific revenue figures, or URLs. If you are not confident a specific product exists, describe the pattern instead of naming a company.
+For "validation", describe the real-world evidence this category works: the kind of product, where people like this sell it, roughly what they charge. Be concrete but do not fabricate named people, specific revenue figures, or URLs. If you are not confident a specific product exists, describe the pattern instead of naming a company.
 
 For "whyThisFits", reference their actual answers explicitly: the skills they named, the hours they have, the budget they set, the thing they said they enjoy.
 
@@ -191,7 +191,7 @@ export async function generateIdeas(
  * Deterministic rather than generated: it is a UI affordance, not content.
  */
 export const REFINEMENT_PROMPT =
-  'What was wrong with those? One sentence is enough — too hard, wrong area, not interesting, already tried something like it.';
+  'What was wrong with those? One sentence is enough: too hard, wrong area, not interesting, already tried something like it.';
 
 // ---------------------------------------------------------------------------
 // Display helpers, shared by library and generated cards

@@ -565,7 +565,7 @@ async function runOne(
         return {
           check,
           outcome: 'fail',
-          detail: 'That video is not publicly viewable — it may be private, or deleted.',
+          detail: 'That video is not publicly viewable. It may be private, or deleted.',
         };
       }
       return { check, outcome: 'pass', detail: `"${embed.title}" is published and publicly viewable.` };

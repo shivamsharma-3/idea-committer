@@ -358,8 +358,8 @@ export function TaskConsole(props: TaskConsoleProps) {
           <h3 className="text-[0.9375rem] font-medium">Ask about this day</h3>
           <p className="mt-1.5 max-w-[54ch] text-[0.875rem] leading-relaxed text-muted-foreground">
             Why it is here, what it is for, whether it could be done another way, or whether it
-            needs doing at all. The answer comes from the plan itself — what this day feeds, and
-            what feeds it — so it is an explanation rather than a defence.
+            needs doing at all. The answer comes from the plan itself, what this day feeds and
+            what feeds it, so it is an explanation rather than a defence.
           </p>
 
           {props.priorQuestions.length > 0 && (
@@ -408,7 +408,7 @@ export function TaskConsole(props: TaskConsoleProps) {
                 {questionResult.verdict === 'STANDS' && 'This one is load-bearing'}
                 {questionResult.verdict === 'NEGOTIABLE' && 'The outcome matters, the method does not'}
                 {questionResult.verdict === 'MOVEABLE' && 'Nothing needs this yet'}
-                {questionResult.verdict === 'DROP' && 'Fair — this is not worth your day'}
+                {questionResult.verdict === 'DROP' && 'Fair, this is not worth your day'}
               </p>
               <p className="mt-2 text-[0.9375rem] leading-relaxed">{questionResult.answer}</p>
 
@@ -457,7 +457,7 @@ export function TaskConsole(props: TaskConsoleProps) {
             <div className="mt-4 border-l-2 border-primary bg-primary/[0.05] px-4 py-3">
               <p className="text-[0.9375rem] leading-relaxed">
                 Moved to day {deferred.movedTo}. Today is now &ldquo;
-                {deferred.swappedWith.title}&rdquo; instead — reload to see it.
+                {deferred.swappedWith.title}&rdquo; instead. Reload to see it.
               </p>
             </div>
           )}

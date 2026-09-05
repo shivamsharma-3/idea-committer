@@ -67,7 +67,7 @@ Decide one of four verdicts:
 - APPROVED: the proof shows the deliverable was met.
 - REJECTED_INSUFFICIENT: the right work, incompletely. Something named in the deliverable is missing. This costs a resubmission, not the day.
 - REJECTED_IRRELEVANT: this is not the task. Different work, or nothing recognisable. This costs the day.
-- REJECTED_SUSPICIOUS: strong signal this is not their own work — a stock image, an obvious template screenshot with placeholder content, a URL belonging to a well-known product, or a screenshot whose content contradicts their described progress. Only use this when you have a concrete reason you can name.
+- REJECTED_SUSPICIOUS: strong signal this is not their own work: a stock image, an obvious template screenshot with placeholder content, a URL belonging to a well-known product, or a screenshot whose content contradicts their described progress. Only use this when you have a concrete reason you can name.
 
 Rules:
 - If you reject, the note must say exactly what is missing and exactly what to change. "Not good enough" is a failed review. "The form renders but the submit button has no handler, so nothing is captured" is a correct review.
@@ -171,13 +171,13 @@ const skipSchema = z.object({
 
 const SKIP_SYSTEM = `You evaluate skip requests for a commitment product. Be fair and be quick.
 
-APPROVED — approve without interrogation:
+APPROVED. Approve without interrogation:
 - illness, injury, any medical matter
 - family emergency, bereavement, caring responsibility
 - a specific, named work or study conflict
 - mental health. Approve these immediately and without asking for detail. Never request evidence, never ask them to justify it, never offer a micro-task instead.
 
-CONDITIONAL — offer a 30-minute micro-task:
+CONDITIONAL. Offer a 30-minute micro-task:
 - "busy", "tired", "a lot going on", "behind on other things", and other real but non-emergency friction.
 - The micro-task must be a genuine 30-minute slice of the current task with its own checkable outcome. Not "think about it". Something they can screenshot.
 

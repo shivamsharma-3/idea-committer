@@ -58,7 +58,7 @@ export const POST = handler(async (req) => {
     return fail(
       409,
       'experiment_running',
-      'One at a time. Two changes at once cannot be told apart afterwards — close the running one first.',
+      'One at a time. Two changes at once cannot be told apart afterwards. Close the running one first.',
       { experimentId: running.id },
     );
   }

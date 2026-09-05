@@ -162,7 +162,7 @@ export function dailyTaskEmail(args: {
         }</p>`;
 
   return {
-    subject: `${counter} — ${args.taskTitle}`,
+    subject: `${counter} · ${args.taskTitle}`,
     html: layout(
       `<p style="${MUTED}margin:0 0 20px;">${counter} · ${escapeHtml(args.phaseLabel)}</p>
 <p style="margin:0 0 14px;font-size:19px;line-height:1.4;font-weight:600;">${escapeHtml(
@@ -178,7 +178,7 @@ ${toolLine}
       `<a href="${unsubscribeUrl(args.userId, 'checkins')}">Pause these emails</a>`,
     ),
     text: [
-      `${counter} — ${args.taskTitle}`,
+      `${counter} · ${args.taskTitle}`,
       '',
       args.taskDescription,
       '',
@@ -368,7 +368,7 @@ const MISSED_COPY: Record<MissedStage, { subject: string; body: string }> = {
   },
   day3: {
     subject: 'Checking in',
-    body: 'It has been a few days. Want to talk about what is going on?\n\nOpen your sprint and use "I\'m stuck". Say as much or as little as you like — it goes to your coach and it does not cost you the day.',
+    body: 'It has been a few days. Want to talk about what is going on?\n\nOpen your sprint and use "I\'m stuck". Say as much or as little as you like, it goes to your coach and it does not cost you the day.',
   },
   day5: {
     subject: 'Still here',
@@ -545,7 +545,7 @@ export function wallOfferEmail(args: { idea: string; message: string }): EmailCo
 <p style="margin:0 0 16px;padding:14px 16px;background:#f5f2ec;border-radius:8px;">${escapeHtml(
         args.message,
       ).replace(/\n/g, '<br>')}</p>
-<p style="${MUTED}margin:0;">We do not know who they are and they do not know who you are. There is nothing to reply to here — if it is worth following up, follow it up in the message.</p>`,
+<p style="${MUTED}margin:0;">We do not know who they are and they do not know who you are. There is nothing to reply to here, if it is worth following up, follow it up in the message.</p>`,
       'You asked to hear from people when you stopped this sprint. Nothing else is sent, and nobody was given your address.',
     ),
     text: `${lead}\n\n${args.message}\n\nWe do not know who they are and they do not know who you are. There is nothing to reply to here.`,

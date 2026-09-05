@@ -95,7 +95,7 @@ export function IdeaCard({
         the third one as well.
       */}
       <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">
-        When money could first arrive — not how long the sprint runs. You choose that, between{' '}
+        When money could first arrive, not how long the sprint runs. You choose that, between{' '}
         {MIN_SPRINT_DAYS} and {MAX_SPRINT_DAYS} days.
       </p>
 
@@ -225,7 +225,7 @@ export function IdeaCard({
                       ) : (
                         example.name
                       )}
-                      {example.description ? ` — ${example.description}` : ''}
+                      {example.description ? ` · ${example.description}` : ''}
                     </li>
                   ))}
                 </ul>

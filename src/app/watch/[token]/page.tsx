@@ -66,7 +66,7 @@ export default async function WatchPage({
         <div className="bg-card p-5">
           <dt className="eyebrow">Day</dt>
           <dd className="stat mt-2 text-[1.75rem] tabular-nums">
-            {view.currentDay || '—'}
+            {view.currentDay || '-'}
             {total ? <span className="text-muted-foreground">/{total}</span> : null}
           </dd>
         </div>
@@ -105,7 +105,7 @@ export default async function WatchPage({
       <div className="mt-12 border-t pt-6">
         <p className="max-w-[54ch] text-[0.875rem] leading-relaxed text-muted-foreground">
           This is everything the link shows. You cannot see the plan, what they submitted as
-          proof, or anything they wrote — and there is no way to message them from here. If you
+          proof, or anything they wrote, and there is no way to message them from here. If you
           want to say something, say it the way you normally would.
         </p>
         <p className="mt-3 text-[0.875rem] leading-relaxed text-muted-foreground">

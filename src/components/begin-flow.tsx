@@ -128,7 +128,7 @@ export function BeginFlow() {
       }
       setResult({ scoreId: body.scoreId, commitment: body.commitment });
     } catch {
-      setError('The network dropped out. Nothing was lost — try again.');
+      setError('The network dropped out. Nothing was lost. Try again.');
     } finally {
       setBusy(false);
     }
@@ -233,7 +233,7 @@ export function BeginFlow() {
               How serious are you about finishing it?
             </h1>
             <p className="mt-4 max-w-[48ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-              This sets the length, who can see it, and what stopping costs. Answer honestly —
+              This sets the length, who can see it, and what stopping costs. Answer honestly.
               nothing here is a test, and the softest answer is a real option.
             </p>
 
@@ -496,7 +496,7 @@ function CommitmentReadout({
 
       <p className="mt-6 max-w-[54ch] text-[0.875rem] leading-relaxed text-muted-foreground">
         This score is not a grade and nothing is gated on it. Its only job is deciding what the
-        first days point at — the weakest thing on that list is the thing most likely to make
+        first days point at. The weakest thing on that list is the thing most likely to make
         the rest of the work pointless, so it goes first.
       </p>
 

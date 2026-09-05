@@ -7,7 +7,7 @@ import { RANGE_LABEL } from '@/lib/range';
 import { cn } from '@/lib/utils';
 
 function pct(value: number | null): string {
-  if (value === null) return '—';
+  if (value === null) return '-';
   return `${Math.round(value * 100)}%`;
 }
 
@@ -348,7 +348,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           <Stat label="No" value={num(smokeTest.counts.NO)} />
           <Stat
             label="Correlation"
-            value={smokeTest.correlation === null ? '—' : smokeTest.correlation.toFixed(2)}
+            value={smokeTest.correlation === null ? '-' : smokeTest.correlation.toFixed(2)}
             note="Yes vs. task completion"
           />
         </dl>

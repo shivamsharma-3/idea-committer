@@ -98,7 +98,7 @@ export function PeopleView({ people }: { people: PersonRow[] }) {
                       </span>
                     </>
                   ) : (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-muted-foreground">-</span>
                   )}
                 </td>
 

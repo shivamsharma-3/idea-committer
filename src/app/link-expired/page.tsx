@@ -25,7 +25,7 @@ export default async function LinkExpiredPage({
     <div className="mx-auto w-full max-w-[34rem] px-6 py-20 sm:py-28">
       <h1 className="display text-[1.75rem]">Need a new link</h1>
       <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
-        {explanation} Nothing is lost — put your email in below and we will send another.
+        {explanation} Nothing is lost. Put your email in below and we will send another.
       </p>
 
       <div className="mt-9">

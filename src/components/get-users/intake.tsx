@@ -117,7 +117,7 @@ export function Intake() {
       }
       setResult(body);
     } catch {
-      setError('The network dropped. Nothing was lost — try again.');
+      setError('The network dropped. Nothing was lost, so try again.');
     } finally {
       setBusy(false);
     }
@@ -196,7 +196,7 @@ export function Intake() {
           <section>
             {heading(
               'Who is it for?',
-              'Be narrower than feels comfortable. "Freelancers" is a category, not a group — you cannot find a category.',
+              'Be narrower than feels comfortable. "Freelancers" is a category, not a group. You cannot find a category.',
             )}
             <Textarea
               value={a.audience}
@@ -205,7 +205,7 @@ export function Intake() {
               maxLength={300}
               autoFocus
               className="mt-6 text-[1.0625rem] leading-relaxed"
-              placeholder="Freelance brand designers who invoice 3–8 clients a month"
+              placeholder="Freelance brand designers who invoice 3-8 clients a month"
             />
           </section>
         )}

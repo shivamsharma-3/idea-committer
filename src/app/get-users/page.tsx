@@ -64,8 +64,7 @@ export default async function GetUsersPage({
 
       <p className="mt-8 max-w-[46ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
         Building it is only half the job. This finds the people who actually need it, works out
-        where they already are, and turns conversations into users — one day at a time, with proof
-        that the work happened.
+        where they already are, and turns conversations into users, one day at a time.
       </p>
 
       <div className="mt-10 flex flex-wrap items-center gap-3">

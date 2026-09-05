@@ -166,7 +166,7 @@ export default async function PlanPage() {
           value={
             sprint.endDate
               ? sprint.endDate.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
-              : '—'
+              : '-'
           }
         />
       </dl>
@@ -195,13 +195,13 @@ export default async function PlanPage() {
                 The <span className="text-foreground">Commitment Architect</span>. Given your idea,
                 your deadline and the time you said you have, it works out what the finished thing
                 actually is, what has to exist before what, and where each day&rsquo;s work stops.
-                For every day it writes what done looks like and what proof would settle it —
+                For every day it writes what done looks like and what proof would settle it.
                 which is why most days can be checked by a program rather than an opinion.
               </p>
               <p className="mt-3">
                 It is not finished with the plan when the plan is written. If you stop, it reads
-                what actually happened — how long your finished days really took against what you
-                committed to — and rebuilds the days that are left.
+                what actually happened, how long your finished days really took against what you
+                committed to, and rebuilds the days that are left.
               </p>
             </div>
           </details>
@@ -240,7 +240,7 @@ export default async function PlanPage() {
                     )}
                   </p>
                   <p className="stat text-[0.75rem] text-muted-foreground">
-                    DAYS {first}–{last}
+                    DAYS {first}-{last}
                   </p>
                 </div>
                 <p className="mt-2 text-[0.875rem] leading-relaxed text-muted-foreground">
@@ -330,7 +330,7 @@ export default async function PlanPage() {
                       </span>
 
                       <span className="stat shrink-0 text-[0.75rem] text-muted-foreground">
-                        {task ? `${task.estimatedHours}h` : '—'}
+                        {task ? `${task.estimatedHours}h` : '-'}
                       </span>
                     </div>
                   );

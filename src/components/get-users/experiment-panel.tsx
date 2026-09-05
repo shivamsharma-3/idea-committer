@@ -83,7 +83,7 @@ export function ExperimentPanel({
       }
       setCurrent(body.experiment);
     } catch {
-      setError('The network dropped. Nothing was lost — try again.');
+      setError('The network dropped. Nothing was lost, so try again.');
     } finally {
       setBusy(false);
     }
@@ -116,7 +116,7 @@ export function ExperimentPanel({
       setSample('');
       setNextChange('');
     } catch {
-      setError('The network dropped. Nothing was lost — try again.');
+      setError('The network dropped. Nothing was lost, so try again.');
     } finally {
       setBusy(false);
     }
@@ -265,7 +265,7 @@ export function ExperimentPanel({
 
           <p className="mt-4 max-w-[62ch] text-[0.8125rem] leading-relaxed text-muted-foreground">
             Set the target now, before the week runs. That is the only version of a target that can
-            turn out to be wrong — one filled in afterwards always matches.
+            turn out to be wrong. One filled in afterwards always matches.
           </p>
 
           <div className="mt-4">

@@ -196,7 +196,7 @@ export function SetupWizard({
   function validateStep(current: number): string | null {
     if (current === 1) {
       const length = state.commitment.trim().length;
-      if (length < 20) return 'Be a little more specific — at least 20 characters.';
+      if (length < 20) return 'Be a little more specific. At least 20 characters.';
       if (length > 300) return 'Keep your commitment under 300 characters.';
     }
     if (current === 2 && state.scheduleType === 'CUSTOM' && state.customDays.length === 0) {
@@ -373,7 +373,7 @@ export function SetupWizard({
           {step === 2 && (
             <StepShell
               title="When should the check-in arrive?"
-              hint="One task a day, by email, at a time you pick. The whole task is in the email — you only open the site to submit proof."
+              hint="One task a day, by email, at a time you pick. The whole task is in the email, so you only open the site to submit proof."
             >
               <div className="grid gap-2.5">
                 {(
@@ -612,10 +612,10 @@ export function SetupWizard({
                 </ReviewRow>
                 <ReviewRow label="Visibility" onEdit={() => goTo(3)}>
                   {state.intensityLevel === 'PRIVATE'
-                    ? 'Private — only you'
+                    ? 'Private: only you'
                     : state.intensityLevel === 'ACCOUNTABLE'
-                      ? `Accountable — ${state.partnerEmail || 'one person'} can see your progress`
-                      : `Public — as ${state.displayName || 'your display name'}`}
+                      ? `Accountable: ${state.partnerEmail || 'one person'} can see your progress`
+                      : `Public: as ${state.displayName || 'your display name'}`}
                 </ReviewRow>
                 {state.targetDays !== null && (
                   <ReviewRow label="Deadline">{state.targetDays} days from your first check-in</ReviewRow>

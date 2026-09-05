@@ -137,7 +137,7 @@ export function planFor(reason: StallReason, d: StallDiagnosis): StallPlan {
         kind: 'rescope',
         removed: [],
         newTotal: 0,
-        note: 'Days that nothing else depends on come out. What is left is the spine — the days that other days actually need.',
+        note: 'Days that nothing else depends on come out. What is left is the spine, the days that other days actually need.',
       };
 
     case StallReason.EXTERNAL_BLOCKER:
@@ -158,7 +158,7 @@ export function planFor(reason: StallReason, d: StallDiagnosis): StallPlan {
     case StallReason.IDEA_CHANGED:
       return {
         kind: 'restart',
-        note: 'This plan is for the old idea, so keeping it would be following instructions for something you are no longer building. Ending it here costs you nothing — a changed mind is not a quit.',
+        note: 'This plan is for the old idea, so keeping it would be following instructions for something you are no longer building. Ending it here costs you nothing. A changed mind is not a quit.',
       };
 
     default:

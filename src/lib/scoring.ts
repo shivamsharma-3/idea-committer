@@ -446,7 +446,7 @@ function describeIdea(ctx: ScoreContext): string {
 
   if (ctx.idea) {
     lines.push(
-      `ALSO IN OUR LIBRARY AS: ${ctx.idea.name} — ${ctx.idea.description}`,
+      `ALSO IN OUR LIBRARY AS: ${ctx.idea.name}: ${ctx.idea.description}`,
       `CATEGORY: ${ctx.idea.category}`,
       `HOW IT REACHED THE LIBRARY: ${ctx.idea.source}`,
       `TYPICAL TIME TO FIRST DOLLAR: ${ctx.idea.timeToFirstDollar}`,
@@ -454,7 +454,7 @@ function describeIdea(ctx: ScoreContext): string {
     );
   } else {
     lines.push(
-      'NOT IN OUR LIBRARY. This says nothing about demand — judge the market on the real world.',
+      'NOT IN OUR LIBRARY. This says nothing about demand. Judge the market on the real world.',
     );
   }
 
@@ -475,7 +475,7 @@ function describePairing(ctx: ScoreContext, idea: z.infer<typeof ideaSchema>): s
 
   const lines = [
     `IDEA: ${ctx.ideaText}`,
-    `ALREADY SCORED — clarity ${idea.clarity}/10, market demand ${idea.market}/10, speed to value ${idea.speed}/10.`,
+    `ALREADY SCORED. clarity ${idea.clarity}/10, market demand ${idea.market}/10, speed to value ${idea.speed}/10.`,
     `WEAKEST SETTLED DIMENSION: ${DIMENSION_LABELS[weakestKey]} at ${weakestValue}/10. ` +
       `Write the interpretation about THIS unless your own fit or risk score comes out below ${weakestValue}.`,
     `NARROWEST USEFUL VERSION: ${idea.narrowest}`,

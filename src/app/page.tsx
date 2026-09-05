@@ -38,7 +38,7 @@ const DIFFERENCES = [
     icon: ShieldCheck,
     tone: 'text-primary bg-primary/10',
     label: 'Checked by a program',
-    body: 'Most days close because a script confirmed the page is live or the repo has commits. Not an opinion you can argue with.',
+    body: 'A script confirms the page is live or the repo has commits. Not an opinion you can argue with.',
   },
   {
     icon: Sparkles,
@@ -50,13 +50,13 @@ const DIFFERENCES = [
     icon: Layers,
     tone: 'text-ochre bg-ochre/12',
     label: 'It escalates',
-    body: 'Four phases. The first days are gentle because you have earned nothing yet. The last quarter is not.',
+    body: 'Four phases. The first days are gentle. The last quarter is not.',
   },
   {
     icon: Timer,
     tone: 'text-moss bg-moss/12',
     label: 'Three real skips',
-    body: 'Illness and emergencies are approved instantly, no questions. "Not feeling it" gets a thirty-minute task.',
+    body: 'Illness and emergencies are approved instantly. "Not feeling it" gets a thirty-minute task.',
   },
   {
     icon: Ban,
@@ -68,7 +68,7 @@ const DIFFERENCES = [
     icon: Eye,
     tone: 'text-primary bg-primary/10',
     label: 'Private by default',
-    body: 'Nobody sees it unless you name one person, or publish it. Chosen before you start, and fixed after.',
+    body: 'Nobody sees it unless you name someone. Chosen before you start, and fixed after.',
   },
 ] as const;
 
@@ -79,7 +79,7 @@ const TASK_ANATOMY = [
   },
   {
     label: 'Proof',
-    body: 'What kind of thing it is — a repo, a live page, a video, a document — and which checks run against it.',
+    body: 'A repo, a live page, a video or a document, and the checks that run against it.',
   },
   {
     label: 'Tool',
@@ -169,8 +169,7 @@ export default async function LandingPage() {
                 style={{ '--reveal-delay': '140ms' } as React.CSSProperties}
               >
                 Tell it what you have been meaning to build. It writes a day-by-day plan with
-                one deliverable on every day, and checks each one before the next unlocks —
-                usually with a program rather than an opinion.
+                one deliverable on every day, and checks each one before the next unlocks.
               </p>
             </div>
 
@@ -227,9 +226,9 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* ================= 01 — THE PROBLEM ================= */}
+      {/* ================= 01  THE PROBLEM ================= */}
       <Section
-        eyebrow="01 — The problem"
+        eyebrow="01 · The problem"
         heading={
           <>
             Abandoning something is a <span className="text-clay">design failure</span>, not a
@@ -247,16 +246,15 @@ export default async function LandingPage() {
           out. A device that only notices is a device that only punishes, and
           somebody reading this page is deciding whether to hand it that power.
         */}
-        <p className="rise rise-4 mt-6 max-w-[58ch] text-[1rem] leading-relaxed text-muted-foreground">
-          And when you do stop — most people do — it asks what happened and rebuilds the
-          remaining days around the answer. Usually it is the plan that failed, not you: days
-          written for two hours handed to somebody who has forty-five minutes.
+        <p className="rise rise-4 mt-6 max-w-[54ch] text-[1rem] leading-relaxed text-muted-foreground">
+          And when you stop, it asks what happened and rebuilds the remaining days around the
+          answer. Usually it is the plan that failed, not you.
         </p>
       </Section>
 
-      {/* ================= 02 — HOW IT WORKS ================= */}
+      {/* ================= 02  HOW IT WORKS ================= */}
       <Section
-        eyebrow="02 — How it works"
+        eyebrow="02 · How it works"
         heading="Four questions, then a plan"
         lede="What you have been meaning to build, how serious you are, how much time you actually have, and when it should be done. That is enough."
         wide
@@ -264,18 +262,16 @@ export default async function LandingPage() {
         <FlowDiagram />
       </Section>
 
-      {/* ================= 03 — A REAL TASK ================= */}
+      {/* ================= 03  A REAL TASK ================= */}
       <Section
-        eyebrow="03 — What a day looks like"
+        eyebrow="03 · What a day looks like"
         heading="One task. One checkable outcome."
-        lede="A real task from a generated plan, unedited. Nothing on this card was written for this page."
+        lede="A real task from a generated plan, unedited."
         aside={<SampleTask />}
       >
         <div className="space-y-7">
           <p className="text-[1rem] leading-relaxed text-muted-foreground">
-            Every day carries a deliverable written so a reviewer can hold it against a
-            screenshot and answer yes or no. That is the whole trick: a task you can argue your
-            way out of is a task you will argue your way out of.
+            A task you can argue your way out of is a task you will argue your way out of.
           </p>
 
           <ul>
@@ -294,7 +290,7 @@ export default async function LandingPage() {
         </div>
       </Section>
 
-      {/* ================= 04 — THE PHASES ================= */}
+      {/* ================= 04  THE PHASES ================= */}
       {/*
         Full width rather than a five-column aside. The phases are a sequence
         of four, and a sequence of four wants the measure - squeezed into half
@@ -302,13 +298,13 @@ export default async function LandingPage() {
         made this section read as unstructured.
       */}
       <Section
-        eyebrow="04 — It escalates"
+        eyebrow="04 · It escalates"
         heading={
           <>
             Gentle at the start. <span className="text-ochre">Blunt at the end.</span>
           </>
         }
-        lede="Tone, proof strictness and the cost of a missed day all scale with how far in you are. Pressure on day two is noise; pressure on day thirty is information."
+        lede="Tone, proof strictness and the cost of a missed day all scale with how far in you are."
         wide
       >
         <PhaseLadder />
@@ -320,11 +316,56 @@ export default async function LandingPage() {
         </p>
       </Section>
 
-      {/* ================= 05 — DIFFERENCES ================= */}
+      {/* ================= 05  THE OTHER HALF ================= */}
+      {/*
+        A band rather than another numbered <Section>, because it is a second
+        product and not a fifth argument for the first one. Sitting directly
+        under the phases is deliberate: that section ends by saying the last
+        quarter is acquisition only, which is exactly the moment somebody
+        realises they do not know how to do that part.
+      */}
+      <section className="seam-top seam-bottom bg-muted/25">
+        <div className="mx-auto w-full max-w-measure px-6 py-16 sm:py-20">
+          <div className="grid gap-x-12 gap-y-8 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-7">
+              <p className="eyebrow">05 · The other half</p>
+              <h2 className="display mt-5 max-w-[18ch] text-balance text-[clamp(1.75rem,4.5vw,2.75rem)] leading-[1.06]">
+                Built it, and nobody came?
+              </h2>
+              <p className="mt-5 max-w-[46ch] text-[1rem] leading-relaxed text-muted-foreground">
+                Get Users is the same machine pointed at distribution. Seven questions, then the
+                one thing actually stopping you, two channels worth your week, and a day-by-day
+                plan that leaves evidence.
+              </p>
+              <p className="mt-3 max-w-[46ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+                It will tell you to stop marketing if people try it and never come back.
+              </p>
+            </div>
+
+            <div className="lg:col-span-4 lg:col-start-9">
+              <Link
+                href="/get-users"
+                className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
+              >
+                <span className="cta-fill" aria-hidden />
+                <span className="font-mono text-[0.75rem] uppercase tracking-[0.13em]" data-label>
+                  Get users
+                </span>
+                <ArrowRight className="size-3.5" data-arrow />
+              </Link>
+              <p className="mt-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                Works on its own · No sprint needed
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 06  DIFFERENCES ================= */}
       <Section
-        eyebrow="05 — Why this is different"
+        eyebrow="06 · Why this is different"
         heading="Six things it does differently"
-        lede="Most of these are things a habit app could ship tomorrow and never does, because every one of them makes the product harder to enjoy."
+        lede="Things a habit app could ship tomorrow and never does, because each one makes the product harder to enjoy."
         wide
       >
         <div className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
@@ -345,9 +386,9 @@ export default async function LandingPage() {
         </div>
       </Section>
 
-      {/* ================= 06 — WHAT IT COSTS ================= */}
+      {/* ================= 07  WHAT IT COSTS ================= */}
       <Section
-        eyebrow="06 — What it costs you"
+        eyebrow="07 · What it costs you"
         heading="Nothing, in money."
         lede="No card, ever. What it costs is the right to change your mind quietly."
         aside={
@@ -366,9 +407,8 @@ export default async function LandingPage() {
       >
         <div className="space-y-7">
           <p className="text-[1rem] leading-relaxed text-muted-foreground">
-            Your commitment level and your privacy level are both fixed the moment you start.
-            Neither can be lowered afterwards, which is the only reason either one means
-            anything.
+            Your commitment and privacy levels are fixed the moment you start. Neither can be
+            lowered afterwards, which is the only reason either means anything.
           </p>
 
           <p className="border-l-2 border-clay bg-clay/[0.06] px-5 py-4 text-[0.9375rem] leading-relaxed">
