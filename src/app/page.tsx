@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Ban, Eye, Layers, ShieldCheck, Sparkles, Timer } from 'lucide-react';
+import { ArrowRight, Ban, Eye, Layers, ShieldCheck } from 'lucide-react';
 import { loadStats } from '@/lib/stats';
 import { BAN_DAYS } from '@/lib/phases';
 import { prisma } from '@/lib/prisma';
@@ -41,22 +41,10 @@ const DIFFERENCES = [
     body: 'A script confirms the page is live or the repo has commits. Not an opinion you can argue with.',
   },
   {
-    icon: Sparkles,
-    tone: 'text-primary bg-primary/10',
-    label: 'Written for you',
-    body: 'Not a template. Generated from your idea, your skills, your budget and your hours.',
-  },
-  {
     icon: Layers,
     tone: 'text-ochre bg-ochre/12',
     label: 'It escalates',
     body: 'Four phases. The first days are gentle. The last quarter is not.',
-  },
-  {
-    icon: Timer,
-    tone: 'text-moss bg-moss/12',
-    label: 'Three real skips',
-    body: 'Illness and emergencies are approved instantly. "Not feeling it" gets a thirty-minute task.',
   },
   {
     icon: Ban,
@@ -80,10 +68,6 @@ const TASK_ANATOMY = [
   {
     label: 'Proof',
     body: 'A repo, a live page, a video or a document, and the checks that run against it.',
-  },
-  {
-    label: 'Tool',
-    body: 'Named, and free wherever a free option genuinely does the job.',
   },
   {
     label: 'Why',
@@ -256,7 +240,7 @@ export default async function LandingPage() {
       <Section
         eyebrow="02 · How it works"
         heading="Four questions, then a plan"
-        lede="What you have been meaning to build, how serious you are, how much time you actually have, and when it should be done. That is enough."
+        lede="What you are building, how serious you are, how much time you have, and when it is due."
         wide
       >
         <FlowDiagram />
@@ -310,9 +294,8 @@ export default async function LandingPage() {
         <PhaseLadder />
 
         <p className="mt-10 border-l-2 border-primary bg-primary/[0.05] px-6 py-5 text-[0.9375rem] leading-relaxed">
-          <span className="font-medium">One exception overrides every row above.</span> If you
-          write something that suggests you are struggling, this stops, the sprint pauses, and a
-          person is alerted.
+          <span className="font-medium">One exception overrides all of it.</span> If you write
+          something that suggests you are struggling, this stops and the sprint pauses.
         </p>
       </Section>
 
@@ -364,7 +347,7 @@ export default async function LandingPage() {
       {/* ================= 06  DIFFERENCES ================= */}
       <Section
         eyebrow="06 · Why this is different"
-        heading="Six things it does differently"
+        heading="Four things it does differently"
         lede="Things a habit app could ship tomorrow and never does, because each one makes the product harder to enjoy."
         wide
       >
@@ -413,8 +396,7 @@ export default async function LandingPage() {
 
           <p className="border-l-2 border-clay bg-clay/[0.06] px-5 py-4 text-[0.9375rem] leading-relaxed">
             Walk away from a public sprint and it goes on the record, in your own words, with a{' '}
-            {BAN_DAYS}-day cooldown before you can start another. That is the mechanism,
-            disclosed before you launch.
+            {BAN_DAYS}-day cooldown before you can start another.
           </p>
         </div>
       </Section>

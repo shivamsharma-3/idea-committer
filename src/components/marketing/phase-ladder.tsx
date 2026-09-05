@@ -37,8 +37,8 @@ const TONE: Record<Phase, string> = {
 };
 
 const CHARACTER: Record<Phase, string> = {
-  HONEYMOON: 'Tiny tasks, neutral tone. You have earned nothing yet, so nothing is demanded.',
-  BUILDING: 'Real development. Proof has to match the deliverable it claims.',
+  HONEYMOON: 'Tiny tasks, neutral tone. Nothing is demanded yet.',
+  BUILDING: 'Real development. Proof must match the deliverable it claims.',
   GRIND: 'The hardest stretch, and the longest. Most sprints die here.',
   FINISH_LINE: 'Acquisition only. Building has stopped and no skips remain.',
 };
@@ -110,7 +110,20 @@ export function PhaseLadder() {
               {CHARACTER[phase]}
             </p>
 
-            <dl className="mt-5 space-y-3 border-t border-border/60 pt-4">
+            {/*
+              On a phone the three rows below become one line.
+
+              Stacked, the four cards ran to 1,200px on a 375px screen and the
+              section to 1,852px, which is two and a half screens of scrolling
+              for four facts. The facts are worth keeping; the layout that
+              spent a screen on each of them was not.
+            */}
+            <p className="stat mt-3 text-[0.6875rem] leading-relaxed text-muted-foreground sm:hidden">
+              {SHARE[phase]}% of tasks · {STRICTNESS[rulesFor(phase).proofStrictness]} ·{' '}
+              {missCost(phase)}
+            </p>
+
+            <dl className="mt-5 hidden space-y-3 border-t border-border/60 pt-4 sm:block">
               <div>
                 <dt className="eyebrow-muted">Share of plan</dt>
                 <dd className="stat mt-1 text-[0.8125rem]">{SHARE[phase]}% of tasks</dd>

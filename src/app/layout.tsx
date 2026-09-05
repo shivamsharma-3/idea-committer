@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 import { Measurement } from '@/components/measurement';
 import { PageBeacon } from '@/components/page-beacon';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { SiteNav } from '@/components/site-nav';
 import { Seal } from '@/components/brand/seal';
 import { ScrollProgress } from '@/components/scroll-progress';
 import { env } from '@/lib/env';
@@ -132,28 +132,11 @@ function SiteHeader() {
         </Link>
 
         {/*
-          Every destination is reachable at every width. Ideas and The wall
-          used to be `hidden sm:inline`, which left a phone with one link in
-          the header and no route to the two pages the site is actually about.
+          Every destination is still reachable at every width, but five of them
+          no longer fit on a phone: at 375px they wrapped onto a second row and
+          ran into the wordmark. See components/site-nav.tsx.
         */}
-        <nav className="flex items-center gap-4 text-[0.75rem] text-muted-foreground sm:gap-6 sm:text-[0.8125rem]">
-          <Link href="/begin" className="link-reveal">
-            Start
-          </Link>
-          <Link href="/ideas" className="link-reveal">
-            Ideas
-          </Link>
-          <Link href="/get-users" className="link-reveal">
-            Get users
-          </Link>
-          <Link href="/wall" className="link-reveal">
-            The wall
-          </Link>
-          <Link href="/dashboard" className="link-reveal">
-            My sprint
-          </Link>
-          <ThemeToggle />
-        </nav>
+        <SiteNav />
       </div>
     </header>
   );
@@ -205,23 +188,32 @@ function SiteFooter() {
             whole way down, so a click in the empty space under "Privacy"
             navigated to Privacy.
           */}
-          <nav className="flex flex-wrap items-start gap-x-8 gap-y-2 text-[0.8125rem] text-muted-foreground sm:justify-end">
-            <Link href="/ideas" className="link-reveal">
-              Ideas
-            </Link>
-            <Link href="/get-users" className="link-reveal">
-              Get users
-            </Link>
-            <Link href="/wall" className="link-reveal">
-              The wall
-            </Link>
-            <Link href="/privacy" className="link-reveal">
-              Privacy
-            </Link>
-            <Link href="/terms" className="link-reveal">
-              Terms
-            </Link>
-            <a href="mailto:ideacommitter@gmail.com" className="link-reveal">
+          {/*
+            min-h-11 on every row, because these are 20px of text and a thumb
+            is not. items-start still governs where the hover underline is
+            painted; the height is inside each link rather than stretching it
+            to the column.
+          */}
+          <nav className="flex flex-wrap items-start gap-x-8 text-[0.8125rem] text-muted-foreground sm:justify-end">
+            {[
+              { href: '/ideas', label: 'Ideas' },
+              { href: '/get-users', label: 'Get users' },
+              { href: '/wall', label: 'The wall' },
+              { href: '/privacy', label: 'Privacy' },
+              { href: '/terms', label: 'Terms' },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="link-reveal inline-flex min-h-11 items-center sm:min-h-0 sm:py-1"
+              >
+                {item.label}
+              </Link>
+            ))}
+            <a
+              href="mailto:ideacommitter@gmail.com"
+              className="link-reveal inline-flex min-h-11 items-center sm:min-h-0 sm:py-1"
+            >
               Contact
             </a>
           </nav>

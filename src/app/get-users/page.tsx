@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
 import { Intake } from '@/components/get-users/intake';
+import { FunnelObject } from '@/components/get-users/funnel-object';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,36 +57,64 @@ export default async function GetUsersPage({
 
   return (
     <div className="mx-auto w-full max-w-measure px-6 py-16 sm:py-24">
-      <p className="eyebrow">The other half</p>
+      {/*
+        ---- Hero ----
 
-      <h1 className="display mt-5 max-w-[14ch] text-balance text-[clamp(2.5rem,7vw,4.5rem)] leading-[1.04]">
-        Get your first users
-      </h1>
+        Two columns from lg, one below it. The object is the funnel this page
+        is about, so on a phone it is not decoration that can be dropped - but
+        it is also not worth 300px of vertical scroll before the first
+        sentence, so below sm it goes and the copy runs full width.
+      */}
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12 lg:items-center">
+        <div className="lg:col-span-6">
+          <p className="eyebrow">The other half</p>
 
-      <p className="mt-8 max-w-[46ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
-        Building it is only half the job. This finds the people who actually need it, works out
-        where they already are, and turns conversations into users, one day at a time.
-      </p>
+          <h1 className="display mt-5 max-w-[14ch] text-balance text-[clamp(2.25rem,6vw,4rem)] leading-[1.04]">
+            Get your first users
+          </h1>
 
-      <div className="mt-10 flex flex-wrap items-center gap-3">
-        <Link
-          href="/get-users?start=1"
-          className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
-        >
-          <span className="cta-fill" aria-hidden />
-          <span className="font-mono text-[0.75rem] uppercase tracking-[0.13em]" data-label>
-            Start
-          </span>
-          <ArrowRight className="size-3.5" data-arrow />
-        </Link>
+          <p className="mt-6 max-w-[42ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
+            Building it is only half the job. This finds the people who need it, works out where
+            they already are, and turns conversations into users.
+          </p>
 
-        <Link
-          href="/get-users/funnel"
-          className="cta cta-quiet inline-flex items-center justify-center border border-border px-5 py-3 font-mono text-[0.75rem] uppercase tracking-[0.13em]"
-        >
-          <span className="cta-fill" aria-hidden />
-          <span data-label>I already have users</span>
-        </Link>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href="/get-users?start=1"
+              className="cta block-ink inline-flex items-center gap-5 border border-transparent px-5 py-3"
+            >
+              <span className="cta-fill" aria-hidden />
+              <span className="font-mono text-[0.75rem] uppercase tracking-[0.13em]" data-label>
+                Start
+              </span>
+              <ArrowRight className="size-3.5" data-arrow />
+            </Link>
+
+            <Link
+              href="/get-users/funnel"
+              className="cta cta-quiet inline-flex items-center justify-center border border-border px-5 py-3 font-mono text-[0.75rem] uppercase tracking-[0.13em]"
+            >
+              <span className="cta-fill" aria-hidden />
+              <span data-label>I already have users</span>
+            </Link>
+          </div>
+        </div>
+
+        {/*
+          The object, and the three words that say what it is.
+
+          Labelled rather than left as ambient motion: it is a funnel losing
+          people at every stage, which is the page's entire argument, and a
+          visitor who does not read it as that is just watching dots.
+        */}
+        <div className="hidden sm:block lg:col-span-5 lg:col-start-8">
+          <div className="relative aspect-square w-full max-w-[26rem] lg:max-w-none">
+            <FunnelObject className="absolute inset-0 size-full" />
+          </div>
+          <p className="mt-2 text-center font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+            Found · Contacted · Replied · Tried it · Paying
+          </p>
+        </div>
       </div>
 
       {/*
