@@ -351,7 +351,7 @@ export default async function LandingPage() {
         lede="Things a habit app could ship tomorrow and never does, because each one makes the product harder to enjoy."
         wide
       >
-        <div className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {DIFFERENCES.map((item) => (
             <div
               key={item.label}

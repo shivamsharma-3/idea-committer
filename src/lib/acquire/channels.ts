@@ -47,8 +47,10 @@ export type ChannelScore = {
 };
 
 type Signals = {
-  /** B2B buyers are individually identifiable; consumers usually are not. */
+  /** Corporate B2B buyers findable by professional job title. */
   b2b: boolean;
+  /** Solo builders, makers, indie hackers who cluster in forums and social niches. */
+  indie: boolean;
   /** Anybody paying anything. Changes which channels can justify their cost. */
   paid: boolean;
   /** A recurring price funds slower channels that compound. */
@@ -62,26 +64,29 @@ type Signals = {
 /*
  * Stems, with a leading word boundary only.
  *
- * These were written with a trailing \b as well, which silently made both of
- * them permanently false: "freelanc" followed by \b cannot match "freelance",
- * because the next character is a letter. Every audience therefore scored as
- * consumer and non-technical, and a B2B subscription and a free consumer app
- * got byte-identical channel recommendations - a horoscope with arithmetic
- * behind it.
+ * We separate INDIE_BUILDER from corporate B2B. A solo builder or indie hacker
+ * is technically a founder, but they do NOT congregate on LinkedIn searching
+ * by corporate job titles. Lumping them together previously made LinkedIn the
+ * default #2 recommendation for indie hackers, which is absurd.
  */
+const INDIE_BUILDER =
+  /\b(indie hacker|solo builder|solo maker|side project|bootstrapp|solopreneur|solo preneur|solo founder|indie maker|indiehacker)/i;
 const B2B =
-  /\b(freelanc|agenc|consult|founder|solopreneur|solo preneur|smb|small business|startup|team|manager|owner|recruiter|realtor|coach|accountant|lawyer|dentist|clinic|salon|contractor|landlord|shop owner|b2b|saas)/i;
+  /\b(freelanc|agenc|consult|founder|smb|small business|startup|team|manager|owner|recruiter|realtor|coach|accountant|lawyer|dentist|clinic|salon|contractor|landlord|shop owner|b2b|enterprise|saas)/i;
 const TECHNICAL =
   /\b(developer|dev\b|engineer|programmer|coder|designer|indie hacker|maker|devops|data scientist|technical|sysadmin)/i;
 
 function read(input: Intake): Signals {
   const who = `${input.audience} ${input.idealUsers}`;
+  const indie = INDIE_BUILDER.test(who);
   return {
-    b2b: B2B.test(who),
+    indie,
+    b2b: B2B.test(who) && !indie,
     paid: input.pricing !== CampaignPricing.FREE,
     recurring: input.pricing === CampaignPricing.SUBSCRIPTION,
-    technical: TECHNICAL.test(who),
-    hasUsers: input.stage === CampaignStage.SOME_USERS ||
+    technical: TECHNICAL.test(who) || indie,
+    hasUsers:
+      input.stage === CampaignStage.SOME_USERS ||
       input.stage === CampaignStage.PAYING ||
       input.stage === CampaignStage.GROWING,
   };
@@ -116,40 +121,61 @@ const CHANNELS: Array<{
     score: (s) => ({
       // Reddit is where people complain about problems in public, which is the
       // one thing that matters when you have nobody to talk to yet.
-      fit: s.technical ? 9 : s.b2b ? 7 : 8,
+      fit: s.indie ? 10 : s.technical ? 9 : s.b2b ? 7 : 8,
       reach: 9,
       effort: 6,
       cost: 10,
       speed: 8,
-      why: s.technical
-        ? 'Your buyers already discuss this problem publicly, in threads you can search and answer today.'
-        : 'People post the problem you solve in their own words, so you can find them without an audience.',
-    }),
-  },
-  {
-    id: 'linkedin',
-    label: 'LinkedIn',
-    score: (s) => ({
-      fit: s.b2b ? 9 : 3,
-      reach: s.b2b ? 8 : 3,
-      effort: 6,
-      cost: 9,
-      speed: 7,
-      why: s.b2b
-        ? 'Your buyer has a job title, which means you can list actual named people and message them.'
-        : 'Weak fit: consumers are not findable by job title, which is the only thing LinkedIn is good at.',
+      why: s.indie
+        ? 'Solo builders and indie hackers actively share their struggles, tools, and side projects in subreddits you can search today.'
+        : s.technical
+          ? 'Your buyers already discuss this problem publicly, in threads you can search and answer today.'
+          : 'People post the problem you solve in their own words, so you can find them without an audience.',
     }),
   },
   {
     id: 'communities',
     label: 'Niche communities (Discord, Slack, forums)',
     score: (s) => ({
-      fit: 8,
-      reach: 7,
+      fit: s.indie ? 9 : 8,
+      reach: s.indie ? 8 : 7,
+      effort: 6,
+      cost: 10,
+      speed: s.indie ? 8 : 7,
+      why: s.indie
+        ? 'Indie maker Discords, Slacks, and forums are high-signal rooms where builders share work and ask for tools.'
+        : 'Small rooms where your exact buyer already gathers. Slower to earn a voice in, and far higher signal once you have.',
+    }),
+  },
+  {
+    id: 'x',
+    label: 'X / Twitter',
+    score: (s) => ({
+      fit: s.indie ? 8 : s.technical ? 7 : 4,
+      // Reach here is a function of audience, but indie hackers search keywords.
+      reach: s.indie ? 7 : s.hasUsers ? 6 : 3,
       effort: 5,
       cost: 10,
-      speed: 7,
-      why: 'Small rooms where your exact buyer already gathers. Slower to earn a voice in, and far higher signal once you have.',
+      speed: s.indie ? 6 : 4,
+      why: s.indie
+        ? 'The #buildinpublic indie community lives on X; you can find founders talking about their WIP by searching keywords today.'
+        : 'Compounds well and starts at zero. Useful as a place to be seen, not as a way to find your first ten.',
+    }),
+  },
+  {
+    id: 'linkedin',
+    label: 'LinkedIn',
+    score: (s) => ({
+      fit: s.indie ? 4 : s.b2b ? 9 : 3,
+      reach: s.indie ? 4 : s.b2b ? 8 : 3,
+      effort: 6,
+      cost: 9,
+      speed: s.indie ? 4 : 7,
+      why: s.indie
+        ? 'Weak fit for solo builders: indie hackers congregate in forums, X, and Reddit rather than searching each other on LinkedIn.'
+        : s.b2b
+          ? 'Your buyer has a corporate job title, which means you can list actual named people and message them.'
+          : 'Weak fit: consumers are not findable by job title, which is the only thing LinkedIn is good at.',
     }),
   },
   {
@@ -281,26 +307,46 @@ export function recommend(scores: ChannelScore[]) {
  * while having this problem is, and it costs nothing to produce because the
  * person already described the problem and what people do instead.
  */
+function cleanQueryText(text: string): string {
+  return text
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/^(they use|people use|users use|i use|mostly|currently using|still using)\s+/i, '')
+    .replace(/[,;.:]+$/, '')
+    .trim();
+}
+
 export function searchQueries(input: Intake): string[] {
   const audience = firstNoun(input.audience);
-  const problem = clip(input.problem, 6);
-  const alternative = clip(input.alternative, 5);
+  const problem = clip(cleanQueryText(input.problem), 6);
+  const shortProblem = clip(cleanQueryText(input.problem), 4);
+  const alt = clip(cleanQueryText(input.alternative), 4);
 
-  return [
+  const queries: string[] = [
+    `"how do I" ${problem}`,
     `"${problem}" ${audience}`,
-    `${audience} "how do I" ${clip(input.problem, 4)}`,
-    alternative ? `"${alternative}" ${audience} frustrating` : '',
-    `${audience} "is there a tool" ${clip(input.problem, 3)}`,
-    `${audience} "any recommendations" ${clip(input.problem, 3)}`,
-    alternative ? `"still using ${alternative}"` : '',
-  ].filter(Boolean);
+    `"is there a tool for" ${shortProblem}`,
+    `"any recommendations" ${shortProblem}`,
+  ];
+
+  if (alt && alt.length > 2) {
+    queries.push(`"alternative to ${alt}" ${audience}`);
+    queries.push(`"frustrated with ${alt}"`);
+  } else {
+    queries.push(`"anyone else struggle with" ${problem}`);
+    queries.push(`"${shortProblem}" site:reddit.com`);
+  }
+
+  return queries.filter(Boolean);
 }
 
 /** The audience phrase, minus the filler that makes a search too narrow. */
 function firstNoun(audience: string): string {
   return clip(
-    audience.replace(/^(for |people who are |anyone who is |mostly )/i, '').split(/[,.(]/)[0]!,
-    3,
+    audience
+      .replace(/^(for |people who are |anyone who is |mostly |solo |indie )/i, '')
+      .split(/[,.(]/)[0]!,
+    2,
   );
 }
 

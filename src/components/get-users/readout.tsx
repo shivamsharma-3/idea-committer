@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { ChannelScore } from '@/lib/acquire/channels';
-import type { Positioning } from '@/lib/acquire/diagnose';
+import type { Positioning, PositioningFormat } from '@/lib/acquire/diagnose';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,7 +27,7 @@ export type AcquireResult = {
   positioning: Positioning | null;
 };
 
-const FORMAT_LABEL: Record<keyof Positioning, string> = {
+const FORMAT_LABEL: Record<PositioningFormat, string> = {
   oneLiner: 'One line',
   explanation: 'Short explanation',
   headline: 'Landing page headline',
@@ -83,14 +83,17 @@ export function Readout({
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {[
-            { role: 'Primary', channel: primary },
-            { role: 'Backup', channel: backup },
-          ].map(({ role, channel }) =>
+            { role: 'Primary', channel: primary, note: 'The week is built around this channel' },
+            { role: 'Backup', channel: backup, note: 'Use if the primary channel has no active threads' },
+          ].map(({ role, channel, note }) =>
             channel ? (
               <div key={role} className="surface p-5">
-                <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-                  {role}
-                </p>
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+                    {role}
+                  </p>
+                  <span className="font-mono text-[0.6875rem] text-primary">{note}</span>
+                </div>
                 <p className="display-lower mt-2 text-[1.25rem]">{channel.label}</p>
                 <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
                   {channel.why}
@@ -131,9 +134,8 @@ export function Readout({
           <p className="eyebrow">Where they already are</p>
           <h2 className="display-lower mt-3 text-[1.375rem]">Paste these in.</h2>
           <p className="mt-2 max-w-[58ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Search strings built from the problem you described and what you said people do
-            instead. Somebody having this problem right now is typing something close to one of
-            these.
+            Search strings built from what people ask when experiencing this problem. Paste them directly into{' '}
+            {primary?.label ?? 'your primary channel'} to find people having this problem today.
           </p>
           <ul className="mt-4 space-y-2">
             {queries.map((query) => (
@@ -157,7 +159,7 @@ export function Readout({
           </h2>
 
           <div className="mt-5 space-y-3">
-            {(Object.keys(FORMAT_LABEL) as Array<keyof Positioning>).map((key) => (
+            {(Object.keys(FORMAT_LABEL) as PositioningFormat[]).map((key) => (
               <div key={key} className="surface p-4">
                 <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
                   {FORMAT_LABEL[key]}
@@ -200,11 +202,32 @@ export function Readout({
       {/* ---- What happens next --------------------------------------------- */}
       <section className="mt-12 border-t pt-8">
         <p className="eyebrow">Now the week</p>
-        <h2 className="display-lower mt-3 text-[1.375rem]">Seven days, seven artefacts.</h2>
+        <h2 className="display-lower mt-3 text-[1.375rem]">The 7-day conversion funnel</h2>
         <p className="mt-2 max-w-[58ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Saved. The plan turns the objective above into a day at a time, and each day ends in
-          something that exists: twenty links, a comment that is really there, notes you wrote.
-          Day one opens now; the rest open as you prove them.
+          Not generic marketing ideas. A day-by-day plan to find out where your funnel breaks and get your first real conversations:
+        </p>
+
+        <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border bg-card p-3.5">
+            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 1–2 · Find & Engage</span>
+            <p className="mt-1 text-[0.875rem] font-medium">20 people, 10 useful replies</p>
+          </div>
+          <div className="rounded-lg border bg-card p-3.5">
+            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 3–4 · Converse & Learn</span>
+            <p className="mt-1 text-[0.875rem] font-medium">5 conversations, objection notes</p>
+          </div>
+          <div className="rounded-lg border bg-card p-3.5">
+            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 5–6 · Invite & Follow Up</span>
+            <p className="mt-1 text-[0.875rem] font-medium">3 targeted invites, follow-ups</p>
+          </div>
+          <div className="rounded-lg border bg-card p-3.5">
+            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Day 7 · Funnel Audit</span>
+            <p className="mt-1 text-[0.875rem] font-medium">20 found → 10 reached → 5 talked → 2 tried</p>
+          </div>
+        </div>
+
+        <p className="mt-4 max-w-[58ch] text-[0.8125rem] text-muted-foreground">
+          The goal is not to promise guaranteed users. It is to systematically increase your odds and discover exactly where the funnel leaks.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">

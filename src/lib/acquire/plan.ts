@@ -82,59 +82,38 @@ export const CAMPAIGN_DAYS = 7;
 const SYSTEM = `You write one week of customer-acquisition work for a founder who
 has built something and has nobody using it. Seven days, one task per day.
 
-THE RULE THAT MATTERS MOST: every day must end in an artefact that exists
-afterwards, stated as a NUMBER and a THING.
+THE CORE CONVERSION FUNNEL:
+The week follows a strict conversion progression from finding to testing:
+- Day 1 (Find): Find 20 specific people or threads currently discussing this problem.
+  Deliverable: "20 URLs of people or threads discussing this problem" (proofType: TEXT, checks: [min_urls: 20]).
+- Day 2 (Engage Publicly): Leave 10 genuinely useful, peer-level comments on those discussions without pitching or dropping links.
+  Deliverable: "10 public comment URLs" (proofType: TEXT or URL, checks: [min_urls: 10]).
+- Day 3 (Start Conversations): Start 5 direct conversations with people who engaged or posted about this pain.
+  Deliverable: "Screenshots of 5 sent messages asking about their workflow" (proofType: SCREENSHOT, checks: []).
+- Day 4 (Listen & Learn): Talk to anyone who responded, learning what they currently struggle with and why current tools fail them.
+  Deliverable: "Detailed notes on responses, objections, and current workarounds" (proofType: TEXT, checks: [min_words: 150]).
+- Day 5 (Invite): Personally invite 3 people who engaged or showed interest to try what you built, tailored to their problem.
+  Deliverable: "Screenshots of 3 direct invitations sent" (proofType: SCREENSHOT, checks: []).
+- Day 6 (Follow Up): Send one short follow-up to anyone who showed interest or went quiet.
+  Deliverable: "Screenshots of follow-up messages sent" (proofType: SCREENSHOT, checks: []).
+- Day 7 (Audit Funnel & Decide Next Move): Review your full conversion funnel (e.g. 20 found -> 10 contacted -> 5 replied -> 2 tried), record where people dropped off, and write the one thing you will change next week.
+  Deliverable: "Funnel audit with numbers and the single change you will make next week" (proofType: TEXT, checks: [min_words: 150]).
 
-  good: "20 profile URLs of people who posted about this problem"
-  good: "One public comment on a thread, linked"
-  good: "A landing page section rewritten, live at your URL"
-  bad:  "Reach out to potential users"
-  bad:  "Build awareness on social media"
-  bad:  "Engage with the community"
-
-"Engage", "explore", "research", "network" and "build awareness" are not
-deliverables. If you cannot say what would exist at the end of the day, the day
-is wrong - rewrite it until you can.
-
-SHAPE OF THE WEEK. Finding comes before talking, and talking comes before
-scaling anything:
-- days 1-2: find and list specific people, by name or by link
-- days 3-5: reach them, and be present where they already are
-- days 6-7: record what came back and what you are changing because of it
-
-Days 6 and 7 are about writing down what happened, whatever happened. Silence
-is a result and the week still has to close on something they wrote. Do not
-make the last days depend on a number of replies arriving.
+THE RULE THAT MATTERS MOST: every day must end in an artefact that exists afterwards, stated as a NUMBER and a THING.
+Deliverables must be producible by the founder alone today (e.g. "Screenshots of 5 messages you sent", NOT "5 people who agreed to sign up").
 
 PROOF. Choose \`proofType\` honestly:
-- URL      the artefact is a public page: a post, a comment, a live page
-- TEXT     the artefact is a list the person pastes in, e.g. profile links
-- SCREENSHOT  the artefact is private - a DM thread, an inbox, a call
+- URL      public page: post, comment, live page
+- TEXT     list or notes pasted in: URLs, notes
+- SCREENSHOT  private: sent DMs, sent emails, sent invitations. Always return EMPTY checks array for SCREENSHOT days.
 
-\`checks\` are machine-run assertions on what they submit. Available:
-- {"type":"min_urls","count":N}          at least N distinct URLs in the text
-- {"type":"urls_on_host","value":"reddit.com","count":N}   N of them on that host
-- {"type":"url_resolves"}                the submitted URL loads
-- {"type":"min_words","count":N}         at least N words
+\`checks\` available:
+- {"type":"min_urls","count":N}
+- {"type":"urls_on_host","value":"reddit.com","count":N}
+- {"type":"url_resolves"}
+- {"type":"min_words","count":N}
 
-A DM, a cold email and a phone call CANNOT be checked by a machine. On those
-days use proofType SCREENSHOT and return an EMPTY checks array. Never invent a
-check that would pass without the work being done.
-
-THE DELIVERABLE MUST BE THEIRS ALONE. It has to be something they can produce
-by themselves on that day. You cannot commit a stranger to answering.
-
-  good: "Screenshots of 5 messages you sent"
-  bad:  "Screenshots of 5 reply threads"
-  good: "3 comments you posted, linked"
-  bad:  "3 people who agreed to a call"
-
-A day whose deliverable depends on somebody else replying fails whenever that
-person was simply busy, which teaches them the plan is arbitrary.
-
-\`whyThisTask\` says why THIS day, for THIS person's situation, in one or two
-sentences. Not a restatement of the title.
-
+\`whyThisTask\` says why THIS day matters in the conversion ladder.
 Plain text. No markdown, no headings, no exclamation marks.
 
 Return JSON: {"tasks":[{title, description, deliverable, whyThisTask, channel,
@@ -334,72 +313,72 @@ export function fallbackDays(
   return [
     day(
       1,
-      'Find 20 people who have said this out loud',
-      `Search ${channel} for the strings you were given. Collect the link to each person or post where somebody describes this problem in their own words. Do not message anybody today.`,
-      '20 links, one per line',
-      `You cannot talk to ${who} as a category. Today turns the category into twenty specific people you can point at.`,
+      'Find 20 people talking about this problem',
+      `Search ${channel} using the strings you were given. Collect links to 20 people or threads where somebody actively describes this problem or complains about current workarounds. Do not pitch anybody today.`,
+      '20 URLs, one per line',
+      `You cannot talk to ${who} as an abstract category. Today turns the category into 20 specific people or discussions you can point at.`,
       'TEXT',
       host ? [{ type: 'min_urls', count: 20 }, { type: 'urls_on_host', value: host, count: 12 }] : [{ type: 'min_urls', count: 20 }],
       2,
     ),
     day(
       2,
-      'Cut the 20 to the 8 worth your week',
-      'Go through yesterday\'s list and keep only the people whose problem is the one you actually solve. Beside each, write the sentence of theirs that proves it. Delete the rest.',
-      '8 links, each with the person\'s own sentence under it',
-      'The other twelve are why cold outreach gets ignored. The sentence you copy today is what makes tomorrow\'s message readable.',
+      'Leave 10 genuinely useful public replies',
+      `Go to 10 of yesterday's threads on ${channel}. Leave an honest, peer-level comment that actually solves their question or shares an insight. Do NOT drop links or pitch your product.`,
+      '10 public comment URLs',
+      'Being genuinely useful in public is the only outreach that earns credibility and cannot get you banned as a spammer.',
       'TEXT',
-      [{ type: 'min_urls', count: 8 }, { type: 'min_words', count: 120 }],
-      1.5,
+      host ? [{ type: 'min_urls', count: 10 }, { type: 'urls_on_host', value: host, count: 6 }] : [{ type: 'min_urls', count: 10 }],
+      2,
     ),
     day(
       3,
-      'Be useful in public, once',
-      `Find a thread on ${channel} where somebody has this problem and answer it properly - the actual answer, whether or not it involves you. Mention what you built only if it is the honest answer, and only at the end.`,
-      'A link to your comment',
-      'A public answer is the only outreach that keeps working after you close the laptop, and it is the one thing that cannot get you banned.',
-      'URL',
-      [{ type: 'url_resolves' }],
-      1.5,
-    ),
-    day(
-      4,
-      'Write to 5 of the 8',
-      'One message each, and the first line is their sentence from day 2 - what they said, not what you built. Ask a question. Do not send a link unless they ask for one.',
-      'Screenshots of 5 sent messages',
-      'Five messages that quote the person beat fifty that do not, and five is small enough that you will actually write them properly.',
+      'Start 5 direct conversations',
+      'Reach out directly to 5 people who posted or engaged on those threads. Reference what they specifically said and ask an open question about how they currently handle the problem.',
+      'Screenshots of 5 sent conversation starters',
+      'Starting 5 genuine 1-on-1 conversations about their workflow beats sending 50 blast messages that get ignored.',
       'SCREENSHOT',
       [],
       1.5,
     ),
     day(
+      4,
+      'Talk to respondents and learn what they struggle with',
+      'Have conversations with anyone who replied. Ask what tools they tried, why they stopped, and what their current workaround costs them. Write down their exact words and objections.',
+      'Detailed notes on your conversations and their stated objections',
+      'Listening before pitching prevents you from building features nobody asked for and gives you the exact vocabulary your buyers use.',
+      'TEXT',
+      [{ type: 'min_words', count: 150 }],
+      1.5,
+    ),
+    day(
       5,
-      'Say the thing in one sentence, in public',
-      `Post on ${channel} about the problem, not the launch. Describe what you kept seeing and what people do instead. It is fine if nobody replies.`,
-      'A link to the post',
-      'This is the message test. If the problem statement does not land with people who have the problem, no amount of outreach fixes it.',
-      'URL',
-      [{ type: 'url_resolves' }],
+      'Invite 3 relevant people to try it',
+      'Pick 3 people who expressed clear interest or frustration in their conversations. Send them a personal invitation to test or preview what you built, framed around their specific problem.',
+      'Screenshots of 3 personal invitations sent',
+      'You are not blasting an audience; you are offering a solution to 3 individuals whose exact problem you spent the week understanding.',
+      'SCREENSHOT',
+      [],
       1,
     ),
     day(
       6,
-      'Write to the other 3, and follow up once',
-      'Message the remaining three. Send one short follow-up to anyone from day 4 who did not answer - one, not two.',
-      'Screenshots of 3 new messages and any follow-ups',
-      'Most replies to cold outreach come after the second message. A third is where you become the thing they complain about.',
+      'Follow up with everyone who showed interest',
+      'Send a short, friendly follow-up to anyone who replied earlier in the week or who received an invitation and went quiet. Keep it under 3 sentences.',
+      'Screenshots of follow-up messages sent',
+      'Most replies come from the second touchpoint. One polite follow-up is professional; three is where you become spam.',
       'SCREENSHOT',
       [],
       1,
     ),
     day(
       7,
-      'Write down what they actually said',
-      'Go through every reply you got. Write what people said in their words - what they thought it was for, what they already use, what they did not believe. Then write the one sentence you would change.',
-      'Your notes, and the one sentence you are changing',
-      'This is the output of the week. Eight conversations you did not write down is a week you cannot learn from.',
+      'Audit your conversion funnel and decide next move',
+      'Review your numbers across the week: how many you found, contacted, engaged, and invited to try it (e.g. 20 found → 10 contacted → 5 replied → 2 tried). Identify the bottleneck and write the single change you will test next week.',
+      'Your funnel conversion breakdown and the single change you will test next',
+      'A week without an audit is a week you cannot learn from. Measuring where the funnel leaked tells you whether to change the message, the channel, or the product.',
       'TEXT',
-      [{ type: 'min_words', count: 200 }],
+      [{ type: 'min_words', count: 150 }],
       1,
     ),
   ];

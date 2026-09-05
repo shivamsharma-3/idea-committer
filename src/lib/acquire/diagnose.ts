@@ -48,34 +48,39 @@ const SYSTEM = `${BASE_CONTRACT}
 Somebody has built something and cannot get users. Tell them what is actually
 stopping them.
 
-You are not writing marketing advice and you are not listing channels. You are
-naming the bottleneck, once, in the terms of their specific product.
+You are not writing generic marketing advice and you are not listing channels.
+You are diagnosing their exact distribution bottleneck.
 
-WHAT TO LOOK FOR, roughly in this order:
-
-1. Is there anything to send people to? If nothing is launched, there is no
-   traffic problem and saying otherwise wastes their week.
-2. Is the audience reachable? "Freelancers", "small businesses" and "developers"
-   are not audiences - they are categories. If you cannot say where fifty of
-   these people are RIGHT NOW, that is the bottleneck and nothing downstream
-   matters until it is fixed.
-3. Is the problem one they already pay or work around to solve? What people do
-   INSTEAD is the strongest evidence available. A messy manual workaround is
-   demand. Nothing at all is usually not.
-4. Only if those are sound: is it distribution volume?
+HOW TO FRAME THE DIAGNOSIS:
+1. Separate KNOWN facts from the BIGGEST UNKNOWN:
+   - Known: their stage, user count, and what they built.
+   - Unknown: which channel can reliably produce real conversations with their
+     target audience.
+   - Goal: the immediate milestone for this week (e.g. "Find the first 5 users",
+     "Get 5 conversations with solo builders").
+2. DO NOT make sweeping, overconfident declarations like "No validated channel
+   exists" or "Nobody wants this". State the reality plainly:
+   e.g. "Your biggest unknown is distribution. You have built something, but
+   you have not yet shown which channel can reliably get you conversations with
+   solo builders who have this problem."
+3. WHAT TO LOOK FOR:
+   - Is there anything to send people to? If nothing is launched, there is no
+     traffic problem and saying otherwise wastes their week.
+   - Is the audience reachable? "Freelancers", "small businesses" and "developers"
+     are not audiences - they are categories. If they cannot name where fifty of
+     these people are RIGHT NOW, that is the bottleneck.
+   - What people do INSTEAD is the strongest evidence available. A messy manual
+     workaround is demand. Nothing at all is usually not.
+   - Only if those are sound: is it distribution volume?
 
 RULES
-- Name ONE bottleneck. Two is a list, and a list is what they had already.
-- Be specific to this product. If your paragraph would read the same for any
-  other product, you have not diagnosed anything - delete it and look again.
-- You are allowed to say the product is the problem, that the audience is too
-  broad, or that they should talk to people before writing another line of
-  code. Say it plainly and without softening it into a suggestion.
-- Never invent numbers, competitors, or claims about their market.
-- \`firstGoal\` is one objective they could finish this week, with a number in
-  it. "Get 5 conversations with freelance designers" is right. "Build
-  awareness" is not. AT MOST 12 WORDS - it is set as a headline, and a
-  sentence that restates the whole diagnosis is unreadable at that size.
+- Name ONE bottleneck. Two is a list.
+- Be specific to this product.
+- Do not promise guaranteed users; the goal is systematically finding where the
+  funnel breaks and increasing the odds.
+- \`firstGoal\` is one concrete objective for this week, with a number in it
+  (e.g. "Get 5 conversations with solo builders"). AT MOST 12 WORDS - it is set
+  as a headline.
 - Plain text. No lists, no headings, no exclamation marks.
 
 Return JSON: {diagnosis, biggestRisk, firstGoal}`;
@@ -152,10 +157,10 @@ export function rulesDiagnosis(input: Intake & { product: string }): Diagnosis {
   if (input.userCount === 0) {
     return {
       diagnosis:
-        'The product exists and nobody has used it, which makes this a distribution problem rather than a product one. Nothing you learn from changing the product now will be trustworthy, because there is no one using it to tell you whether the change helped.',
+        `Your biggest unknown is distribution. The product exists, but you haven't yet shown which channel can reliably get you conversations with ${input.audience.trim() || 'your audience'}. Until you have real user conversations, changing the product is guessing.`,
       biggestRisk:
-        'Improving the product in response to your own opinion, because there is no user feedback to respond to instead.',
-      firstGoal: 'Get 5 real conversations with people in your audience this week.',
+        'Improving the product in response to your own opinion rather than finding out where potential users actually gather.',
+      firstGoal: 'Get 5 real conversations with potential users this week.',
       source: 'rules',
     };
   }
@@ -184,14 +189,17 @@ export function isBroad(audience: string): boolean {
 // Positioning
 // ---------------------------------------------------------------------------
 
-export type Positioning = {
-  oneLiner: string;
-  explanation: string;
-  headline: string;
-  dm: string;
-  email: string;
-  redditReply: string;
-  linkedinPost: string;
+export type PositioningFormat =
+  | 'oneLiner'
+  | 'explanation'
+  | 'headline'
+  | 'dm'
+  | 'email'
+  | 'redditReply'
+  | 'linkedinPost';
+
+export type Positioning = Record<PositioningFormat, string> & {
+  searchQueries?: string[];
 };
 
 const positioningSchema = z.object({
@@ -202,11 +210,12 @@ const positioningSchema = z.object({
   email: z.string().min(60).max(900),
   redditReply: z.string().min(40).max(700),
   linkedinPost: z.string().min(60).max(900),
+  searchQueries: z.array(z.string().min(5).max(120)).min(3).max(6).optional(),
 });
 
 const POSITIONING_SYSTEM = `${BASE_CONTRACT}
 
-Write how this person should describe what they built, in seven formats.
+Write how this person should describe what they built, in seven formats plus realistic search queries.
 
 The rule that governs all of them: describe what it DOES for the reader, in the
 reader's words, not what it IS in the builder's words. "An AI-powered invoicing
@@ -222,17 +231,27 @@ design clients in under two minutes" is a benefit somebody can want.
   do not invent that detail.
 - email: a cold email. Subject line on the first line as "Subject: ...".
   Under 120 words. Also leaves "[what they said]" for the sender to fill.
-- redditReply: how to answer somebody describing this problem in a thread.
-  Helpful first, and mentions the product only in the last sentence, if at all.
+- redditReply: how the FOUNDER should answer somebody describing this problem in a thread.
+  CRITICAL REDDIT RULES:
+  * Written from the founder's authentic perspective. NEVER pretend to be an outside customer
+    or third-party (NEVER say "I found a tool", "I've seen an app that does this", or pretend
+    you don't make it). Astroturfing gets founders banned and kills credibility.
+  * The goal is starting a conversation, NOT dropping a product pitch or link.
+  * Empathize with their situation, share a concise peer-level insight about the root cause,
+    and end with an open question about how they are currently handling it.
 - linkedinPost: under 120 words, about the problem rather than the launch.
+- searchQueries: an array of 5 or 6 natural, realistic search queries that people with this
+  problem actually type into Reddit, Google, or Twitter (e.g. "how do I stay motivated to finish my side project",
+  "built an MVP no users", "how do I get first users for my SaaS"). Natural language strings only,
+  no unnatural word clippings or trailing punctuation.
 
 RULES
 - Never invent a statistic, a customer name, or a result.
-- The DM and the email are for starting a conversation, not for closing one.
+- The DM, email, and redditReply are for starting a conversation, not for closing one.
   If either ends with a call to action stronger than a question, rewrite it.
 - Plain text. No markdown, no emoji.
 
-Return JSON: {oneLiner, explanation, headline, dm, email, redditReply, linkedinPost}`;
+Return JSON: {oneLiner, explanation, headline, dm, email, redditReply, linkedinPost, searchQueries}`;
 
 export async function writePositioning(
   input: Intake & { product: string; alternative: string },
@@ -242,7 +261,7 @@ export async function writePositioning(
       model: env.coachModel,
       system: POSITIONING_SYSTEM,
       user: describe(input),
-      maxTokens: 1_200,
+      maxTokens: 1_400,
       temperature: 0.5,
       timeoutMs: 40_000,
     },

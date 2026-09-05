@@ -114,7 +114,10 @@ export const POST = handler(async (req) => {
     channels: scores,
     primary,
     backup,
-    queries: searchQueries(input),
+    queries:
+      positioning?.searchQueries && positioning.searchQueries.length > 0
+        ? positioning.searchQueries
+        : searchQueries(input),
     positioning,
   });
 });
