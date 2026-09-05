@@ -1,6 +1,7 @@
 import { env } from '../env';
 import { signPayload } from '../crypto';
 import { stripMarkdown } from '../prose';
+import { AUTH_INTENT, type AuthIntent } from '../auth-intent';
 
 /**
  * Email copy.
@@ -65,17 +66,27 @@ function paragraphs(text: string): string {
 // Transactional
 // ---------------------------------------------------------------------------
 
-export function magicLinkEmail(url: string, isNew: boolean): EmailContent {
-  const lead = isNew
-    ? 'Here is the link that starts your sprint. It works once and expires in an hour.'
-    : 'Here is your sign-in link. It works once and expires in an hour.';
+export function magicLinkEmail(
+  url: string,
+  isNew: boolean,
+  intent: AuthIntent = 'sprint',
+): EmailContent {
+  /*
+   * The wording follows what they were doing, not what the product does most
+   * of. Somebody who asked for a Get Users link used to receive an email
+   * headed "Start my sprint", which then opened a page asking what they would
+   * have built by the end - two products behind one front door, and the door
+   * only knew about one of them.
+   */
+  const config = AUTH_INTENT[intent];
+  const lead = isNew ? config.newLead : 'Here is your sign-in link. It works once and expires in an hour.';
 
   return {
-    subject: isNew ? 'Your sprint link' : 'Your sign-in link',
+    subject: isNew ? config.newSubject : 'Your sign-in link',
     html: layout(
       `<p style="margin:0 0 16px;">${lead}</p>
 <p style="margin:0 0 24px;"><a href="${url}" style="${BUTTON_STYLE}">${
-        isNew ? 'Start my sprint' : 'Sign in'
+        isNew ? config.newCta : 'Sign in'
       }</a></p>
 <p style="${MUTED}margin:0;">If the button does not work, paste this into your browser:<br>
 <span style="word-break:break-all;">${escapeHtml(url)}</span></p>`,

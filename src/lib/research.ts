@@ -154,6 +154,42 @@ const FLOOR = {
   signalQuality: 5,
 } as const;
 
+/*
+ * Beneath the preferred floor, the floor that is not negotiable.
+ *
+ * FLOOR says what a good entry looks like. This says what is not publishable
+ * at any price. The gap between them is where "best available today" lives:
+ * the library has to grow every day, and on a day when nothing clears the
+ * preferred bar the honest answer is the strongest few that clear this one,
+ * labelled as such - not an empty run.
+ *
+ * Observed 3-5 Sep: three consecutive runs published nothing. The model was
+ * re-proposing its own previous winners (cut as duplicates) and scoring every
+ * genuinely new niche at 4-5 on specificity, one point under a floor of 6. The
+ * gate was not wrong about any single candidate; it just had no way to say
+ * "these are the best of a mediocre day" instead of "nothing".
+ */
+const HARD_FLOOR = {
+  reachable: 5,
+  buildable: 5,
+  nicheSpecificity: 4,
+  signalQuality: 4,
+} as const;
+
+/** Sum of the four axes. Used only to rank, never to pass or fail. */
+function totalScore(verdict: Verdict): number {
+  return (
+    verdict.reachable + verdict.buildable + verdict.nicheSpecificity + verdict.signalQuality
+  );
+}
+
+function clearsHardFloor(verdict: Verdict): boolean {
+  if (verdict.duplicateOf) return false;
+  return (Object.keys(HARD_FLOOR) as Array<keyof typeof HARD_FLOOR>).every(
+    (axis) => verdict[axis] >= HARD_FLOOR[axis],
+  );
+}
+
 function applyGate(verdict: Verdict): { keep: boolean; reason: string } {
   if (verdict.duplicateOf) {
     return { keep: false, reason: `Thin reskin of ${verdict.duplicateOf}.` };
@@ -241,6 +277,8 @@ Return JSON: {entries:[...]}`;
 // ---------------------------------------------------------------------------
 
 export type ResearchResult = {
+  /** How many were published below the preferred floor. See HARD_FLOOR. */
+  promoted?: number;
   /** How many surveyed candidates cited a URL we actually gathered. */
   sourced?: number;
   ok: boolean;
@@ -396,10 +434,21 @@ export async function runDailyResearch(): Promise<ResearchResult> {
   const existing = await prisma.ideaLibrary.findMany({
     select: { name: true, description: true },
     orderBy: { createdAt: 'desc' },
-    // 25, not 120. The avoid-list shares a token budget with the evidence
-    // block, and evidence earns its tokens more than a long list of names the
-    // model only needs to avoid repeating.
-    take: 25,
+    /*
+     * Enough to cover the whole library, with room to grow.
+     *
+     * This was 25 on the reasoning that the avoid-list competes with the
+     * evidence block for tokens. True in principle, wrong at this size: names
+     * cost about five tokens each, so the whole list is a rounding error next
+     * to the evidence, and capping it at 25 left seven published ideas
+     * invisible to the survey - which then proposed them again in good faith
+     * and had them cut as duplicates. On 5 Sep fourteen of fifteen candidates
+     * were re-proposals.
+     *
+     * The cap stays, because at several hundred entries the trade-off flips
+     * back. Revisit it then, not before.
+     */
+    take: 80,
   });
 
   const avoid = existing.map((idea) => idea.name).join('; ');
@@ -465,6 +514,34 @@ export async function runDailyResearch(): Promise<ResearchResult> {
     };
   }
 
+  /*
+   * Drop re-proposals before spending a single critique token on them.
+   *
+   * The survey reliably re-proposes things already in the library - it was
+   * handed its own previous winners as an avoid-list and proposed them anyway,
+   * verbatim, on three consecutive days. Filtering here rather than after the
+   * critique means those never consume review tokens, and the sceptic spends
+   * its whole budget on candidates that could actually be published.
+   */
+  const priorDuplicates = survey.filter((candidate: Candidate) =>
+    existing.some((idea) => similar(candidate.name, idea.name) >= DUPLICATE_THRESHOLD),
+  ).length;
+
+  const novel = survey.filter(
+    (candidate: Candidate) =>
+      !existing.some((idea) => similar(candidate.name, idea.name) >= DUPLICATE_THRESHOLD),
+  );
+
+  if (novel.length === 0) {
+    return {
+      ...empty,
+      ok: true,
+      surveyed: survey.length,
+      duplicates: priorDuplicates,
+      error: 'the survey only re-proposed entries the library already has',
+    };
+  }
+
   await pace();
 
   // ---- Pass 2 -------------------------------------------------------------
@@ -487,7 +564,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
        * The gate was right and the generator was right; the evidence just
        * never made it between them.
        */
-      user: survey
+      user: novel
         .map(
           (c: Candidate, i: number) =>
             `${i + 1}. ${c.name}\n   premise: ${c.premise}\n   niche: ${c.niche}\n   buyer: ${c.buyer}\n   signal: ${c.signal}\n   source: ${c.sourceUrl?.trim() || 'none'}\n   pricing: ${c.priceModel}`,
@@ -517,11 +594,37 @@ export async function runDailyResearch(): Promise<ResearchResult> {
   const gated = critique.map((verdict) => ({ verdict, ...applyGate(verdict) }));
 
   const keptNames = new Set(gated.filter((g) => g.keep).map((g) => normalise(g.verdict.name)));
+
+  /*
+   * If the preferred floor produced too few, take the best of the rest.
+   *
+   * Ranked by total score and still required to clear HARD_FLOOR, so this
+   * widens the net rather than opening it: a candidate that is genuinely
+   * unreachable or unbuildable is still cut, and the ones promoted are the
+   * strongest available that day rather than whichever happened to parse
+   * first. Without this the library simply stops growing on any day the model
+   * scores conservatively, which turned out to be most days.
+   */
+  const promoted = new Set<string>();
+
+  if (keptNames.size < MIN_PUBLISHED) {
+    const runnersUp = gated
+      .filter((g) => !g.keep && clearsHardFloor(g.verdict))
+      .sort((a, b) => totalScore(b.verdict) - totalScore(a.verdict))
+      .slice(0, MIN_PUBLISHED - keptNames.size);
+
+    for (const runner of runnersUp) {
+      const key = normalise(runner.verdict.name);
+      keptNames.add(key);
+      promoted.add(key);
+    }
+  }
+
   const cuts = gated
-    .filter((g) => !g.keep)
+    .filter((g) => !g.keep && !promoted.has(normalise(g.verdict.name)))
     .map((g) => ({ name: g.verdict.name, reason: g.reason }));
 
-  const survivors = survey.filter((c: Candidate) => keptNames.has(normalise(c.name)));
+  const survivors = novel.filter((c: Candidate) => keptNames.has(normalise(c.name)));
 
   if (survivors.length === 0) {
     return {
@@ -529,31 +632,14 @@ export async function runDailyResearch(): Promise<ResearchResult> {
       ok: true,
       surveyed: survey.length,
       cut: cuts.length,
+      duplicates: priorDuplicates,
       cuts,
       error: 'every candidate was cut in review',
     };
   }
 
-  // ---- Deduplicate against the library before spending a third call -------
-  const fresh = survivors.filter(
-    (candidate: Candidate) =>
-      !existing.some((idea) => similar(candidate.name, idea.name) >= DUPLICATE_THRESHOLD),
-  );
-  const duplicates = survivors.length - fresh.length;
-
-  if (fresh.length === 0) {
-    return {
-      ...empty,
-      ok: true,
-      surveyed: survey.length,
-      cut: cuts.length,
-      duplicates,
-      cuts,
-      error: 'survivors were all near-duplicates of existing entries',
-    };
-  }
-
-  const shortlist = fresh.slice(0, MAX_PUBLISHED);
+  const duplicates = priorDuplicates;
+  const shortlist = survivors.slice(0, MAX_PUBLISHED);
 
   await pace();
 
@@ -674,6 +760,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
     published: publishedNames.length,
     publishedNames,
     cuts,
+    promoted: promoted.size,
     ...(publishedNames.length < MIN_PUBLISHED
       ? { error: `only ${publishedNames.length} cleared review; target is ${MIN_PUBLISHED}` }
       : {}),

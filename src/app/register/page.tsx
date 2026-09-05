@@ -3,35 +3,46 @@ import { BAN_DAYS } from '@/lib/phases';
 import { redirect } from 'next/navigation';
 import { RegisterForm } from '@/components/register-form';
 import { getCurrentUser } from '@/lib/auth';
+import { AUTH_INTENT, parseIntent } from '@/lib/auth-intent';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Start your sprint',
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ intent?: string }>;
+}): Promise<Metadata> {
+  // The tab title is the first thing that tells somebody they are in the right
+  // place, and a static "Start your sprint" told half of them they were not.
+  const { intent } = await searchParams;
+  return {
+    title: AUTH_INTENT[parseIntent(intent)].title,
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ score?: string }>;
+  searchParams: Promise<{ score?: string; intent?: string }>;
 }) {
-  // Someone already signed in does not need to ask for another link.
-  const user = await getCurrentUser();
-  if (user) redirect('/dashboard');
+  const { score, intent: rawIntent } = await searchParams;
+  const intent = parseIntent(rawIntent);
+  const config = AUTH_INTENT[intent];
 
-  const { score } = await searchParams;
+  // Someone already signed in does not need to ask for another link - but send
+  // them where they were going, not to the sprint they may not have.
+  const user = await getCurrentUser();
+  if (user) redirect(intent === 'sprint' ? '/dashboard' : config.destination);
 
   return (
     <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6 sm:py-24">
       <p className="eyebrow">Registration</p>
-      <h1 className="display mt-5 text-[clamp(2.25rem,7vw,3.5rem)]">Start your sprint</h1>
-      <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
-        One deliverable a day, proof required, a fixed end date. No card, ever.
-      </p>
+      <h1 className="display mt-5 text-[clamp(2.25rem,7vw,3.5rem)]">{config.title}</h1>
+      <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">{config.blurb}</p>
 
       <div className="mt-10">
-        <RegisterForm scoreId={score} />
+        <RegisterForm scoreId={score} intent={intent} />
       </div>
 
       <div className="mt-12 border-t pt-8">

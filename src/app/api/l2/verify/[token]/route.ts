@@ -31,9 +31,19 @@ export async function GET(
     orderBy: { createdAt: 'desc' },
   });
 
-  let destination = result.redirect ?? '/setup';
+  /*
+   * An asked-for destination wins over the sprint's own state.
+   *
+   * The override below used to run unconditionally, so somebody who requested
+   * a Get Users link and happened to have an old sprint was still delivered to
+   * that sprint - the link did the opposite of what they clicked. The sprint
+   * state is the right default for a bare sign-in link and the wrong answer
+   * for a link that already said where it was going.
+   */
+  const asked = result.redirect;
+  let destination = asked ?? '/setup';
 
-  if (sprint) {
+  if (!asked && sprint) {
     if (sprint.status === SprintStatus.SETUP) destination = '/setup';
     else if (
       sprint.status === SprintStatus.ACTIVE ||

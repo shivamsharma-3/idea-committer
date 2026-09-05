@@ -36,7 +36,7 @@ export default async function CampaignDashboardPage() {
         <h1 className="display mt-5 text-[clamp(1.75rem,5vw,2.75rem)] leading-tight">
           You need an account first.
         </h1>
-        <Link href="/register" className="link mt-6 inline-block text-[0.9375rem]">
+        <Link href="/register?intent=get-users" className="link mt-6 inline-block text-[0.9375rem]">
           Get a sign-in link
         </Link>
       </Shell>

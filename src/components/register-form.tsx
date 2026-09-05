@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { getSessionId } from '@/lib/session-id';
+import { AUTH_INTENT, type AuthIntent } from '@/lib/auth-intent';
 
-export function RegisterForm({ scoreId }: { scoreId?: string }) {
+export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string; intent?: AuthIntent }) {
   const [email, setEmail] = React.useState('');
   const [consent, setConsent] = React.useState(false);
   const [status, setStatus] = React.useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -30,6 +31,7 @@ export function RegisterForm({ scoreId }: { scoreId?: string }) {
           consentToCheckins: true,
           sessionId: getSessionId(),
           scoreId,
+          intent,
         }),
       });
       const data = await response.json();
@@ -73,7 +75,7 @@ export function RegisterForm({ scoreId }: { scoreId?: string }) {
     <form onSubmit={submit} className="space-y-5">
       <div>
         <Label htmlFor="email" className="mb-2 block">
-          Enter your email to start your sprint
+          {AUTH_INTENT[intent].fieldLabel}
         </Label>
         <Input
           id="email"
@@ -99,8 +101,9 @@ export function RegisterForm({ scoreId }: { scoreId?: string }) {
           htmlFor="consent"
           className="text-[0.875rem] font-normal leading-relaxed text-muted-foreground"
         >
-          I agree to receive daily check-in reminders. One email a day at a time I choose, and I
-          can stop them from any of them.
+          {intent === 'sprint'
+            ? 'I agree to receive daily check-in reminders. One email a day at a time I choose, and I can stop them from any of them.'
+            : 'I agree to receive emails about this. You can stop them from any of them.'}
         </Label>
       </div>
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AUTH_INTENTS } from './auth-intent';
 import { Budget, IntensityLevel, Pace, ProofType, ScheduleType, StallReason } from '@prisma/client';
 import { isValidTimeZone } from './time';
 import { EXPERIENCE_LEVELS } from './experience';
@@ -29,6 +30,8 @@ export const registerSchema = z.object({
   }),
   sessionId: z.string().min(8).max(64).optional(),
   scoreId: z.string().uuid().optional(),
+  /// Which product they were trying to enter. See lib/auth-intent.ts.
+  intent: z.enum(AUTH_INTENTS).optional(),
 });
 
 export const commitmentSchema = z

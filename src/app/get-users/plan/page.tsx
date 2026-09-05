@@ -33,7 +33,7 @@ export default async function CampaignPlanPage() {
         <p className="mt-4 max-w-[48ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
           Only so the plan is still here tomorrow. Email, no password, no card.
         </p>
-        <Link href="/register" className="link mt-6 inline-block text-[0.9375rem]">
+        <Link href="/register?intent=get-users" className="link mt-6 inline-block text-[0.9375rem]">
           Get a sign-in link
         </Link>
       </Shell>
