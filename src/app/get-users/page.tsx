@@ -56,7 +56,7 @@ export default async function GetUsersPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-measure px-6 py-16 sm:py-24">
+    <div className="mx-auto w-full max-w-measure px-6 pt-8 pb-16 sm:pt-12 sm:pb-24">
       {/*
         ---- Hero ----
 
@@ -107,13 +107,10 @@ export default async function GetUsersPage({
           people at every stage, which is the page's entire argument, and a
           visitor who does not read it as that is just watching dots.
         */}
-        <div className="hidden sm:block lg:col-span-5 lg:col-start-8">
-          <div className="relative aspect-square w-full max-w-[26rem] lg:max-w-none">
+        <div className="hidden sm:block lg:col-span-6 lg:col-start-7">
+          <div className="relative aspect-[4/4.2] w-full max-w-[34rem] mx-auto lg:max-w-none">
             <FunnelObject className="absolute inset-0 size-full" />
           </div>
-          <p className="mt-2 text-center font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-            Found · Contacted · Replied · Tried it · Paying
-          </p>
         </div>
       </div>
 
