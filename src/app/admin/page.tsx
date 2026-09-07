@@ -159,68 +159,80 @@ export default async function AdminPage({
   const generatedAtStr = String(cleanMetrics?.generatedAt ?? new Date().toISOString()).replace('T', ' ').slice(0, 19);
 
   return (
-    <div className="mx-auto w-full max-w-[76rem] px-6 py-10">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
-        <div>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-emerald-500">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+    <div className="mx-auto w-full max-w-[76rem] px-4 py-6 sm:px-6 sm:py-10">
+      {/* ---- Page header ---- */}
+      <header className="border-b pb-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-emerald-500">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                </span>
+                {liveCount} Live
               </span>
-              {liveCount} Live {liveCount === 1 ? 'Visitor' : 'Visitors'}
-            </span>
-            <span className="font-mono text-[0.6875rem] text-muted-foreground">
-              {uniqueCount.toLocaleString()} Unique Visitors ({RANGE_LABEL[range]})
-            </span>
+              <span className="font-mono text-[0.6875rem] text-muted-foreground">
+                {uniqueCount.toLocaleString()} unique · {RANGE_LABEL[range]}
+              </span>
+            </div>
+            <h1 className="display mt-2 text-[1.75rem] leading-tight sm:text-[2rem]">Instrument panel</h1>
+            <p className="mt-1 text-[0.8125rem] text-muted-foreground">
+              {RANGE_LABEL[range]}. Totals and rates are all time and say so.
+            </p>
           </div>
-          <h1 className="display mt-2 text-[2rem] leading-tight">Instrument panel</h1>
-          <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-            {RANGE_LABEL[range]}. Totals and rates are all time and say so.
-          </p>
-        </div>
 
-        <div className="flex flex-col items-end gap-2">
-          <Suspense fallback={<div className="h-7 w-36 rounded-lg bg-muted/40 animate-pulse" />}>
-            <RangePicker current={range} />
-          </Suspense>
-          <p className="stat text-[0.75rem] tabular-nums text-muted-foreground">
-            {generatedAtStr} UTC
-          </p>
-          <a
-            href="/api/admin/metrics"
-            className="mt-1 inline-block font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted-foreground underline underline-offset-4 hover:text-foreground"
-          >
-            Raw JSON
-          </a>
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <Suspense fallback={<div className="h-7 w-36 rounded-lg bg-muted/40 animate-pulse" />}>
+              <RangePicker current={range} />
+            </Suspense>
+            <p className="stat text-[0.6875rem] tabular-nums text-muted-foreground">
+              {generatedAtStr} UTC
+            </p>
+            <div className="flex items-center gap-3">
+              <a href="/api/admin/metrics" className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                Metrics JSON
+              </a>
+              <a href="/api/admin/users" className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                Users JSON
+              </a>
+            </div>
+          </div>
         </div>
       </header>
 
-      <div className="mt-6">
+      {/* ---- Metrics tabs ---- */}
+      <div className="mt-5">
         <MetricsView metrics={cleanMetrics} />
       </div>
 
-      <section className="surface mt-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+      {/* ---- People ---- */}
+      <section className="surface mt-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
             <span aria-hidden className="h-3 w-px bg-primary" />
             People
+            <span className="ml-1 rounded bg-muted-foreground/15 px-1.5 py-0.5 text-[0.625rem] tabular-nums">
+              {cleanPeople.length}
+            </span>
           </h2>
-          <a
-            href="/api/admin/users"
-            className="text-[0.8125rem] text-muted-foreground underline underline-offset-4 hover:text-foreground"
-          >
-            Raw JSON
-          </a>
         </div>
         <PeopleView people={cleanPeople} />
       </section>
 
-      <section className="surface mt-4 p-5 sm:p-6">
-        <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
-          <span aria-hidden className="h-3 w-px bg-primary" />
-          Review queue
-        </h2>
+      {/* ---- Moderation queue ---- */}
+      <section className="surface mt-4 p-4 sm:p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
+            <span aria-hidden className="h-3 w-px bg-primary" />
+            Review queue
+            {cleanQueue.length > 0 && (
+              <span className="ml-1 rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[0.625rem] tabular-nums text-rose-500">
+                {cleanQueue.length}
+              </span>
+            )}
+          </h2>
+        </div>
         <ModerationQueue items={cleanQueue} />
       </section>
     </div>

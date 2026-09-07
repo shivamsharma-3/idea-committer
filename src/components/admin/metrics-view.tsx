@@ -107,38 +107,38 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
   const totalEventsCount = events?.total ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Navigation Tabs Bar */}
-      <div className="flex items-center gap-2 border-b border-border pb-3">
+      <div className="-mx-1 flex items-center gap-1 overflow-x-auto border-b border-border pb-3 scrollbar-none px-1">
         <button
           type="button"
           onClick={() => setActiveTab('overview')}
           className={cn(
-            'flex items-center gap-2 rounded-lg px-4 py-2 font-mono text-[0.75rem] font-medium transition-all',
+            'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[0.75rem] font-medium transition-all sm:px-4 sm:py-2',
             activeTab === 'overview'
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           )}
         >
-          <LayoutDashboard className="h-4 w-4" />
-          Overview & Funnel
+          <LayoutDashboard className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Overview &amp; </span>Funnel
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('visitors')}
           className={cn(
-            'flex items-center gap-2 rounded-lg px-4 py-2 font-mono text-[0.75rem] font-medium transition-all relative',
+            'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[0.75rem] font-medium transition-all sm:px-4 sm:py-2',
             activeTab === 'visitors'
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           )}
         >
-          <Users className="h-4 w-4" />
-          Visitor Analytics
+          <Users className="h-3.5 w-3.5" />
+          Visitors
           {liveVisitorsCount > 0 && (
-            <span className="ml-1 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[0.625rem] text-white">
-              {liveVisitorsCount} Live
+            <span className="inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[0.625rem] text-white">
+              {liveVisitorsCount}
             </span>
           )}
         </button>
@@ -147,15 +147,15 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           type="button"
           onClick={() => setActiveTab('events')}
           className={cn(
-            'flex items-center gap-2 rounded-lg px-4 py-2 font-mono text-[0.75rem] font-medium transition-all',
+            'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[0.75rem] font-medium transition-all sm:px-4 sm:py-2',
             activeTab === 'events'
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           )}
         >
-          <Activity className="h-4 w-4" />
-          Event Stream
-          <span className="ml-1 rounded bg-muted-foreground/20 px-1.5 py-0.5 font-mono text-[0.625rem]">
+          <Activity className="h-3.5 w-3.5" />
+          Events
+          <span className="rounded bg-muted-foreground/20 px-1.5 py-0.5 font-mono text-[0.625rem]">
             {totalEventsCount}
           </span>
         </button>
@@ -211,7 +211,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           filtering a stock by a date range produces a number that looks like
           the metric and is not.
         */}
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           <Trend
             label="Page views"
             series={series.views}

@@ -3,14 +3,7 @@ import type { PersonRow } from '@/lib/admin';
 
 /**
  * Everyone who signed up, and where they got to.
- *
- * Counts and statuses only. There is no column here for what anybody wrote,
- * and there should not be - running the beta does not require reading
- * somebody's check-ins, and the two paths that do surface them (moderation and
- * the safety protocol) exist for a reason this page does not share.
- *
- * The email is shown because it is the only handle you have on a person when
- * you need to talk to them, which at this size is the entire point.
+ * Cards on mobile, table on sm+. Counts and statuses only.
  */
 
 function ago(input: Date | string | null | undefined): string {
@@ -24,7 +17,6 @@ function ago(input: Date | string | null | undefined): string {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-/** Status as a word, in the product's own vocabulary rather than the enum's. */
 const STATUS_LABEL: Record<string, string> = {
   SETUP: 'setting up',
   ACTIVE: 'running',
@@ -35,94 +27,162 @@ const STATUS_LABEL: Record<string, string> = {
   QUIT: 'quit',
 };
 
+const STATUS_COLOR: Record<string, string> = {
+  ACTIVE: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  COMPLETED: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+  PAUSED: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  FAILED: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+  QUIT: 'bg-rose-500/10 text-rose-500',
+  SETUP: 'bg-secondary text-muted-foreground',
+  INCOMPLETE: 'bg-secondary text-muted-foreground',
+};
+
+function SprintProgress({ done, total }: { done: number; total: number }) {
+  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 w-20 flex-shrink-0 rounded-full bg-secondary overflow-hidden">
+        <div
+          className="h-full rounded-full bg-primary transition-all"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="stat shrink-0 font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
+        {pct}%
+      </span>
+    </div>
+  );
+}
+
 export function PeopleView({ people }: { people: PersonRow[] }) {
   if (people.length === 0) {
     return (
-      <p className="mt-4 text-[0.9375rem] text-muted-foreground">
-        Nobody has signed up yet. When somebody does, they appear here with whatever their
-        sprint is doing.
-      </p>
+      <div className="mt-4 rounded-lg border border-dashed py-10 text-center">
+        <p className="text-[0.9375rem] font-medium text-muted-foreground">No sign-ups yet.</p>
+        <p className="mt-1 text-[0.8125rem] text-muted-foreground">
+          When someone registers, they appear here with their sprint status.
+        </p>
+      </div>
     );
   }
 
   return (
-    <div className="mt-4 overflow-x-auto">
-      <table className="w-full min-w-[46rem] border-collapse text-[0.875rem]">
-        <thead>
-          <tr className="border-b text-left">
-            {['Email', 'Joined', 'Last seen', 'Sprint', 'Progress', 'Lifetime'].map((head) => (
-              <th
-                key={head}
-                className="py-2.5 pr-4 text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-muted-foreground"
-              >
-                {head}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {people.map((person) => {
-            const sprint = person?.current;
-            const statusLabel = sprint?.status
-              ? (STATUS_LABEL[sprint.status] ?? String(sprint.status).toLowerCase())
-              : 'unknown';
-            const intensityLabel = sprint?.intensityLevel
-              ? String(sprint.intensityLevel).toLowerCase()
-              : '';
-
-            return (
-              <tr key={person.id} className="border-b border-border/60 align-top">
-                <td className="py-3 pr-4">
-                  <span className="break-all">{person.email || 'Unknown user'}</span>
-                  {person.bannedAt && (
-                    <span className="ml-2 rounded-full bg-muted px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
-                      banned
-                    </span>
+    <>
+      {/* Mobile card list */}
+      <ul className="mt-4 space-y-3 sm:hidden">
+        {people.map((person) => {
+          const sprint = person?.current;
+          const status = sprint?.status ?? null;
+          const statusLabel = status ? (STATUS_LABEL[status] ?? String(status).toLowerCase()) : null;
+          const statusColor = status ? (STATUS_COLOR[status] ?? 'bg-secondary text-muted-foreground') : null;
+          const done = sprint?.done ?? 0;
+          const total = sprint?.totalDuration ?? 0;
+          return (
+            <li key={person.id} className="rounded-xl border border-border bg-card p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[0.875rem] font-medium">{person.email || 'Unknown'}</p>
+                  <p className="mt-0.5 font-mono text-[0.6875rem] text-muted-foreground">
+                    Joined {ago(person.createdAt)} · last seen {ago(person.lastActiveAt)}
+                  </p>
+                </div>
+                {person.bannedAt && (
+                  <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 font-mono text-[0.625rem] uppercase text-rose-500">banned</span>
+                )}
+              </div>
+              {sprint ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {statusLabel && statusColor && (
+                      <span className={`rounded-full px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] ${statusColor}`}>{statusLabel}</span>
+                    )}
+                    {sprint.intensityLevel && (
+                      <span className="font-mono text-[0.6875rem] uppercase text-muted-foreground">{String(sprint.intensityLevel).toLowerCase()}</span>
+                    )}
+                  </div>
+                  {total > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="font-mono text-[0.6875rem] text-muted-foreground">
+                        Day {sprint.currentDay ?? 1}/{total} · {done} done{(sprint.missed ?? 0) > 0 && ` · ${sprint.missed} missed`}
+                      </p>
+                      <SprintProgress done={done} total={total} />
+                    </div>
                   )}
-                </td>
-                <td className="py-3 pr-4 text-muted-foreground">{ago(person.createdAt)}</td>
-                <td className="py-3 pr-4 text-muted-foreground">{ago(person.lastActiveAt)}</td>
+                </div>
+              ) : (
+                <p className="text-[0.8125rem] text-muted-foreground">Never started a sprint</p>
+              )}
+              <p className="font-mono text-[0.6875rem] text-muted-foreground border-t border-border/40 pt-2">
+                {person.sprintCount ?? 0} sprint{(person.sprintCount ?? 0) !== 1 ? 's' : ''} started{(person.finished ?? 0) > 0 && ` · ${person.finished} finished`}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
 
-                <td className="py-3 pr-4">
-                  {sprint ? (
-                    <>
-                      <span>{statusLabel}</span>
-                      {intensityLabel && (
-                        <span className="ml-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
-                          {intensityLabel}
-                        </span>
+      {/* Desktop table */}
+      <div className="mt-4 hidden overflow-x-auto sm:block">
+        <table className="w-full border-collapse text-[0.875rem]">
+          <thead>
+            <tr className="border-b">
+              {['Email', 'Joined', 'Last seen', 'Sprint status', 'Progress', 'All time'].map((h) => (
+                <th key={h} className="pb-2.5 pr-5 text-left font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((person) => {
+              const sprint = person?.current;
+              const status = sprint?.status ?? null;
+              const statusLabel = status ? (STATUS_LABEL[status] ?? String(status).toLowerCase()) : null;
+              const statusColor = status ? (STATUS_COLOR[status] ?? 'bg-secondary text-muted-foreground') : null;
+              const done = sprint?.done ?? 0;
+              const total = sprint?.totalDuration ?? 0;
+              return (
+                <tr key={person.id} className="border-b border-border/50 align-top hover:bg-muted/20 transition-colors">
+                  <td className="py-3 pr-5">
+                    <div className="flex items-center gap-2">
+                      <span className="break-all">{person.email || 'Unknown user'}</span>
+                      {person.bannedAt && (
+                        <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 font-mono text-[0.625rem] uppercase text-rose-500">banned</span>
                       )}
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">never started</span>
-                  )}
-                </td>
-
-                <td className="py-3 pr-4 font-mono text-[0.8125rem] tabular-nums">
-                  {sprint && (sprint.totalDuration ?? 0) > 0 ? (
-                    <>
-                      <span>
-                        day {sprint.currentDay ?? 1}/{sprint.totalDuration}
-                      </span>
-                      <span className="ml-2 text-muted-foreground">
-                        {sprint.done ?? 0} done
-                        {(sprint.missed ?? 0) > 0 && ` · ${sprint.missed} missed`}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
-                </td>
-
-                <td className="py-3 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
-                  {person.sprintCount ?? 0} started
-                  {(person.finished ?? 0) > 0 && ` · ${person.finished} finished`}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                    </div>
+                  </td>
+                  <td className="py-3 pr-5 text-muted-foreground">{ago(person.createdAt)}</td>
+                  <td className="py-3 pr-5 text-muted-foreground">{ago(person.lastActiveAt)}</td>
+                  <td className="py-3 pr-5">
+                    {sprint && statusLabel && statusColor ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`rounded-full px-2 py-0.5 font-mono text-[0.6875rem] uppercase tracking-[0.06em] ${statusColor}`}>{statusLabel}</span>
+                        {sprint.intensityLevel && (
+                          <span className="font-mono text-[0.6875rem] uppercase text-muted-foreground">{String(sprint.intensityLevel).toLowerCase()}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="py-3 pr-5">
+                    {sprint && total > 0 ? (
+                      <div className="space-y-1">
+                        <p className="font-mono text-[0.6875rem] text-muted-foreground">
+                          Day {sprint.currentDay ?? 1}/{total}{done > 0 && ` · ${done} done`}{(sprint.missed ?? 0) > 0 && ` · ${sprint.missed} missed`}
+                        </p>
+                        <SprintProgress done={done} total={total} />
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="py-3 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
+                    {person.sprintCount ?? 0} started{(person.finished ?? 0) > 0 && ` · ${person.finished} finished`}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
