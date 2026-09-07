@@ -104,7 +104,15 @@ export default async function CampaignDashboardPage() {
 
   return (
     <Shell>
-      <p className="eyebrow">This week</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="eyebrow">This week</p>
+        <Link
+          href="/get-users?start=1"
+          className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+        >
+          Start new campaign →
+        </Link>
+      </div>
       <h1 className="display mt-5 max-w-[20ch] text-balance text-[clamp(1.75rem,5vw,2.75rem)] leading-tight">
         {verdict.headline}
       </h1>

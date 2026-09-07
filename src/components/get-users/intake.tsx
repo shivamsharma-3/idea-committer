@@ -55,7 +55,14 @@ type Answers = {
 
 const STEPS = ['What', 'Who', 'Problem', 'Instead', 'Price', 'Stage', 'First ten'] as const;
 
-export function Intake() {
+export interface ActiveCampaignInfo {
+  id: string;
+  product: string;
+  audience: string;
+  firstGoal: string | null;
+}
+
+export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo | null }) {
   const [step, setStep] = React.useState(0);
   const [a, setA] = React.useState<Answers>({
     product: '',
@@ -110,7 +117,7 @@ export function Intake() {
           stage: a.stage,
           userCount: Number(a.userCount) || 0,
           idealUsers: a.idealUsers.trim(),
-          archiveExisting: opts?.archiveExisting ?? false,
+          archiveExisting: opts?.archiveExisting ?? !!activeCampaign,
         }),
       });
       const body = await response.json().catch(() => null);
@@ -186,6 +193,36 @@ export function Intake() {
       <div className="mt-8">
         {step === 0 && (
           <section>
+            {activeCampaign && (
+              <div className="mb-8 rounded-lg border border-primary/30 bg-primary/5 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="font-mono text-[0.625rem] font-semibold uppercase tracking-wider text-primary">
+                      Active Campaign Open
+                    </p>
+                    <p className="display-lower mt-1 text-[1rem] sm:text-[1.125rem]">
+                      {activeCampaign.firstGoal || activeCampaign.product}
+                    </p>
+                    <p className="text-[0.8125rem] text-muted-foreground mt-0.5">
+                      Target: {activeCampaign.audience}
+                    </p>
+                  </div>
+                  <Link
+                    href="/get-users/dashboard"
+                    className="cta block-ink inline-flex items-center gap-3 px-4 py-2 text-[0.8125rem]"
+                  >
+                    <span className="cta-fill" aria-hidden />
+                    <span className="font-mono uppercase tracking-wider" data-label>
+                      View Dashboard
+                    </span>
+                    <ArrowRight className="size-3.5" data-arrow />
+                  </Link>
+                </div>
+                <p className="mt-3 border-t border-primary/15 pt-2.5 text-[0.75rem] text-muted-foreground">
+                  Or complete this intake below to archive your active campaign and start a new one.
+                </p>
+              </div>
+            )}
             {heading('What did you build?', 'Plainly. What it is and what it does, not how it is positioned.')}
             <Textarea
               value={a.product}
