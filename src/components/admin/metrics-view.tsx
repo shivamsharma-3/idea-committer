@@ -187,7 +187,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       <section>
         <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
           <span aria-hidden className="h-3 w-px bg-primary" />
-          {RANGE_LABEL[range]}
+          {RANGE_LABEL[range as keyof typeof RANGE_LABEL] ?? range}
         </h2>
 
         {/*
@@ -230,7 +230,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           <Trend
             label="Deliverables proved"
             series={series.deliverables}
-            total={series.deliverables.reduce((sum, d) => sum + d.value, 0)}
+            total={series.deliverables.reduce((sum: number, d: { value: number }) => sum + d.value, 0)}
             range={range}
             grain={series.grain}
           />
@@ -273,7 +273,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
                 Where they came from
               </p>
               <ul className="mt-2.5 space-y-1.5">
-                {acquisition.topSources.map((row) => (
+                {acquisition.topSources.map((row: { name: string; count: number }) => (
                   <li
                     key={row.name}
                     className="flex items-baseline justify-between gap-4 text-[0.875rem]"
@@ -291,7 +291,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
                 Most viewed
               </p>
               <ul className="mt-2.5 space-y-1.5">
-                {acquisition.topPages.map((row) => (
+                {acquisition.topPages.map((row: { name: string; count: number }) => (
                   <li
                     key={row.name}
                     className="flex items-baseline justify-between gap-4 text-[0.875rem]"

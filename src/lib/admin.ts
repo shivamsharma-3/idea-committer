@@ -58,10 +58,63 @@ export async function isAdmin(): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
-// PART 10 metrics
-// ---------------------------------------------------------------------------
-
-export type Metrics = Awaited<ReturnType<typeof computeMetrics>>;
+export type Metrics = {
+  generatedAt: Date;
+  range: Range;
+  acquisition: Awaited<ReturnType<typeof loadAcquisition>>;
+  series: Awaited<ReturnType<typeof loadSeries>>;
+  events: Awaited<ReturnType<typeof loadEvents>>;
+  visitors: VisitorAnalytics;
+  northStar: {
+    completionRate: number | null;
+    sprintsFinished: number;
+    sprintsLaunched: number;
+    shipped: number;
+    outcomeRate: number | null;
+    verifiedShare: number | null;
+  };
+  funnel: {
+    ideasScored: number;
+    scoresConverted: number;
+    l1ToL2: number | null;
+    usersTotal: number;
+    sprintsCreated: number;
+    setupCompletion: number | null;
+  };
+  engagement: {
+    tasksTotal: number;
+    tasksCompleted: number;
+    tasksMissed: number;
+    completionRate: number | null;
+    skipsGranted: number;
+    stuckDays: number;
+    sprintsPaused: number;
+    sprintsQuit: number;
+    sprintsFailed: number;
+    sprintsIncomplete: number;
+  };
+  quality: {
+    proofApproved: number;
+    proofRejected: number;
+    approvalRate: number | null;
+    flaggedPending: number;
+    safetyOpen: number;
+  };
+  retention: {
+    repeatSprinters: number;
+    repeatRate: number | null;
+    activeLast90Days: number;
+    retention90: number | null;
+  };
+  intensity: Record<IntensityLevel, number>;
+  smokeTest: {
+    total: number;
+    counts: { YES: number; MAYBE: number; NO: number };
+    yesRate: number | null;
+    correlation: number | null;
+    decision: L3Decision;
+  };
+};
 
 /** Only COMPLETED counts as finished in v2.1. INCOMPLETE is its own outcome. */
 const FINISHED: SprintStatus[] = [SprintStatus.COMPLETED];
@@ -71,194 +124,292 @@ function rate(numerator: number, denominator: number): number | null {
   return numerator / denominator;
 }
 
-export async function computeMetrics(range: Range = '7d') {
-  const [funnel, acquisition, series, events, visitors] = await Promise.all([
-    loadFunnel(),
-    loadAcquisition(range),
-    loadSeries(range),
-    loadEvents(range),
-    loadVisitorAnalytics(range),
-  ]);
+export function getDefaultMetrics(range: Range = '7d'): Metrics {
   const now = new Date();
-  const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
-
-  const [
-    ideasScored,
-    scoresConverted,
-    usersTotal,
-    sprintsCreated,
-    sprintsLaunched,
-    sprintsFinished,
-    sprintsPaused,
-    sprintsQuit,
-    sprintsFailed,
-    sprintsIncomplete,
-    tasksCompleted,
-    tasksMissed,
-    tasksTotal,
-    skipsGranted,
-    stuckDays,
-    smokeTests,
-    ratings,
-    activeRecently,
-    flaggedPending,
-    safetyOpen,
-  ] = await Promise.all([
-    prisma.l1Score.count(),
-    prisma.l1Score.count({ where: { convertedToSprint: true } }),
-    prisma.user.count(),
-    prisma.sprint.count(),
-    prisma.sprint.count({ where: { status: { not: SprintStatus.SETUP } } }),
-    prisma.sprint.count({ where: { status: { in: FINISHED } } }),
-    prisma.sprint.count({ where: { status: SprintStatus.PAUSED } }),
-    prisma.sprint.count({ where: { status: SprintStatus.QUIT } }),
-    prisma.sprint.count({ where: { status: SprintStatus.FAILED } }),
-    prisma.sprint.count({ where: { status: SprintStatus.INCOMPLETE } }),
-    prisma.executionTask.count({ where: { status: TaskStatus.COMPLETED } }),
-    prisma.executionTask.count({ where: { status: TaskStatus.MISSED } }),
-    prisma.executionTask.count({ where: { status: { not: TaskStatus.LOCKED } } }),
-    prisma.skipRequest.count({ where: { decision: SkipDecision.APPROVED } }),
-    prisma.stuckDay.count(),
-    prisma.smokeTestResponse.findMany({
-      select: {
-        answer: true,
-        tasksCompleted: true,
-        tasksMissed: true,
-        finalStatus: true,
-        intensityLevel: true,
-        l1TotalScore: true,
-      },
-    }),
-    prisma.proofSubmission.groupBy({ by: ['verdict'], _count: true }),
-    prisma.user.count({ where: { lastActiveAt: { gte: ninetyDaysAgo } } }),
-    prisma.moderationFlag.count({ where: { state: ModerationState.PENDING } }),
-    prisma.safetyIncident.count({ where: { resolvedAt: null } }),
-  ]);
-
-  // Repeat sprints: users with more than one launched sprint.
-  const repeatRows = await prisma.sprint.groupBy({
-    by: ['userId'],
-    where: { status: { not: SprintStatus.SETUP } },
-    _count: { _all: true },
-  });
-  const repeatSprinters = repeatRows.filter((r) => r._count._all > 1).length;
-
-  // ---- Intensity split -----------------------------------------------------
-  const intensityRows = await prisma.sprint.groupBy({
-    by: ['intensityLevel'],
-    where: { status: { not: SprintStatus.SETUP } },
-    _count: true,
-  });
-  const intensity = Object.fromEntries(
-    Object.values(IntensityLevel).map((level) => [
-      level,
-      intensityRows.find((r) => r.intensityLevel === level)?._count ?? 0,
-    ]),
-  ) as Record<IntensityLevel, number>;
-
-  // ---- Smoke test ----------------------------------------------------------
-  const smokeCounts = {
-    YES: smokeTests.filter((s) => s.answer === SmokeTestAnswer.YES).length,
-    MAYBE: smokeTests.filter((s) => s.answer === SmokeTestAnswer.MAYBE).length,
-    NO: smokeTests.filter((s) => s.answer === SmokeTestAnswer.NO).length,
-  };
-  const smokeTotal = smokeTests.length;
-  const yesRate = rate(smokeCounts.YES, smokeTotal);
-
-  /**
-   * The correlation the spec actually asks for: does saying "yes" track with
-   * having behaved like someone who finishes? Point-biserial between
-   * answer=YES and that sprint's check-in response rate.
-   */
-  const pairs = smokeTests.map((s) => {
-    const total = s.tasksCompleted + s.tasksMissed;
-    return {
-      yes: s.answer === SmokeTestAnswer.YES ? 1 : 0,
-      responseRate: total > 0 ? s.tasksCompleted / total : 0,
-    };
-  });
-  const correlation = pearson(
-    pairs.map((p) => p.yes),
-    pairs.map((p) => p.responseRate),
-  );
-
-  const decision = decideL3({ yesRate, correlation, sampleSize: smokeTotal });
-
-  const approved = ratings.find((r) => r.verdict === ProofVerdict.APPROVED)?._count ?? 0;
-  const rejected = ratings
-    .filter((r) => r.verdict && r.verdict !== ProofVerdict.APPROVED)
-    .reduce((sum, r) => sum + r._count, 0);
-
   return {
     generatedAt: now,
     range,
-    acquisition,
-    series,
-    events,
+    acquisition: {
+      views: 0,
+      topSources: [],
+      topPages: [],
+      scored: 0,
+      newUsers: 0,
+      newSprints: 0,
+      registered: 0,
+      launched: 0,
+      viewToScore: null,
+      scoreToSignup: null,
+      signupToLaunch: null,
+    },
+    series: {
+      views: [],
+      signups: [],
+      sprints: [],
+      deliverables: [],
+      events: [],
+      grain: 'day',
+    },
+    events: {
+      total: 0,
+      byName: [],
+      stream: [],
+    },
     northStar: {
-      /*
-       * Launched sprints that were actually COMPLETED - not "reached a
-       * completion state", which is what the comment here used to say and
-       * would have quietly counted quits as a success had FINISHED ever
-       * grown a second member.
-       */
-      completionRate: rate(sprintsFinished, sprintsLaunched),
-      sprintsFinished,
-      sprintsLaunched,
-      /*
-       * The number behind the number. A completed sprint is not the same as a
-       * thing that exists: somebody can finish every day and end with nothing
-       * a stranger could open. This is ideas in, things that exist out, and it
-       * is the only ratio worth optimising.
-       */
-      shipped: funnel.shipped,
-      outcomeRate: funnel.outcomeRate,
-      /* How much proof a program settled without a model being asked. */
-      verifiedShare: funnel.verifiedShare,
+      completionRate: null,
+      sprintsFinished: 0,
+      sprintsLaunched: 0,
+      shipped: 0,
+      outcomeRate: null,
+      verifiedShare: null,
     },
     funnel: {
-      ideasScored,
-      scoresConverted,
-      l1ToL2: rate(scoresConverted, ideasScored),
-      usersTotal,
-      sprintsCreated,
-      setupCompletion: rate(sprintsLaunched, sprintsCreated),
+      ideasScored: 0,
+      scoresConverted: 0,
+      l1ToL2: null,
+      usersTotal: 0,
+      sprintsCreated: 0,
+      setupCompletion: null,
     },
     engagement: {
-      tasksTotal,
-      tasksCompleted,
-      tasksMissed,
-      completionRate: rate(tasksCompleted, tasksCompleted + tasksMissed),
-      skipsGranted,
-      stuckDays,
+      tasksTotal: 0,
+      tasksCompleted: 0,
+      tasksMissed: 0,
+      completionRate: null,
+      skipsGranted: 0,
+      stuckDays: 0,
+      sprintsPaused: 0,
+      sprintsQuit: 0,
+      sprintsFailed: 0,
+      sprintsIncomplete: 0,
+    },
+    quality: {
+      proofApproved: 0,
+      proofRejected: 0,
+      approvalRate: null,
+      flaggedPending: 0,
+      safetyOpen: 0,
+    },
+    retention: {
+      repeatSprinters: 0,
+      repeatRate: null,
+      activeLast90Days: 0,
+      retention90: null,
+    },
+    intensity: {
+      PRIVATE: 0,
+      COHORT: 0,
+      ACCOUNTABLE: 0,
+      PUBLIC: 0,
+    },
+    smokeTest: {
+      total: 0,
+      counts: { YES: 0, MAYBE: 0, NO: 0 },
+      yesRate: null,
+      correlation: null,
+      decision: {
+        verdict: 'NOT_ENOUGH_DATA',
+        headline: 'Not enough responses yet',
+        detail: '0 smoke-test responses.',
+      },
+    },
+    visitors: {
+      liveVisitors: 0,
+      totalUniqueVisitors: 0,
+      totalVisits: 0,
+      locationBreakdown: [],
+      deviceBreakdown: [],
+      browserBreakdown: [],
+      osBreakdown: [],
+    },
+  };
+}
+
+export async function computeMetrics(range: Range = '7d') {
+  try {
+    const [funnel, acquisition, series, events, visitors] = await Promise.all([
+      loadFunnel(),
+      loadAcquisition(range),
+      loadSeries(range),
+      loadEvents(range),
+      loadVisitorAnalytics(range),
+    ]);
+    const now = new Date();
+    const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
+
+    const [
+      ideasScored,
+      scoresConverted,
+      usersTotal,
+      sprintsCreated,
+      sprintsLaunched,
+      sprintsFinished,
       sprintsPaused,
       sprintsQuit,
       sprintsFailed,
       sprintsIncomplete,
-    },
-    quality: {
-      proofApproved: approved,
-      proofRejected: rejected,
-      approvalRate: rate(approved, approved + rejected),
+      tasksCompleted,
+      tasksMissed,
+      tasksTotal,
+      skipsGranted,
+      stuckDays,
+      smokeTests,
+      ratings,
+      activeRecently,
       flaggedPending,
       safetyOpen,
-    },
-    retention: {
-      repeatSprinters,
-      repeatRate: rate(repeatSprinters, usersTotal),
-      activeLast90Days: activeRecently,
-      retention90: rate(activeRecently, usersTotal),
-    },
-    intensity,
-    smokeTest: {
-      total: smokeTotal,
-      counts: smokeCounts,
-      yesRate,
-      correlation,
-      decision,
-    },
-    visitors,
-  };
+    ] = await Promise.all([
+      prisma.l1Score.count().catch(() => 0),
+      prisma.l1Score.count({ where: { convertedToSprint: true } }).catch(() => 0),
+      prisma.user.count().catch(() => 0),
+      prisma.sprint.count().catch(() => 0),
+      prisma.sprint.count({ where: { status: { not: SprintStatus.SETUP } } }).catch(() => 0),
+      prisma.sprint.count({ where: { status: { in: FINISHED } } }).catch(() => 0),
+      prisma.sprint.count({ where: { status: SprintStatus.PAUSED } }).catch(() => 0),
+      prisma.sprint.count({ where: { status: SprintStatus.QUIT } }).catch(() => 0),
+      prisma.sprint.count({ where: { status: SprintStatus.FAILED } }).catch(() => 0),
+      prisma.sprint.count({ where: { status: SprintStatus.INCOMPLETE } }).catch(() => 0),
+      prisma.executionTask.count({ where: { status: TaskStatus.COMPLETED } }).catch(() => 0),
+      prisma.executionTask.count({ where: { status: TaskStatus.MISSED } }).catch(() => 0),
+      prisma.executionTask.count({ where: { status: { not: TaskStatus.LOCKED } } }).catch(() => 0),
+      prisma.skipRequest.count({ where: { decision: SkipDecision.APPROVED } }).catch(() => 0),
+      prisma.stuckDay.count().catch(() => 0),
+      prisma.smokeTestResponse.findMany({
+        select: {
+          answer: true,
+          tasksCompleted: true,
+          tasksMissed: true,
+          finalStatus: true,
+          intensityLevel: true,
+          l1TotalScore: true,
+        },
+      }).catch(() => []),
+      prisma.proofSubmission.groupBy({ by: ['verdict'], _count: { _all: true } }).catch(() => []),
+      prisma.user.count({ where: { lastActiveAt: { gte: ninetyDaysAgo } } }).catch(() => 0),
+      prisma.moderationFlag.count({ where: { state: ModerationState.PENDING } }).catch(() => 0),
+      prisma.safetyIncident.count({ where: { resolvedAt: null } }).catch(() => 0),
+    ]);
+
+    // Repeat sprints: users with more than one launched sprint.
+    const repeatRows = await prisma.sprint.groupBy({
+      by: ['userId'],
+      where: { status: { not: SprintStatus.SETUP } },
+      _count: { _all: true },
+    }).catch(() => []);
+    const repeatSprinters = repeatRows.filter((r) => (r._count?._all ?? 0) > 1).length;
+
+    // ---- Intensity split -----------------------------------------------------
+    const intensityRows = await prisma.sprint.groupBy({
+      by: ['intensityLevel'],
+      where: { status: { not: SprintStatus.SETUP } },
+      _count: { _all: true },
+    }).catch(() => []);
+
+    const extractCount = (c: unknown): number => {
+      if (typeof c === 'number') return c;
+      if (c && typeof c === 'object') {
+        const val = (c as Record<string, unknown>)._all ?? (c as Record<string, unknown>).verdict ?? 0;
+        if (typeof val === 'number') return val;
+      }
+      return 0;
+    };
+
+    const intensity = Object.fromEntries(
+      Object.values(IntensityLevel).map((level) => [
+        level,
+        extractCount(intensityRows.find((r) => r.intensityLevel === level)?._count),
+      ]),
+    ) as Record<IntensityLevel, number>;
+
+    // ---- Smoke test ----------------------------------------------------------
+    const smokeCounts = {
+      YES: smokeTests.filter((s) => s.answer === SmokeTestAnswer.YES).length,
+      MAYBE: smokeTests.filter((s) => s.answer === SmokeTestAnswer.MAYBE).length,
+      NO: smokeTests.filter((s) => s.answer === SmokeTestAnswer.NO).length,
+    };
+    const smokeTotal = smokeTests.length;
+    const yesRate = rate(smokeCounts.YES, smokeTotal);
+
+    const pairs = smokeTests.map((s) => {
+      const total = s.tasksCompleted + s.tasksMissed;
+      return {
+        yes: s.answer === SmokeTestAnswer.YES ? 1 : 0,
+        responseRate: total > 0 ? s.tasksCompleted / total : 0,
+      };
+    });
+    const correlation = pearson(
+      pairs.map((p) => p.yes),
+      pairs.map((p) => p.responseRate),
+    );
+
+    const decision = decideL3({ yesRate, correlation, sampleSize: smokeTotal });
+
+    const approved = extractCount(ratings.find((r) => r.verdict === ProofVerdict.APPROVED)?._count);
+    const rejected = ratings
+      .filter((r) => r.verdict && r.verdict !== ProofVerdict.APPROVED)
+      .reduce((sum, r) => sum + extractCount(r._count), 0);
+
+    return {
+      generatedAt: now,
+      range,
+      acquisition,
+      series,
+      events,
+      northStar: {
+        completionRate: rate(sprintsFinished, sprintsLaunched),
+        sprintsFinished,
+        sprintsLaunched,
+        shipped: funnel.shipped,
+        outcomeRate: funnel.outcomeRate,
+        verifiedShare: funnel.verifiedShare,
+      },
+      funnel: {
+        ideasScored,
+        scoresConverted,
+        l1ToL2: rate(scoresConverted, ideasScored),
+        usersTotal,
+        sprintsCreated,
+        setupCompletion: rate(sprintsLaunched, sprintsCreated),
+      },
+      engagement: {
+        tasksTotal,
+        tasksCompleted,
+        tasksMissed,
+        completionRate: rate(tasksCompleted, tasksCompleted + tasksMissed),
+        skipsGranted,
+        stuckDays,
+        sprintsPaused,
+        sprintsQuit,
+        sprintsFailed,
+        sprintsIncomplete,
+      },
+      quality: {
+        proofApproved: approved,
+        proofRejected: rejected,
+        approvalRate: rate(approved, approved + rejected),
+        flaggedPending,
+        safetyOpen,
+      },
+      retention: {
+        repeatSprinters,
+        repeatRate: rate(repeatSprinters, usersTotal),
+        activeLast90Days: activeRecently,
+        retention90: rate(activeRecently, usersTotal),
+      },
+      intensity,
+      smokeTest: {
+        total: smokeTotal,
+        counts: smokeCounts,
+        yesRate,
+        correlation,
+        decision,
+      },
+      visitors,
+    };
+  } catch (err) {
+    console.error('Failed to compute metrics:', err);
+    return getDefaultMetrics(range);
+  }
 }
 
 /**

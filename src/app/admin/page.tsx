@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ModerationState } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { computeMetrics, isAdmin, loadPeople } from '@/lib/admin';
+import { computeMetrics, getDefaultMetrics, isAdmin, loadPeople } from '@/lib/admin';
 import { env } from '@/lib/env';
 import { AdminLogin } from '@/components/admin/admin-login';
 import { MetricsView } from '@/components/admin/metrics-view';
@@ -115,7 +115,7 @@ export default async function AdminPage({
     );
   }
 
-  let metrics;
+  let metrics = getDefaultMetrics(range);
   let queue: QueueItem[] = [];
   let roster: Awaited<ReturnType<typeof loadPeople>> = { people: [], nextCursor: null };
 
@@ -130,7 +130,6 @@ export default async function AdminPage({
     roster = results[2];
   } catch (err) {
     console.error('Failed to load admin data:', err);
-    metrics = await computeMetrics(range);
   }
 
   return (
