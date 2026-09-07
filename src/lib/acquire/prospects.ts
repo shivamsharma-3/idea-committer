@@ -99,9 +99,9 @@ export const STAGE_LABEL: Record<ProspectStage, string> = {
   FOUND: 'Found',
   CONTACTED: 'Contacted',
   REPLIED: 'Replied',
-  CONVERSATION: 'In conversation',
-  TRIAL: 'Tried it',
-  ACTIVE: 'Came back',
+  CONVERSATION: 'Conversation',
+  TRIAL: 'Demo booked',
+  ACTIVE: 'Tried it',
   PAYING: 'Paying',
   DEAD: 'Not happening',
 };

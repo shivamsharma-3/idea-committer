@@ -85,15 +85,15 @@ export const PLAYBOOKS: Record<ChannelId, Playbook> = {
     premise:
       'The only channel that works without the buyer being anywhere in particular. If you can name the companies, you can reach them.',
     banRule:
-      'Volume from a new domain gets you into spam permanently, and it damages the domain your product runs on. Send from a separate domain, never your main one. Under CAN-SPAM and GDPR you need a real physical address and a working unsubscribe, and in the EU you need a lawful basis for contacting a person at all.',
+      "Don't mass-email. Research each practice and send a small number of personalized emails from a proper outreach domain.",
     firstMoves: [
-      'Build a list of 20 companies where you can name the specific person and the specific reason.',
-      'Write one email, and make the first line about them - something they published, shipped or said. If you cannot write that line, they do not belong on the list.',
-      'Send 5 a day by hand. Not 200 through a tool.',
+      'Find 20 independent dental practices with 1–5 providers and identify the owner, office manager or billing manager.',
+      'Write one email, and make the first line about them - something specific about their clinic, providers, or publicly listed billing process. If you cannot write that line, they do not belong on the list.',
+      'Send 4–5 a day by hand. Never blast 200 through an automated sequencing tool.',
     ],
-    goodWeek: '20 companies researched, 25 emails sent by hand, 3 replies.',
+    goodWeek: '20 targets researched, 20 personalized emails sent, 3–5 replies, 1–2 discovery calls booked.',
     commonFailure:
-      'Buying a list of 5,000 addresses, sending a templated sequence, getting a 0.2% reply rate and a burnt domain.',
+      'Buying a list of 5,000 addresses, sending a generic templated sequence, getting a 0.2% reply rate and a burnt domain.',
     wrongWhen:
       'You sell to consumers. Cold email to individuals is both ineffective and, in most of Europe, unlawful.',
   },

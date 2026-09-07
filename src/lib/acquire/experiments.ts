@@ -20,7 +20,7 @@ export type Suggestion = {
 };
 
 /** Below this many attempts, a rate is anecdote. Same floor the funnel uses. */
-export const MIN_SAMPLE = 8;
+export const MIN_SAMPLE = 20;
 
 /**
  * What to test next, given where people are dropping out.
@@ -48,7 +48,7 @@ export function suggestExperiment(
 
     case 'replied':
       return {
-        hypothesis: `If I open every message with the person's own words instead of describing the product, more than 1 in 5 will reply.`,
+        hypothesis: `If I open every message with their specific clinic, role, or words instead of describing the product, more than 1 in 5 will reply.`,
         metric: 'Replies out of 20 messages sent',
         target: 4,
         because:
@@ -58,31 +58,31 @@ export function suggestExperiment(
     case 'conversations':
       return {
         hypothesis:
-          'If I reply with one question instead of a pitch, at least half of the people who answer will keep talking.',
+          'If I reply with one specific question about their current workflow instead of a pitch, at least half of the people who answer will keep talking.',
         metric: 'Second exchanges out of 10 replies',
         target: 5,
         because:
-          'People answer once and stop. Something in the second message is closing the conversation - usually a link, a demo offer, or a paragraph.',
+          'People answer once and stop. Something in the second message is closing the conversation - usually a link, a generic pitch, or a wall of text.',
       };
 
     case 'trials':
       return {
         hypothesis:
-          'If I set it up for them on a call instead of sending a sign-up link, more than half will actually use it.',
-        metric: 'People who used it out of 10 conversations',
-        target: 5,
+          'If I invite engaged contacts to a 15-minute diagnostic call instead of sending a link, at least 3 will book a call.',
+        metric: 'Discovery calls booked out of 10 conversations',
+        target: 3,
         because:
-          'You are having real conversations that do not turn into usage. The gap is almost always the first five minutes of the product, not interest.',
+          'You are having real conversations that do not turn into calls. Proposing a concrete diagnostic walkthrough converts far better than an open-ended invite.',
       };
 
     case 'active':
       return {
         hypothesis:
-          'If I ask the last 10 people who did not come back what they expected, at least 6 will name the same missing thing.',
-        metric: 'People who named the same gap, out of 10 asked',
-        target: 6,
+          'If I onboard them live on the call rather than sending a self-serve link, at least 3 out of 5 will test the product.',
+        metric: 'Completed trials out of 5 demos',
+        target: 3,
         because:
-          'This is not an acquisition experiment, because you do not have an acquisition problem. People arrive and leave, and more arrivals will not change that.',
+          'Calls are booked, but self-serve trial conversion has friction. Live guided setup turns interest into active usage.',
       };
 
     case 'paying':
@@ -95,19 +95,15 @@ export function suggestExperiment(
           'People use it and do not pay. Asking is faster and more accurate than guessing at a pricing page.',
       };
 
-    default:
-      /*
-       * No bottleneck named means the sample is too small to read. The
-       * experiment is therefore about volume, not about any tactic - running a
-       * message test on six sends produces a number that means nothing and a
-       * conclusion somebody will act on anyway.
-       */
+    default: {
+      const needed = Math.max(1, 20 - funnel.contacted);
       return {
-        hypothesis: `If I contact ${Math.max(MIN_SAMPLE, 20 - funnel.contacted)} more people${where}, the pattern in the funnel will be readable.`,
+        hypothesis: `If I contact ${funnel.contacted === 0 ? '20 people' : `${needed} more people`}${where}, the pattern in the funnel will be readable.`,
         metric: 'Total people contacted',
-        target: Math.max(20, funnel.contacted + MIN_SAMPLE),
-        because: `You have contacted ${funnel.contacted}. Under ${MIN_SAMPLE}, every rate here is one or two people having a busy week, and testing a tactic against it will teach you something false.`,
+        target: 20,
+        because: `You have contacted ${funnel.contacted}. Under 20, every rate here is one or two people having a busy week, and testing a tactic against it will teach you something false.`,
       };
+    }
   }
 }
 

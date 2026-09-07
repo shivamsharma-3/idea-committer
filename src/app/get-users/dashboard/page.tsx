@@ -135,23 +135,28 @@ export default async function CampaignDashboardPage() {
           </p>
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 lg:grid-cols-7">
+        <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {(
             [
               ['Found', funnel.found],
               ['Contacted', funnel.contacted],
               ['Replied', funnel.replied],
-              ['Conversations', funnel.conversations],
-              ['Tried it', funnel.trials],
-              ['Came back', funnel.active],
+              ['Conversation', funnel.conversations],
+              ['Demo booked', funnel.trials],
+              ['Tried it', funnel.active],
               ['Paying', funnel.paying],
             ] as const
           ).map(([label, value]) => (
-            <div key={label}>
+            <div
+              key={label}
+              className="rounded-lg border border-border/70 bg-card/50 px-3.5 py-3 transition-colors hover:border-border hover:bg-card"
+            >
               <dt className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
                 {label}
               </dt>
-              <dd className="stat mt-1 text-[1.5rem] tabular-nums">{value.toLocaleString("en-US")}</dd>
+              <dd className="stat mt-1 text-[1.5rem] font-semibold tabular-nums text-foreground">
+                {value.toLocaleString('en-US')}
+              </dd>
             </div>
           ))}
         </dl>

@@ -18,13 +18,13 @@ import { cn } from '@/lib/utils';
  */
 
 const FIELDS: Array<{ key: keyof Funnel; label: string; hint: string }> = [
-  { key: 'found', label: 'Found', hint: 'People you identified as a fit' },
-  { key: 'contacted', label: 'Contacted', hint: 'You actually sent something' },
+  { key: 'found', label: 'Found', hint: 'Prospects or practices identified as a fit' },
+  { key: 'contacted', label: 'Contacted', hint: 'You actually sent a personalized message' },
   { key: 'replied', label: 'Replied', hint: 'They answered at all' },
-  { key: 'conversations', label: 'Real conversations', hint: 'More than one exchange' },
-  { key: 'trials', label: 'Tried it', hint: 'Actually used the product' },
-  { key: 'active', label: 'Came back', hint: 'Used it more than once' },
-  { key: 'paying', label: 'Paying', hint: 'Money changed hands' },
+  { key: 'conversations', label: 'Conversation', hint: 'Back-and-forth dialogue about their problem' },
+  { key: 'trials', label: 'Demo booked', hint: 'Discovery call or product walkthrough scheduled' },
+  { key: 'active', label: 'Tried it', hint: 'Piloted the tool or completed live onboarding' },
+  { key: 'paying', label: 'Paying', hint: 'Became a paying customer' },
 ];
 
 export function FunnelView({ initial }: { initial?: Partial<Funnel> }) {

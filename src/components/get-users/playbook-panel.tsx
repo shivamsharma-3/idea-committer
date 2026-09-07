@@ -54,14 +54,18 @@ export function PlaybookPanel({ primary }: { primary: ChannelId | null }) {
             aria-selected={active === id}
             onClick={() => setActive(id)}
             className={cn(
-              'rounded-full border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] transition-colors',
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] transition-colors',
               active === id
-                ? 'border-primary bg-primary/10 text-primary'
-                : 'border-border text-muted-foreground hover:text-foreground',
+                ? 'border-primary bg-primary/15 text-primary font-semibold shadow-xs'
+                : 'border-border/70 text-muted-foreground hover:border-border hover:text-foreground',
             )}
           >
-            {label}
-            {id === primary && <span className="sr-only"> (your primary channel)</span>}
+            <span>{label}</span>
+            {id === primary && (
+              <span className="rounded-full bg-primary/25 px-1.5 py-0.5 text-[0.5625rem] font-bold tracking-normal text-primary">
+                Primary
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -70,12 +74,14 @@ export function PlaybookPanel({ primary }: { primary: ChannelId | null }) {
         <p className="max-w-[62ch] text-[1.0625rem] leading-relaxed">{book.premise}</p>
 
         {/* The one item with an irreversible consequence. */}
-        <div className="mt-5 border-l-2 border-clay bg-clay/[0.06] px-5 py-4">
-          <p className="eyebrow flex items-center gap-2 text-clay">
-            <AlertTriangle className="size-3.5" aria-hidden />
+        <div className="mt-5 rounded-lg border-l-4 border-amber-500/80 bg-amber-500/[0.07] px-5 py-4 dark:bg-amber-500/[0.05]">
+          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-400 inline-flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0 text-amber-500" aria-hidden />
             What gets you banned
           </p>
-          <p className="mt-2 max-w-[62ch] text-[0.9375rem] leading-relaxed">{book.banRule}</p>
+          <p className="mt-2 max-w-[62ch] text-[0.9375rem] leading-relaxed text-foreground/90 font-medium">
+            {book.banRule}
+          </p>
         </div>
 
         <div className="mt-6">
