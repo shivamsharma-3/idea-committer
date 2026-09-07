@@ -226,19 +226,16 @@ design clients in under two minutes" is a benefit somebody can want.
 - explanation: two or three sentences. The problem, then what changes.
 - headline: for the top of a landing page. Shorter than the one-liner if possible.
 - dm: a first message to somebody who publicly described this problem. It ASKS
-  A QUESTION and does not pitch. Under 60 words. Leave "[what they said]" as a
+  A QUESTION about their workflow and does not pitch. Under 60 words. Leave "[what they said]" as a
   literal placeholder where the sender must reference the person's own words -
   do not invent that detail.
 - email: a cold email. Subject line on the first line as "Subject: ...".
   Under 120 words. Also leaves "[what they said]" for the sender to fill.
 - redditReply: how the FOUNDER should answer somebody describing this problem in a thread.
   CRITICAL REDDIT RULES:
-  * Written from the founder's authentic perspective. NEVER pretend to be an outside customer
-    or third-party (NEVER say "I found a tool", "I've seen an app that does this", or pretend
-    you don't make it). Astroturfing gets founders banned and kills credibility.
-  * The goal is starting a conversation, NOT dropping a product pitch or link.
-  * Empathize with their situation, share a concise peer-level insight about the root cause,
-    and end with an open question about how they are currently handling it.
+  * NEVER pitch your product directly (NEVER say "I run the product that tackles...", "Our software solves...", or drop a link). Direct pitching gets ignored or removed as spam.
+  * Write from an authentic peer perspective. Empathize with their situation, share a concise insight about why the manual workflow breaks, and end with an open question about how they currently handle it.
+  * Use Reddit for learning and workflow inquiry, not hard selling.
 - linkedinPost: under 120 words, about the problem rather than the launch.
 - searchQueries: an array of 5 or 6 natural, realistic search queries that people with this
   problem actually type into Reddit, Google, or Twitter (e.g. "how do I stay motivated to finish my side project",

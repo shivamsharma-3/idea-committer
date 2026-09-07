@@ -116,50 +116,17 @@ const CHANNELS: Array<{
   score: (s: Signals, i: Intake) => Omit<ChannelScore, 'channel' | 'label' | 'total'>;
 }> = [
   {
-    id: 'reddit',
-    label: 'Reddit',
+    id: 'cold_email',
+    label: 'Targeted outbound (Cold email / Direct outreach)',
     score: (s) => ({
-      // Reddit is where people complain about problems in public, which is the
-      // one thing that matters when you have nobody to talk to yet.
-      fit: s.indie ? 10 : s.technical ? 9 : s.b2b ? 7 : 8,
-      reach: 9,
-      effort: 6,
-      cost: 10,
-      speed: 8,
-      why: s.indie
-        ? 'Solo builders and indie hackers actively share their struggles, tools, and side projects in subreddits you can search today.'
-        : s.technical
-          ? 'Your buyers already discuss this problem publicly, in threads you can search and answer today.'
-          : 'People post the problem you solve in their own words, so you can find them without an audience.',
-    }),
-  },
-  {
-    id: 'communities',
-    label: 'Niche communities (Discord, Slack, forums)',
-    score: (s) => ({
-      fit: s.indie ? 9 : 8,
-      reach: s.indie ? 8 : 7,
-      effort: 6,
-      cost: 10,
-      speed: s.indie ? 8 : 7,
-      why: s.indie
-        ? 'Indie maker Discords, Slacks, and forums are high-signal rooms where builders share work and ask for tools.'
-        : 'Small rooms where your exact buyer already gathers. Slower to earn a voice in, and far higher signal once you have.',
-    }),
-  },
-  {
-    id: 'x',
-    label: 'X / Twitter',
-    score: (s) => ({
-      fit: s.indie ? 8 : s.technical ? 7 : 4,
-      // Reach here is a function of audience, but indie hackers search keywords.
-      reach: s.indie ? 7 : s.hasUsers ? 6 : 3,
+      fit: s.b2b ? 10 : 2,
+      reach: s.b2b ? 9 : 2,
       effort: 5,
-      cost: 10,
-      speed: s.indie ? 6 : 4,
-      why: s.indie
-        ? 'The #buildinpublic indie community lives on X; you can find founders talking about their WIP by searching keywords today.'
-        : 'Compounds well and starts at zero. Useful as a place to be seen, not as a way to find your first ten.',
+      cost: s.paid ? 8 : 6,
+      speed: s.b2b ? 8 : 4,
+      why: s.b2b
+        ? 'Your buyers are specific businesses and decision-makers (owners, office managers, billing leads) you can list by name or practice, making targeted outbound the fastest route to real conversations.'
+        : 'Poor fit: consumer cold email is spam, and it will cost you your domain before it finds you a user.',
     }),
   },
   {
@@ -170,27 +137,30 @@ const CHANNELS: Array<{
       reach: s.indie ? 4 : s.b2b ? 8 : 3,
       effort: 6,
       cost: 9,
-      speed: s.indie ? 4 : 7,
+      speed: s.indie ? 4 : 8,
       why: s.indie
         ? 'Weak fit for solo builders: indie hackers congregate in forums, X, and Reddit rather than searching each other on LinkedIn.'
         : s.b2b
-          ? 'Your buyer has a corporate job title, which means you can list actual named people and message them.'
+          ? 'Your buyer has a professional or corporate title, allowing you to list actual named decision-makers and message them directly.'
           : 'Weak fit: consumers are not findable by job title, which is the only thing LinkedIn is good at.',
     }),
   },
   {
-    id: 'cold_email',
-    label: 'Cold email',
+    id: 'reddit',
+    label: 'Reddit',
     score: (s) => ({
-      fit: s.b2b ? 8 : 2,
-      reach: s.b2b ? 7 : 2,
-      // List building is real work before a single message goes out.
-      effort: 3,
-      cost: s.paid ? 7 : 5,
-      speed: 5,
-      why: s.b2b
-        ? 'Works when the buyer is a business, but you build the list first and it is slow to a first reply.'
-        : 'Poor fit: consumer cold email is spam, and it will cost you your domain before it finds you a user.',
+      fit: s.indie ? 10 : s.technical ? 9 : s.b2b ? 5 : 8,
+      reach: s.indie ? 9 : s.b2b ? 6 : 9,
+      effort: 6,
+      cost: 10,
+      speed: s.b2b ? 5 : 8,
+      why: s.indie
+        ? 'Solo builders and indie hackers actively share their struggles, tools, and side projects in subreddits you can search today.'
+        : s.technical
+          ? 'Your buyers already discuss this problem publicly, in threads you can search and answer today.'
+          : s.b2b
+            ? 'Useful for market research and learning how practitioners describe their pain points, rather than direct sales outreach.'
+            : 'People post the problem you solve in their own words, so you can find them without an audience.',
     }),
   },
   {

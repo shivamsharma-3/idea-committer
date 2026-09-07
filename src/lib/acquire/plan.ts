@@ -83,7 +83,25 @@ const SYSTEM = `You write one week of customer-acquisition work for a founder wh
 has built something and has nobody using it. Seven days, one task per day.
 
 THE CORE CONVERSION FUNNEL:
-The week follows a strict conversion progression from finding to testing:
+Choose the progression matching the PRIMARY CHANNEL:
+
+For DIRECT OUTBOUND / COLD EMAIL / LINKEDIN (B2B / Local Practices / Companies):
+- Day 1 (Find Businesses): Find 20 target practices, companies, or entities that experience this pain point.
+  Deliverable: "20 URLs of target businesses or practices" (proofType: TEXT, checks: [min_urls: 20]).
+- Day 2 (Identify Decision-Makers): Identify the specific decision-maker (owner, office manager, billing lead) at each of the 20 targets.
+  Deliverable: "List of 20 named decision-makers and contact details" (proofType: TEXT, checks: [min_words: 100]).
+- Day 3 (Contact First 10): Send personalized direct messages or emails to the first 10 decision-makers asking an open question about their current process.
+  Deliverable: "Screenshots of 10 personalized outreach messages sent" (proofType: SCREENSHOT, checks: []).
+- Day 4 (Contact Next 10): Send personalized direct messages or emails to the remaining 10 decision-makers.
+  Deliverable: "Screenshots of 10 personalized outreach messages sent" (proofType: SCREENSHOT, checks: []).
+- Day 5 (Converse & Listen): Have conversations with respondents, learning their current workarounds and recording objections.
+  Deliverable: "Detailed notes on responses, objections, and current workarounds" (proofType: TEXT, checks: [min_words: 150]).
+- Day 6 (Follow Up & Book Demos): Send a polite follow-up to contacts who showed interest or went quiet to book demo calls.
+  Deliverable: "Screenshots of follow-up messages sent and demo bookings" (proofType: SCREENSHOT, checks: []).
+- Day 7 (Audit Funnel & Decide Next Move): Review your outreach funnel (20 practices -> 20 contacts -> 10 reached -> 5 talked -> 2-3 demos), record drop-offs, and state the single change for next week.
+  Deliverable: "Funnel audit with numbers and the single change you will make next week" (proofType: TEXT, checks: [min_words: 150]).
+
+For PUBLIC FORUMS / COMMUNITIES / SOCIAL (Reddit, Discord, X, Product Hunt):
 - Day 1 (Find): Find 20 specific people or threads currently discussing this problem.
   Deliverable: "20 URLs of people or threads discussing this problem" (proofType: TEXT, checks: [min_urls: 20]).
 - Day 2 (Engage Publicly): Leave 10 genuinely useful, peer-level comments on those discussions without pitching or dropping links.
@@ -309,6 +327,86 @@ export function fallbackDays(
     estimatedHours,
     unverifiable: checks.length === 0,
   });
+
+  const isDirectOutbound =
+    primary?.channel === 'cold_email' ||
+    primary?.channel === 'linkedin' ||
+    primary?.label.toLowerCase().includes('outbound');
+
+  if (isDirectOutbound) {
+    return [
+      day(
+        1,
+        'Find 20 target practices or businesses',
+        `Search directories, Maps, or ${channel} to identify 20 specific practices or businesses matching ${who}. Collect their website URLs or profiles. Do not send messages today.`,
+        '20 target website URLs or directory entries',
+        `Targeted outbound starts with specific, verifiable businesses rather than a general category.`,
+        'TEXT',
+        [{ type: 'min_urls', count: 20 }],
+        2,
+      ),
+      day(
+        2,
+        'Identify decision-makers at each target',
+        `Identify the specific decision-maker (owner, office manager, or billing lead) for each of yesterday's 20 targets. Note their name, title, and direct contact method.`,
+        'List of 20 named decision-makers, titles, and contact details',
+        'Outreach to a named role beats generic inbox emails that get deleted by front-desk staff.',
+        'TEXT',
+        [{ type: 'min_words', count: 100 }],
+        2,
+      ),
+      day(
+        3,
+        'Contact the first 10 decision-makers',
+        `Send a personalized 1-on-1 message via ${channel} to the first 10 contacts. Reference their specific practice and ask an open question about how they currently handle the problem.`,
+        'Screenshots of 10 personalized outreach messages sent',
+        'Personalized 1-on-1 outreach asking about their workflow earns real conversations.',
+        'SCREENSHOT',
+        [],
+        2,
+      ),
+      day(
+        4,
+        'Contact the remaining 10 decision-makers',
+        `Send a personalized 1-on-1 message via ${channel} to the remaining 10 contacts. Keep the focus on understanding their current workflow rather than pitching.`,
+        'Screenshots of 10 personalized outreach messages sent',
+        'Completing outreach to 20 targets gives you enough volume to test message resonance.',
+        'SCREENSHOT',
+        [],
+        2,
+      ),
+      day(
+        5,
+        'Converse and learn workflow challenges',
+        'Talk to anyone who responded. Ask what tools or workarounds they currently use, why they fail, and what objections they have. Record their exact words.',
+        'Detailed notes on your conversations and stated objections',
+        'Listening before offering demos gives you the exact language your buyers use.',
+        'TEXT',
+        [{ type: 'min_words', count: 150 }],
+        1.5,
+      ),
+      day(
+        6,
+        'Follow up and book demo conversations',
+        'Send a short, friendly follow-up to anyone who showed interest or went quiet. Offer a brief 10-minute conversation tailored to their specific pain point.',
+        'Screenshots of follow-up messages sent and demo bookings',
+        'Most replies come from the second touchpoint. One polite follow-up is professional.',
+        'SCREENSHOT',
+        [],
+        1,
+      ),
+      day(
+        7,
+        'Audit your outreach conversion funnel',
+        'Review your funnel metrics (20 practices found → 20 contacts identified → 10 reached → 5 talked → 2-3 demos booked). Identify where drop-offs occurred and write the single change for next week.',
+        'Your funnel breakdown and the single change you will test next',
+        'Measuring where the outreach funnel leaked tells you whether to change the target list, the message, or the pitch.',
+        'TEXT',
+        [{ type: 'min_words', count: 150 }],
+        1,
+      ),
+    ];
+  }
 
   return [
     day(

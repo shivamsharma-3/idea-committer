@@ -207,24 +207,56 @@ export function Readout({
           Not generic marketing ideas. A day-by-day plan to find out where your funnel breaks and get your first real conversations:
         </p>
 
-        <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border bg-card p-3.5">
-            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 1–2 · Find & Engage</span>
-            <p className="mt-1 text-[0.875rem] font-medium">20 people, 10 useful replies</p>
-          </div>
-          <div className="rounded-lg border bg-card p-3.5">
-            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 3–4 · Converse & Learn</span>
-            <p className="mt-1 text-[0.875rem] font-medium">5 conversations, objection notes</p>
-          </div>
-          <div className="rounded-lg border bg-card p-3.5">
-            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 5–6 · Invite & Follow Up</span>
-            <p className="mt-1 text-[0.875rem] font-medium">3 targeted invites, follow-ups</p>
-          </div>
-          <div className="rounded-lg border bg-card p-3.5">
-            <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Day 7 · Funnel Audit</span>
-            <p className="mt-1 text-[0.875rem] font-medium">20 found → 10 reached → 5 talked → 2 tried</p>
-          </div>
-        </div>
+        {(() => {
+          const isDirectOutbound =
+            primary?.channel === 'cold_email' ||
+            primary?.channel === 'linkedin' ||
+            primary?.label.toLowerCase().includes('outbound');
+
+          if (isDirectOutbound) {
+            return (
+              <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border bg-card p-3.5">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 1–2 · Target & Identify</span>
+                  <p className="mt-1 text-[0.875rem] font-medium">20 targets, named decision-makers</p>
+                </div>
+                <div className="rounded-lg border bg-card p-3.5">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 3–4 · Direct Outreach</span>
+                  <p className="mt-1 text-[0.875rem] font-medium">20 1-on-1 personalized messages</p>
+                </div>
+                <div className="rounded-lg border bg-card p-3.5">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 5–6 · Converse & Follow Up</span>
+                  <p className="mt-1 text-[0.875rem] font-medium">Workflow notes & demo bookings</p>
+                </div>
+                <div className="rounded-lg border bg-card p-3.5">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Day 7 · Funnel Audit</span>
+                  <p className="mt-1 text-[0.875rem] font-medium">20 targets → 10 reached → 5 talked → 2–3 demos</p>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border bg-card p-3.5">
+                <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 1–2 · Find & Engage</span>
+                <p className="mt-1 text-[0.875rem] font-medium">20 people, 10 useful replies</p>
+              </div>
+              <div className="rounded-lg border bg-card p-3.5">
+                <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 3–4 · Converse & Learn</span>
+                <p className="mt-1 text-[0.875rem] font-medium">5 conversations, objection notes</p>
+              </div>
+              <div className="rounded-lg border bg-card p-3.5">
+                <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Days 5–6 · Invite & Follow Up</span>
+                <p className="mt-1 text-[0.875rem] font-medium">3 targeted invites, follow-ups</p>
+              </div>
+              <div className="rounded-lg border bg-card p-3.5">
+                <span className="font-mono text-[0.625rem] uppercase tracking-wider text-muted-foreground">Day 7 · Funnel Audit</span>
+                <p className="mt-1 text-[0.875rem] font-medium">20 found → 10 reached → 5 talked → 2 tried</p>
+              </div>
+            </div>
+          );
+        })()}
 
         <p className="mt-4 max-w-[58ch] text-[0.8125rem] text-muted-foreground">
           The goal is not to promise guaranteed users. It is to systematically increase your odds and discover exactly where the funnel leaks.
