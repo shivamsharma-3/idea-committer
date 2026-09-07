@@ -89,10 +89,19 @@ export const POST = handler(async (req) => {
   const scores = scoreChannels(input);
   const { primary, backup } = recommend(scores);
 
+  const { archiveExisting, ...campaignData } = input;
+
   const campaign = await prisma.campaign.create({
     data: {
       userId: user.id,
-      ...input,
+      product: campaignData.product,
+      audience: campaignData.audience,
+      problem: campaignData.problem,
+      alternative: campaignData.alternative,
+      pricing: campaignData.pricing,
+      stage: campaignData.stage,
+      userCount: campaignData.userCount,
+      idealUsers: campaignData.idealUsers,
       diagnosis: verdict.diagnosis,
       biggestRisk: verdict.biggestRisk,
       firstGoal: verdict.firstGoal,

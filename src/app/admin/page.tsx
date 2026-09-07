@@ -162,7 +162,7 @@ export default async function AdminPage({
     <div className="mx-auto w-full max-w-[76rem] px-4 py-6 sm:px-6 sm:py-10">
       {/* ---- Page header ---- */}
       <header className="border-b pb-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-emerald-500">
@@ -176,24 +176,34 @@ export default async function AdminPage({
                 {uniqueCount.toLocaleString()} unique · {RANGE_LABEL[range]}
               </span>
             </div>
-            <h1 className="display mt-2 text-[1.75rem] leading-tight sm:text-[2rem]">Instrument panel</h1>
+            <h1 className="display mt-2 text-[1.5rem] sm:text-[2rem] leading-tight font-bold">Admin Console</h1>
             <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-              {RANGE_LABEL[range]}. Totals and rates are all time and say so.
+              Performance metrics, system events, and user activity across {RANGE_LABEL[range].toLowerCase()}.
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-2">
+          <div className="flex shrink-0 flex-col items-start sm:items-end gap-2">
             <Suspense fallback={<div className="h-7 w-36 rounded-lg bg-muted/40 animate-pulse" />}>
               <RangePicker current={range} />
             </Suspense>
             <p className="stat text-[0.6875rem] tabular-nums text-muted-foreground">
-              {generatedAtStr} UTC
+              Updated {generatedAtStr} UTC
             </p>
-            <div className="flex items-center gap-3">
-              <a href="/api/admin/metrics" className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            <div className="flex items-center gap-2">
+              <a
+                href="/api/admin/metrics"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center rounded-md border border-border/80 bg-muted/30 px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
+              >
                 Metrics JSON
               </a>
-              <a href="/api/admin/users" className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              <a
+                href="/api/admin/users"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center rounded-md border border-border/80 bg-muted/30 px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
+              >
                 Users JSON
               </a>
             </div>
@@ -201,40 +211,14 @@ export default async function AdminPage({
         </div>
       </header>
 
-      {/* ---- Metrics tabs ---- */}
+      {/* ---- Unified 5-Tab Dashboard ---- */}
       <div className="mt-5">
-        <MetricsView metrics={cleanMetrics} />
+        <MetricsView
+          metrics={cleanMetrics}
+          people={cleanPeople}
+          queue={cleanQueue}
+        />
       </div>
-
-      {/* ---- People ---- */}
-      <section className="surface mt-4 p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
-            <span aria-hidden className="h-3 w-px bg-primary" />
-            People
-            <span className="ml-1 rounded bg-muted-foreground/15 px-1.5 py-0.5 text-[0.625rem] tabular-nums">
-              {cleanPeople.length}
-            </span>
-          </h2>
-        </div>
-        <PeopleView people={cleanPeople} />
-      </section>
-
-      {/* ---- Moderation queue ---- */}
-      <section className="surface mt-4 p-4 sm:p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
-            <span aria-hidden className="h-3 w-px bg-primary" />
-            Review queue
-            {cleanQueue.length > 0 && (
-              <span className="ml-1 rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[0.625rem] tabular-nums text-rose-500">
-                {cleanQueue.length}
-              </span>
-            )}
-          </h2>
-        </div>
-        <ModerationQueue items={cleanQueue} />
-      </section>
     </div>
   );
 }

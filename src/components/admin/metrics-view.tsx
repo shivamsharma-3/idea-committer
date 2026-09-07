@@ -2,10 +2,12 @@
 
 import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
-import type { Metrics } from '@/lib/admin';
+import type { Metrics, PersonRow } from '@/lib/admin';
 import { Trend } from './trend';
 import { EventLog } from './event-log';
 import { VisitorAnalyticsView } from './visitor-analytics';
+import { PeopleView } from './people-view';
+import { ModerationQueue, type QueueItem } from './moderation-queue';
 import { RANGE_LABEL } from '@/lib/range';
 import { cn } from '@/lib/utils';
 import {
@@ -15,8 +17,10 @@ import {
   TrendingUp,
   Target,
   ShieldCheck,
+  ShieldAlert,
   BarChart3,
   ArrowRight,
+  UserCheck,
 } from 'lucide-react';
 
 /* ─── helpers ─────────────────────────────────────────────────────────────── */
@@ -29,6 +33,15 @@ function pct(value: number | null | undefined): string {
 function num(value: number | null | undefined): string {
   if (value === null || value === undefined || isNaN(Number(value))) return '0';
   return Number(value).toLocaleString();
+}
+
+function ago(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  const seconds = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (seconds < 60) return `${Math.max(1, seconds)}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86_400)}d ago`;
 }
 
 /* ─── KPI card ─────────────────────────────────────────────────────────────── */
@@ -51,15 +64,15 @@ function KPI({
     amber: 'bg-amber-500',
   };
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex items-center gap-2">
-        {accent && <span className={cn('h-1.5 w-1.5 rounded-full', dot[accent])} />}
-        <span className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+    <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3.5 sm:p-5 transition-colors hover:border-border/80">
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        {accent && <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', dot[accent])} />}
+        <span className="truncate text-[0.625rem] sm:text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
           {label}
         </span>
       </div>
-      <p className="stat text-[1.875rem] leading-none tabular-nums sm:text-[2.25rem]">{value}</p>
-      {sub && <p className="text-[0.8125rem] text-muted-foreground">{sub}</p>}
+      <p className="stat text-[1.5rem] leading-none tabular-nums sm:text-[2rem] font-bold mt-0.5">{value}</p>
+      {sub && <p className="truncate text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -76,11 +89,11 @@ function StatRow({
   note?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3 border-b border-border/50 last:border-0">
-      <span className="text-[0.875rem] text-muted-foreground">{label}</span>
-      <div className="text-right">
-        <span className="stat font-mono text-[0.875rem] font-semibold tabular-nums">{value}</span>
-        {note && <span className="ml-2 text-[0.75rem] text-muted-foreground">{note}</span>}
+    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-border/40 last:border-0">
+      <span className="text-[0.8125rem] sm:text-[0.875rem] text-muted-foreground">{label}</span>
+      <div className="text-right shrink-0">
+        <span className="stat font-mono text-[0.8125rem] sm:text-[0.875rem] font-semibold tabular-nums text-foreground">{value}</span>
+        {note && <span className="ml-2 text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground">{note}</span>}
       </div>
     </div>
   );
@@ -102,15 +115,15 @@ function Card({
   className?: string;
 }) {
   return (
-    <section className={cn('rounded-xl border border-border bg-card', className)}>
-      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-3.5">
-        <div className="flex items-center gap-2">
-          {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
-          <h2 className="text-[0.8125rem] font-semibold text-foreground">{title}</h2>
+    <section className={cn('rounded-xl border border-border bg-card overflow-hidden', className)}>
+      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 sm:px-5 py-3 sm:py-3.5 bg-muted/10">
+        <div className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className="h-4 w-4 text-muted-foreground shrink-0" />}
+          <h2 className="truncate text-[0.8125rem] font-semibold text-foreground">{title}</h2>
         </div>
-        {action}
+        {action && <div className="shrink-0">{action}</div>}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-4 sm:p-5">{children}</div>
     </section>
   );
 }
@@ -135,13 +148,13 @@ function Tab({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[0.8125rem] font-medium transition-all',
+        'flex shrink-0 items-center gap-1.5 sm:gap-2 rounded-lg px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[0.75rem] sm:text-[0.8125rem] font-medium transition-all',
         active
-          ? 'bg-foreground text-background'
-          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          ? 'bg-foreground text-background shadow-sm'
+          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
       )}
     >
-      <Icon className="h-4 w-4" />
+      <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
       <span>{label}</span>
       {badge}
     </button>
@@ -150,8 +163,16 @@ function Tab({
 
 /* ─── main component ───────────────────────────────────────────────────────── */
 
-export function MetricsView({ metrics }: { metrics: Metrics }) {
-  const [activeTab, setActiveTab] = React.useState<'overview' | 'visitors' | 'events'>('overview');
+export function MetricsView({
+  metrics,
+  people = [],
+  queue = [],
+}: {
+  metrics: Metrics;
+  people?: PersonRow[];
+  queue?: QueueItem[];
+}) {
+  const [activeTab, setActiveTab] = React.useState<'overview' | 'visitors' | 'events' | 'people' | 'queue'>('overview');
 
   const {
     range,
@@ -181,7 +202,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
 
   return (
     <div className="space-y-4">
-      {/* ── Tab Bar ───────────────────────────────────────────────────────── */}
+      {/* ── Tab Navigation Bar ────────────────────────────────────────────── */}
       <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/40 p-1 scrollbar-none">
         <Tab
           active={activeTab === 'overview'}
@@ -196,7 +217,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           label="Visitors"
           badge={
             liveVisitorsCount > 0 ? (
-              <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[0.625rem] text-white">
+              <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[0.5625rem] text-white font-semibold">
                 {liveVisitorsCount}
               </span>
             ) : undefined
@@ -209,29 +230,97 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           label="Events"
           badge={
             totalEventsCount > 0 ? (
-              <span className="rounded bg-muted-foreground/20 px-1.5 py-0.5 font-mono text-[0.625rem]">
-                {totalEventsCount}
+              <span className="rounded bg-muted-foreground/20 px-1.5 py-0.2 font-mono text-[0.625rem]">
+                {totalEventsCount.toLocaleString()}
+              </span>
+            ) : undefined
+          }
+        />
+        <Tab
+          active={activeTab === 'people'}
+          onClick={() => setActiveTab('people')}
+          icon={UserCheck}
+          label="People"
+          badge={
+            people.length > 0 ? (
+              <span className="rounded bg-muted-foreground/20 px-1.5 py-0.2 font-mono text-[0.625rem]">
+                {people.length}
+              </span>
+            ) : undefined
+          }
+        />
+        <Tab
+          active={activeTab === 'queue'}
+          onClick={() => setActiveTab('queue')}
+          icon={ShieldAlert}
+          label="Queue"
+          badge={
+            queue.length > 0 ? (
+              <span className="rounded bg-rose-500/20 text-rose-500 px-1.5 py-0.2 font-mono text-[0.625rem] font-bold">
+                {queue.length}
               </span>
             ) : undefined
           }
         />
       </div>
 
-      {/* ══ VISITOR ANALYTICS TAB ══════════════════════════════════════════ */}
+      {/* ══ 1. VISITOR ANALYTICS TAB ════════════════════════════════════════ */}
       {activeTab === 'visitors' && <VisitorAnalyticsView visitors={visitors} />}
 
-      {/* ══ EVENT STREAM TAB ═══════════════════════════════════════════════ */}
+      {/* ══ 2. EVENT STREAM TAB ═════════════════════════════════════════════ */}
       {activeTab === 'events' && (
-        <Card title="Event Stream" icon={Activity}>
+        <Card
+          title="Event Stream & Logs"
+          icon={Activity}
+          action={
+            <span className="font-mono text-[0.6875rem] text-muted-foreground">
+              {totalEventsCount.toLocaleString()} events recorded
+            </span>
+          }
+        >
           <EventLog total={events.total} byName={events.byName} stream={events.stream} />
         </Card>
       )}
 
-      {/* ══ OVERVIEW TAB ═══════════════════════════════════════════════════ */}
+      {/* ══ 3. PEOPLE DIRECTORY TAB ═════════════════════════════════════════ */}
+      {activeTab === 'people' && (
+        <Card
+          title="Registered Users & Sprints"
+          icon={UserCheck}
+          action={
+            <span className="font-mono text-[0.6875rem] text-muted-foreground">
+              {people.length} sign-ups total
+            </span>
+          }
+        >
+          <PeopleView people={people} />
+        </Card>
+      )}
+
+      {/* ══ 4. REVIEW QUEUE TAB ═════════════════════════════════════════════ */}
+      {activeTab === 'queue' && (
+        <Card
+          title="Moderation & Safety Review Queue"
+          icon={ShieldAlert}
+          action={
+            queue.length > 0 ? (
+              <span className="rounded bg-rose-500/15 px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-rose-500">
+                {queue.length} pending review
+              </span>
+            ) : (
+              <span className="font-mono text-[0.6875rem] text-muted-foreground">Queue clear</span>
+            )
+          }
+        >
+          <ModerationQueue items={queue} />
+        </Card>
+      )}
+
+      {/* ══ 5. OVERVIEW TAB ═════════════════════════════════════════════════ */}
       {activeTab === 'overview' && (
         <div className="space-y-4">
           {/* ── KPI Strip ──────────────────────────────────────────────────── */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-4">
             <KPI
               label="Page views"
               value={num(acquisition?.views)}
@@ -259,7 +348,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           </div>
 
           {/* ── Trend Charts ───────────────────────────────────────────────── */}
-          <Card title="Activity trends" icon={TrendingUp} className="">
+          <Card title="Activity trends" icon={TrendingUp}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               <Trend label="Page views" series={series.views} total={acquisition.views} range={range} grain={series.grain} />
               <Trend label="Signed up" series={series.signups} total={acquisition.newUsers} range={range} grain={series.grain} />
@@ -281,21 +370,26 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
 
             {/* Traffic sources + Top pages */}
             <div className="space-y-4">
-              {(acquisition?.topSources?.length ?? 0) > 0 && (
+              {(acquisition?.topSources?.length ?? 0) > 0 ? (
                 <Card title="Traffic sources" icon={BarChart3}>
                   {acquisition.topSources.map((row: { name: string; count: number }) => (
-                    <div key={row.name} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0 text-[0.875rem]">
-                      <span className="text-foreground truncate">{row.name}</span>
+                    <div key={row.name} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0 text-[0.8125rem] sm:text-[0.875rem]">
+                      <span className="text-foreground truncate pr-2">{row.name}</span>
                       <span className="stat shrink-0 font-mono tabular-nums text-muted-foreground">{num(row.count)}</span>
                     </div>
                   ))}
                 </Card>
+              ) : (
+                <Card title="Traffic sources" icon={BarChart3}>
+                  <p className="text-[0.8125rem] text-muted-foreground py-2 italic">Direct traffic only recorded so far.</p>
+                </Card>
               )}
+
               {(acquisition?.topPages?.length ?? 0) > 0 && (
                 <Card title="Top pages" icon={ArrowRight}>
                   {acquisition.topPages.map((row: { name: string; count: number }) => (
-                    <div key={row.name} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0 text-[0.875rem]">
-                      <span className="font-mono text-[0.8125rem] truncate">{row.name}</span>
+                    <div key={row.name} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0 text-[0.8125rem] sm:text-[0.875rem]">
+                      <span className="font-mono text-[0.75rem] sm:text-[0.8125rem] truncate pr-2">{row.name}</span>
                       <span className="stat shrink-0 font-mono tabular-nums text-muted-foreground">{num(row.count)}</span>
                     </div>
                   ))}
@@ -304,34 +398,29 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
             </div>
           </div>
 
-          {/* ── Event Log ─────────────────────────────────────────────────── */}
-          <Card title="Event log" icon={Activity}>
-            <EventLog total={events.total} byName={events.byName} stream={events.stream} />
-          </Card>
-
           {/* ── North Star ────────────────────────────────────────────────── */}
           <Card title="North star · sprint completion">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1">
                 {northStar?.completionRate == null ? (
-                  <p className="text-[1.5rem] font-semibold leading-tight">No sprint finished yet.</p>
+                  <p className="text-[1.25rem] sm:text-[1.5rem] font-semibold leading-tight">No sprint finished yet.</p>
                 ) : (
-                  <p className="stat text-[3.5rem] leading-none tabular-nums">{pct(northStar.completionRate)}</p>
+                  <p className="stat text-[2.5rem] sm:text-[3.25rem] leading-none tabular-nums font-bold">{pct(northStar.completionRate)}</p>
                 )}
-                <p className="mt-2 text-[0.875rem] text-muted-foreground">
+                <p className="mt-2 text-[0.8125rem] sm:text-[0.875rem] text-muted-foreground">
                   {northStar?.completionRate == null
                     ? `${num(northStar?.sprintsLaunched)} launched. Fills in after first completion.`
                     : `of launched sprints completed (${num(northStar.sprintsFinished)} of ${num(northStar.sprintsLaunched)})`}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:text-right">
+              <div className="grid grid-cols-2 gap-4 border-t border-border/40 pt-3 sm:border-0 sm:pt-0 sm:text-right">
                 <div>
-                  <p className="text-[0.75rem] text-muted-foreground">Left something real</p>
-                  <p className="stat mt-1 text-[1.5rem] tabular-nums">{num(northStar?.shipped)}</p>
+                  <p className="text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground">Left something real</p>
+                  <p className="stat mt-1 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">{num(northStar?.shipped)}</p>
                 </div>
                 <div>
-                  <p className="text-[0.75rem] text-muted-foreground">Verified by program</p>
-                  <p className="stat mt-1 text-[1.5rem] tabular-nums">{pct(northStar?.verifiedShare)}</p>
+                  <p className="text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground">Verified by program</p>
+                  <p className="stat mt-1 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">{pct(northStar?.verifiedShare)}</p>
                 </div>
               </div>
             </div>
@@ -342,22 +431,22 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
             title="L3 gate"
             action={<Badge tone={verdictTone}>{(smokeTest?.decision?.verdict ?? 'NOT_ENOUGH_DATA').replace(/_/g, ' ')}</Badge>}
           >
-            <p className="text-[1.25rem] font-semibold leading-snug">{smokeTest?.decision?.headline ?? '—'}</p>
-            <p className="mt-1.5 max-w-prose text-[0.875rem] leading-relaxed text-muted-foreground">
+            <p className="text-[1.125rem] sm:text-[1.25rem] font-semibold leading-snug">{smokeTest?.decision?.headline ?? '—'}</p>
+            <p className="mt-1.5 max-w-prose text-[0.8125rem] sm:text-[0.875rem] leading-relaxed text-muted-foreground">
               {smokeTest?.decision?.detail ?? ''}
             </p>
-            <div className="mt-4 grid grid-cols-2 gap-4 border-t border-border/50 pt-4 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/50 pt-3 sm:grid-cols-4">
               {([['Yes', smokeTest?.counts?.YES], ['Maybe', smokeTest?.counts?.MAYBE], ['No', smokeTest?.counts?.NO]] as [string, number | undefined][]).map(
                 ([l, v]) => (
                   <div key={l}>
-                    <p className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">{l}</p>
-                    <p className="stat mt-1 text-[1.5rem] tabular-nums">{num(v)}</p>
+                    <p className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{l}</p>
+                    <p className="stat mt-0.5 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">{num(v)}</p>
                   </div>
                 )
               )}
               <div>
-                <p className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">Correlation</p>
-                <p className="stat mt-1 text-[1.5rem] tabular-nums">
+                <p className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">Correlation</p>
+                <p className="stat mt-0.5 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">
                   {typeof smokeTest?.correlation === 'number' ? smokeTest.correlation.toFixed(2) : '–'}
                 </p>
               </div>
@@ -393,7 +482,33 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
             </Card>
           </div>
 
-          <p className="text-[0.75rem] text-muted-foreground/60">
+          {/* ── Recent Activity Quick View ─────────────────────────────────── */}
+          {(events?.stream?.length ?? 0) > 0 && (
+            <Card
+              title="Recent Activity"
+              icon={Activity}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('events')}
+                  className="flex items-center gap-1 font-mono text-[0.6875rem] text-primary hover:underline"
+                >
+                  View full log <ArrowRight className="h-3 w-3" />
+                </button>
+              }
+            >
+              <ul className="space-y-1.5">
+                {events.stream.slice(0, 5).map((evt) => (
+                  <li key={evt.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/40 last:border-0 text-[0.75rem] sm:text-[0.8125rem]">
+                    <span className="font-mono text-foreground truncate">{evt.name}</span>
+                    <span className="stat shrink-0 font-mono text-[0.6875rem] text-muted-foreground">{ago(evt.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <p className="text-[0.6875rem] text-muted-foreground/60 text-center py-2">
             Generated {String(metrics.generatedAt)}. No comparison between individual users is computed anywhere, by design.
           </p>
         </div>
