@@ -20,6 +20,7 @@ const schema = z.object({
   stage: z.nativeEnum(CampaignStage),
   userCount: z.number().int().min(0).max(10_000_000).default(0),
   idealUsers: z.string().trim().min(3).max(800),
+  archiveExisting: z.boolean().optional().default(false),
 });
 
 /**
@@ -62,9 +63,16 @@ export const POST = handler(async (req) => {
     where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
   });
   if (running) {
-    return fail(409, 'campaign_running', 'You already have a campaign open.', {
-      campaignId: running.id,
-    });
+    if (input.archiveExisting) {
+      await prisma.campaign.update({
+        where: { id: running.id },
+        data: { status: CampaignStatus.ABANDONED },
+      });
+    } else {
+      return fail(409, 'campaign_running', 'You already have a campaign open.', {
+        campaignId: running.id,
+      });
+    }
   }
 
   /*

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { CampaignStatus } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { Intake } from '@/components/get-users/intake';
 import { FunnelObject } from '@/components/get-users/funnel-object';
@@ -13,15 +15,6 @@ export const metadata: Metadata = {
     'Building it is only half the job. Find the people who need it, reach them, and turn conversations into users.',
 };
 
-/**
- * The distribution half of the product.
- *
- * Deliberately its own entrance rather than a section of a sprint. A sprint
- * assumes you know what to build; this assumes you have built it and nobody
- * knows. Two Reddit commenters said independently that this is where people now
- * give up - not in the middle of development - and the sprint's acquisition
- * quarter answers it only for somebody who already knows who to talk to.
- */
 export default async function GetUsersPage({
   searchParams,
 }: {
@@ -29,6 +22,13 @@ export default async function GetUsersPage({
 }) {
   const { start } = await searchParams;
   const user = await getCurrentUser();
+
+  const activeCampaign = user
+    ? await prisma.campaign.findFirst({
+        where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
+        select: { id: true, product: true, audience: true, firstGoal: true },
+      })
+    : null;
 
   if (start === '1') {
     if (!user) {
@@ -57,6 +57,42 @@ export default async function GetUsersPage({
 
   return (
     <div className="mx-auto w-full max-w-measure px-6 pt-8 pb-16 sm:pt-12 sm:pb-24">
+      {activeCampaign && (
+        <div className="mb-8 rounded-lg border border-primary/30 bg-primary/5 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-semibold">
+                Active Campaign Open
+              </p>
+              <h2 className="display-lower mt-1 text-[1.125rem]">
+                {activeCampaign.firstGoal || activeCampaign.product}
+              </h2>
+              <p className="text-[0.875rem] text-muted-foreground mt-0.5">
+                Target: {activeCampaign.audience}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/get-users/dashboard"
+                className="cta block-ink inline-flex items-center gap-3 px-4 py-2 text-[0.8125rem]"
+              >
+                <span className="cta-fill" aria-hidden />
+                <span className="font-mono uppercase tracking-wider" data-label>
+                  View Dashboard
+                </span>
+                <ArrowRight className="size-3.5" data-arrow />
+              </Link>
+              <Link
+                href="/get-users/plan"
+                className="cta cta-quiet inline-flex items-center gap-2 border border-border px-4 py-2 font-mono text-[0.75rem] uppercase tracking-wider"
+              >
+                <span className="cta-fill" aria-hidden />
+                <span data-label>7-Day Plan</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
       {/*
         ---- Hero ----
 

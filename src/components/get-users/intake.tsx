@@ -70,6 +70,7 @@ export function Intake() {
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [campaignRunning, setCampaignRunning] = React.useState(false);
   const [result, setResult] = React.useState<AcquireResult | null>(null);
 
   const headingRef = React.useRef<HTMLHeadingElement>(null);
@@ -91,10 +92,11 @@ export function Intake() {
     a.idealUsers.trim().length >= 3,
   ][step];
 
-  async function submit() {
+  async function submit(opts?: { archiveExisting?: boolean }) {
     if (busy) return;
     setBusy(true);
     setError(null);
+    setCampaignRunning(false);
     try {
       const response = await fetch('/api/acquire', {
         method: 'POST',
@@ -108,10 +110,15 @@ export function Intake() {
           stage: a.stage,
           userCount: Number(a.userCount) || 0,
           idealUsers: a.idealUsers.trim(),
+          archiveExisting: opts?.archiveExisting ?? false,
         }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
+        if (response.status === 409 && body?.error === 'campaign_running') {
+          setCampaignRunning(true);
+          return;
+        }
         setError(body?.message ?? 'That did not go through. Try again in a moment.');
         return;
       }
@@ -309,11 +316,42 @@ export function Intake() {
         )}
       </div>
 
-      {error && (
+      {campaignRunning ? (
+        <div className="mt-6 rounded-lg border border-amber-500/30 bg-amber-500/10 p-5 space-y-4">
+          <div>
+            <p className="font-mono text-[0.75rem] font-semibold uppercase tracking-wider text-amber-500">
+              You already have an active campaign open
+            </p>
+            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+              Your account currently has an open acquisition campaign. You can view your current campaign dashboard or archive it to start this new campaign.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/get-users/dashboard"
+              className="cta block-ink inline-flex items-center gap-3 px-4 py-2.5 text-[0.8125rem]"
+            >
+              <span className="cta-fill" aria-hidden />
+              <span className="font-mono uppercase tracking-wider" data-label>
+                View Open Campaign
+              </span>
+              <ArrowRight className="size-3.5" data-arrow />
+            </Link>
+            <Button
+              variant="outline"
+              onClick={() => submit({ archiveExisting: true })}
+              disabled={busy}
+              className="font-mono text-[0.75rem] uppercase tracking-wider"
+            >
+              Archive & Start New Campaign
+            </Button>
+          </div>
+        </div>
+      ) : error ? (
         <p className="mt-6 border-l-2 border-clay bg-clay/[0.06] px-4 py-3 text-[0.875rem] leading-relaxed">
           {error}
         </p>
-      )}
+      ) : null}
 
       <div className="mt-10 flex items-center justify-between gap-4">
         {step > 0 ? (
