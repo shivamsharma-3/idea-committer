@@ -12,7 +12,7 @@ const schema = z.object({ token: z.string().min(1).max(500) });
  * force problem.
  */
 export const POST = handler(async (req) => {
-  const limited = await enforceRateLimit(req, 'admin_login', 5, 600);
+  const limited = await enforceRateLimit(req, 'admin_login', 30, 600);
   if (limited) return limited;
 
   const parsed = await parseBody(req, schema);
