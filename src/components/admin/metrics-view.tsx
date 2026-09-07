@@ -343,7 +343,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           eye lands on, saying nothing. Before any sprint has finished, the
           honest hero is the sentence, not the placeholder.
         */}
-        {northStar.completionRate === null ? (
+        {northStar?.completionRate == null ? (
           <p className="display-lower mt-3 text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">
             No sprint has finished yet.
           </p>
@@ -352,47 +352,30 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
             {pct(northStar.completionRate)}
           </p>
         )}
-        {/*
-          "were completed", not "reached a completion state". The set behind
-          this number is [COMPLETED] alone - quitting, failing and running out
-          are each their own outcome and none of them count here. The looser
-          phrasing was the label on a stricter number, which is the direction
-          that flatters.
-        */}
         <p className="mt-2 text-[0.9375rem] text-muted-foreground">
-          {northStar.completionRate === null
-            ? `${num(northStar.sprintsLaunched)} launched. This fills in the first time one is completed.`
+          {northStar?.completionRate == null
+            ? `${num(northStar?.sprintsLaunched)} launched. This fills in the first time one is completed.`
             : null}
-          {northStar.completionRate !== null && (
+          {northStar?.completionRate != null && (
             <>
               of launched sprints were completed ({num(northStar.sprintsFinished)} of{' '}
               {num(northStar.sprintsLaunched)}).
             </>
           )}
         </p>
-        {northStar.sprintsLaunched > 0 && northStar.sprintsLaunched < 10 && (
+        {(northStar?.sprintsLaunched ?? 0) > 0 && (northStar?.sprintsLaunched ?? 0) < 10 && (
           <p className="mt-2 text-[0.8125rem] text-muted-foreground/80">
             Too few sprints for this to mean anything yet. The kill criterion in PART 13 only
             applies after three cohorts.
           </p>
         )}
 
-        {/*
-          The number behind the number.
-
-          Completion is a fact about the product; `shipped` is a fact about the
-          world. A run of sprints that all complete and ship nothing is the
-          failure mode that a completion rate alone cannot see, and it is the
-          one that would matter most.
-        */}
         <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 border-t pt-6 sm:grid-cols-3">
           <div>
             <dt className="text-[0.8125rem] text-muted-foreground">Left something real behind</dt>
             <dd className="stat mt-1 text-[1.5rem] tabular-nums">
-              {num(northStar.shipped)}
-              {/* "0 — of completions" read as a broken string. With nothing
-                  completed there is no share to quote, so nothing is quoted. */}
-              {northStar.outcomeRate !== null && (
+              {num(northStar?.shipped)}
+              {northStar?.outcomeRate != null && (
                 <span className="ml-2 text-[0.9375rem] text-muted-foreground">
                   {pct(northStar.outcomeRate)} of completions
                 </span>
@@ -401,7 +384,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           </div>
           <div>
             <dt className="text-[0.8125rem] text-muted-foreground">Proof settled by a program</dt>
-            <dd className="stat mt-1 text-[1.5rem]">{pct(northStar.verifiedShare)}</dd>
+            <dd className="stat mt-1 text-[1.5rem]">{pct(northStar?.verifiedShare)}</dd>
           </div>
         </dl>
       </section>
@@ -437,29 +420,29 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
 
       {/* ---- Funnel -------------------------------------------------------- */}
       <Group title="Funnel · all time">
-        <Stat label="Ideas scored" value={num(funnel.ideasScored)} />
-        <Stat label="L1 to L2" value={pct(funnel.l1ToL2)} note={`${num(funnel.scoresConverted)} converted`} />
-        <Stat label="Accounts" value={num(funnel.usersTotal)} />
+        <Stat label="Ideas scored" value={num(funnel?.ideasScored)} />
+        <Stat label="L1 to L2" value={pct(funnel?.l1ToL2)} note={`${num(funnel?.scoresConverted)} converted`} />
+        <Stat label="Accounts" value={num(funnel?.usersTotal)} />
         <Stat
           label="Setup finished"
-          value={pct(funnel.setupCompletion)}
-          note={`${num(funnel.sprintsCreated)} started the wizard`}
+          value={pct(funnel?.setupCompletion)}
+          note={`${num(funnel?.sprintsCreated)} started the wizard`}
         />
       </Group>
 
       {/* ---- Engagement ---------------------------------------------------- */}
       <Group title="Engagement · all time">
-        <Stat label="Task completion" value={pct(engagement.completionRate)} />
+        <Stat label="Task completion" value={pct(engagement?.completionRate)} />
         <Stat
           label="Tasks done"
-          value={num(engagement.tasksCompleted)}
-          note={`${num(engagement.tasksMissed)} missed`}
+          value={num(engagement?.tasksCompleted)}
+          note={`${num(engagement?.tasksMissed)} missed`}
         />
-        <Stat label="Quit" value={num(engagement.sprintsQuit)} note="chose to stop" />
+        <Stat label="Quit" value={num(engagement?.sprintsQuit)} note="chose to stop" />
         <Stat
           label="Failed"
-          value={num(engagement.sprintsFailed)}
-          note={`${num(engagement.sprintsIncomplete)} ran out of time`}
+          value={num(engagement?.sprintsFailed)}
+          note={`${num(engagement?.sprintsIncomplete)} ran out of time`}
         />
       </Group>
 
@@ -467,20 +450,20 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       <Group title="Quality and safety · all time">
         <Stat
           label="Proof approval"
-          value={pct(quality.approvalRate)}
-          note={`${num(quality.proofApproved)} approved · ${num(quality.proofRejected)} rejected`}
+          value={pct(quality?.approvalRate)}
+          note={`${num(quality?.proofApproved)} approved · ${num(quality?.proofRejected)} rejected`}
         />
-        <Stat label="Awaiting review" value={num(quality.flaggedPending)} />
-        <Stat label="Open safety cases" value={num(quality.safetyOpen)} />
-        <Stat label="Repeat sprinters" value={num(retention.repeatSprinters)} />
+        <Stat label="Awaiting review" value={num(quality?.flaggedPending)} />
+        <Stat label="Open safety cases" value={num(quality?.safetyOpen)} />
+        <Stat label="Repeat sprinters" value={num(retention?.repeatSprinters)} />
       </Group>
 
       {/* ---- Choices ------------------------------------------------------- */}
       <Group title="Privacy level chosen">
-        <Stat label="Private" value={num(intensity.PRIVATE)} />
-        <Stat label="Cohort" value={num(intensity.COHORT)} />
-        <Stat label="Public" value={num(intensity.PUBLIC)} />
-        <Stat label="Active in 90d" value={num(retention.activeLast90Days)} />
+        <Stat label="Private" value={num(intensity?.PRIVATE)} />
+        <Stat label="Cohort" value={num(intensity?.COHORT)} />
+        <Stat label="Public" value={num(intensity?.PUBLIC)} />
+        <Stat label="Active in 90d" value={num(retention?.activeLast90Days)} />
       </Group>
 
       <p className="text-[0.75rem] text-muted-foreground/70">
