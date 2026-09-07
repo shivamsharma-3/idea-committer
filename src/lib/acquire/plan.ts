@@ -86,19 +86,19 @@ THE CORE CONVERSION FUNNEL:
 Choose the progression matching the PRIMARY CHANNEL:
 
 For DIRECT OUTBOUND / COLD EMAIL / LINKEDIN (B2B / Local Practices / Companies):
-- Day 1 (Find Businesses): Find 20 target practices, companies, or entities that experience this pain point.
-  Deliverable: "20 URLs of target businesses or practices" (proofType: TEXT, checks: [min_urls: 20]).
-- Day 2 (Identify Decision-Makers): Identify the specific decision-maker (owner, office manager, billing lead) at each of the 20 targets.
+- Day 1 (Source Initial Targets): Find 10 target practices, companies, or clinics using Google Maps, industry directories, or registries.
+  Deliverable: "10 URLs of target businesses or practices" (proofType: TEXT, checks: [min_urls: 10]).
+- Day 2 (Expand & Identify Decision-Makers): Find 10 more targets and identify the named decision-maker (owner, office manager, billing lead) for all 20.
   Deliverable: "List of 20 named decision-makers and contact details" (proofType: TEXT, checks: [min_words: 100]).
-- Day 3 (Contact First 10): Send personalized direct messages or emails to the first 10 decision-makers asking an open question about their current process.
+- Day 3 (Contact First 10): Send personalized, question-first outreach to the first 10 decision-makers asking about their current workflow.
   Deliverable: "Screenshots of 10 personalized outreach messages sent" (proofType: SCREENSHOT, checks: []).
-- Day 4 (Contact Next 10): Send personalized direct messages or emails to the remaining 10 decision-makers.
+- Day 4 (Contact Next 10): Send personalized outreach to the remaining 10 decision-makers.
   Deliverable: "Screenshots of 10 personalized outreach messages sent" (proofType: SCREENSHOT, checks: []).
-- Day 5 (Converse & Listen): Have conversations with respondents, learning their current workarounds and recording objections.
-  Deliverable: "Detailed notes on responses, objections, and current workarounds" (proofType: TEXT, checks: [min_words: 150]).
-- Day 6 (Follow Up & Book Demos): Send a polite follow-up to contacts who showed interest or went quiet to book demo calls.
-  Deliverable: "Screenshots of follow-up messages sent and demo bookings" (proofType: SCREENSHOT, checks: []).
-- Day 7 (Audit Funnel & Decide Next Move): Review your outreach funnel (20 practices -> 20 contacts -> 10 reached -> 5 talked -> 2-3 demos), record drop-offs, and state the single change for next week.
+- Day 5 (Converse & Follow Up): Engage in dialogue with respondents and send a courteous follow-up bump to unread contacts.
+  Deliverable: "Detailed notes on responses, objections, and follow-ups sent" (proofType: TEXT, checks: [min_words: 150]).
+- Day 6 (Book Discovery Calls): Propose times and schedule 15-minute discovery calls with interested leads.
+  Deliverable: "Screenshots of booked discovery calls or conversation confirmations" (proofType: SCREENSHOT, checks: []).
+- Day 7 (Audit Funnel & Decide Next Move): Review your outreach funnel (20 targets -> 20 contacts -> conversations -> 5 calls booked), record drop-offs, and state the single change for next week.
   Deliverable: "Funnel audit with numbers and the single change you will make next week" (proofType: TEXT, checks: [min_words: 150]).
 
 For PUBLIC FORUMS / COMMUNITIES / SOCIAL (Reddit, Discord, X, Product Hunt):

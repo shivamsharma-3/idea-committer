@@ -79,8 +79,9 @@ RULES
 - Do not promise guaranteed users; the goal is systematically finding where the
   funnel breaks and increasing the odds.
 - \`firstGoal\` is one concrete objective for this week, with a number in it
-  (e.g. "Get 5 conversations with solo builders"). AT MOST 12 WORDS - it is set
-  as a headline.
+  (e.g. "Book 5 discovery calls with independent dentists" or "Get 5 conversations with solo builders").
+  Use clear, natural verbs ("Book", "Get", "Find") rather than aggressive sales jargon ("Secure", "Close").
+  AT MOST 12 WORDS - it is set as a headline.
 - Plain text. No lists, no headings, no exclamation marks.
 
 Return JSON: {diagnosis, biggestRisk, firstGoal}`;
@@ -234,7 +235,8 @@ design clients in under two minutes" is a benefit somebody can want.
 - redditReply: how the FOUNDER should answer somebody describing this problem in a thread.
   CRITICAL REDDIT RULES:
   * NEVER pitch your product directly (NEVER say "I run the product that tackles...", "Our software solves...", or drop a link). Direct pitching gets ignored or removed as spam.
-  * Write from an authentic peer perspective. Empathize with their situation, share a concise insight about why the manual workflow breaks, and end with an open question about how they currently handle it.
+  * NEVER fake personal employment in their profession (e.g. NEVER write "I've been in the same spot spending hours in the billing system..." if you haven't actually worked that role). Fake peer astroturfing destroys trust.
+  * Instead, ask a direct, curious, and thoughtful question about their actual workflow: acknowledge why the manual workaround is frustrating, and ask how they currently prioritize, triage, or handle it. Under 60 words.
   * Use Reddit for learning and workflow inquiry, not hard selling.
 - linkedinPost: under 120 words, about the problem rather than the launch.
 - searchQueries: an array of 5 or 6 natural, realistic search queries that people with this
