@@ -92,13 +92,11 @@ async function loadQueue(): Promise<QueueItem[]> {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ range?: string }> | { range?: string };
+  searchParams: Promise<{ range?: string }>;
 }) {
   let range = parseRange(undefined);
   try {
-    const rawParams = searchParams && typeof (searchParams as { then?: unknown }).then === 'function'
-      ? await (searchParams as Promise<{ range?: string }>)
-      : (searchParams as { range?: string } | undefined);
+    const rawParams = await Promise.resolve(searchParams).catch(() => ({ range: '7d' }));
     range = parseRange(rawParams?.range);
   } catch {
     range = parseRange(undefined);
