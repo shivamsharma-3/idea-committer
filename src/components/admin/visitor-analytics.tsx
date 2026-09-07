@@ -2,265 +2,169 @@
 
 import * as React from 'react';
 import type { VisitorAnalytics } from '@/lib/admin';
-import { Laptop, Smartphone, Tablet, Globe, Compass, Monitor } from 'lucide-react';
+import { Laptop, Smartphone, Tablet, Globe, Monitor, Compass } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-function StatCard({
-  title,
-  value,
-  subtitle,
-  badge,
-  icon: Icon,
-}: {
-  title: string;
-  value: string | number;
-  subtitle?: string;
-  badge?: React.ReactNode;
-  icon?: React.ComponentType<{ className?: string }>;
-}) {
+function BarRow({ label, count, pct, color = 'bg-primary' }: { label: string; count: number; pct: number; color?: string }) {
   return (
-    <div className="surface relative flex flex-col justify-between overflow-hidden p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-            {title}
-          </p>
-          <p className="stat mt-2 text-[2.25rem] font-semibold leading-none tabular-nums">
-            {typeof value === 'number' ? value.toLocaleString() : value}
-          </p>
+    <div className="space-y-1 py-2.5 border-b border-border/40 last:border-0">
+      <div className="flex items-center justify-between gap-3 text-[0.875rem]">
+        <span className="truncate">{label}</span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="stat font-mono tabular-nums text-muted-foreground">{count.toLocaleString()}</span>
+          <span className="stat w-10 text-right font-mono font-semibold tabular-nums">{pct}%</span>
         </div>
-        {badge ? (
-          badge
-        ) : Icon ? (
-          <div className="rounded-lg bg-primary/10 p-2.5 text-primary">
-            <Icon className="h-5 w-5" />
-          </div>
-        ) : null}
       </div>
-      {subtitle && (
-        <p className="mt-3 text-[0.8125rem] text-muted-foreground leading-snug">{subtitle}</p>
-      )}
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+        <div className={cn('h-full rounded-full transition-all duration-500', color)} style={{ width: `${Math.max(pct, 2)}%` }} />
+      </div>
     </div>
   );
 }
 
-function DeviceIcon({ device }: { device: string }) {
-  switch (device.toLowerCase()) {
-    case 'mobile':
-      return <Smartphone className="h-4 w-4 text-emerald-500" />;
-    case 'tablet':
-      return <Tablet className="h-4 w-4 text-amber-500" />;
-    default:
-      return <Laptop className="h-4 w-4 text-blue-500" />;
-  }
+function StatCard({ label, value, sub, icon: Icon, live }: {
+  label: string; value: string | number; sub?: string;
+  icon?: React.ComponentType<{ className?: string }>; live?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-muted-foreground">{label}</span>
+        {live ? (
+          <span className="flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.625rem] font-semibold text-emerald-500">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            </span>
+            LIVE
+          </span>
+        ) : Icon ? (
+          <div className="rounded-md bg-muted p-1.5"><Icon className="h-3.5 w-3.5 text-muted-foreground" /></div>
+        ) : null}
+      </div>
+      <p className="stat text-[1.875rem] leading-none tabular-nums sm:text-[2.25rem]">
+        {typeof value === 'number' ? value.toLocaleString() : value}
+      </p>
+      {sub && <p className="text-[0.8125rem] text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
+function SectionCard({ title, icon: Icon, count, children }: {
+  title: string; icon?: React.ComponentType<{ className?: string }>; count?: React.ReactNode; children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-xl border border-border bg-card">
+      <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
+        <div className="flex items-center gap-2">
+          {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
+          <h3 className="text-[0.8125rem] font-semibold">{title}</h3>
+        </div>
+        {count && <span className="font-mono text-[0.75rem] text-muted-foreground">{count}</span>}
+      </div>
+      <div className="p-5">{children}</div>
+    </section>
+  );
 }
 
 export function VisitorAnalyticsView({ visitors }: { visitors: VisitorAnalytics }) {
-  const {
-    liveVisitors,
-    totalUniqueVisitors,
-    totalVisits,
-    locationBreakdown,
-    deviceBreakdown,
-    browserBreakdown,
-    osBreakdown,
-  } = visitors;
+  const { liveVisitors, totalUniqueVisitors, totalVisits, locationBreakdown, deviceBreakdown, browserBreakdown, osBreakdown } = visitors;
+  const avgPages = totalUniqueVisitors > 0 ? (totalVisits / totalUniqueVisitors).toFixed(1) : '0';
+  const deviceColors: Record<string, string> = { desktop: 'bg-blue-500', mobile: 'bg-emerald-500', tablet: 'bg-amber-500' };
 
   return (
-    <div className="space-y-6">
-      {/* Overview Cards */}
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Live Active Visitors"
-          value={liveVisitors}
-          subtitle="Currently browsing on site (last 5 mins)"
-          badge={
-            <div className="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-emerald-500 font-mono text-[0.75rem] font-medium">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              LIVE NOW
-            </div>
-          }
-        />
-        <StatCard
-          title="Total Unique Visitors"
-          value={totalUniqueVisitors}
-          subtitle="Distinct visitors recorded in window"
-          icon={Globe}
-        />
-        <StatCard
-          title="Total Page Sessions"
-          value={totalVisits}
-          subtitle="Combined sessions across all pages"
-          icon={Monitor}
-        />
-        <StatCard
-          title="Avg. Pages / Visitor"
-          value={totalUniqueVisitors > 0 ? (totalVisits / totalUniqueVisitors).toFixed(1) : '0'}
-          subtitle="Sessions per unique visitor"
-          icon={Compass}
-        />
+    <div className="space-y-4">
+      {/* KPI row */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Live now" value={liveVisitors} sub="On site last 5 min" live />
+        <StatCard label="Unique visitors" value={totalUniqueVisitors} sub="In window" icon={Globe} />
+        <StatCard label="Total sessions" value={totalVisits} sub="All page visits" icon={Monitor} />
+        <StatCard label="Pages / visitor" value={avgPages} sub="Sessions per unique" icon={Compass} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Locations Breakdown */}
-        <section className="surface p-5 sm:p-6">
-          <div className="flex items-center justify-between border-b pb-4">
-            <div className="flex items-center gap-2">
-              <Globe className="h-4 w-4 text-primary" />
-              <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-foreground font-semibold">
-                Visitor Locations
-              </h3>
-            </div>
-            <span className="font-mono text-[0.6875rem] text-muted-foreground">
-              {locationBreakdown.length} Countries
-            </span>
-          </div>
-
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Locations */}
+        <SectionCard title="Visitor locations" icon={Globe} count={`${locationBreakdown.length} countries`}>
           {locationBreakdown.length === 0 ? (
-            <p className="mt-6 text-center text-[0.875rem] text-muted-foreground py-6">
-              No location data recorded yet in this timeframe.
-            </p>
+            <p className="py-6 text-center text-[0.875rem] text-muted-foreground">No location data yet.</p>
           ) : (
-            <div className="mt-4 space-y-3">
-              {locationBreakdown.slice(0, 7).map((item) => (
-                <div key={item.country} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between text-[0.8125rem]">
-                    <span className="font-medium">
-                      {item.country === 'Unknown' ? '🌐 Unknown / Local' : `📍 ${item.country}`}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <span className="stat tabular-nums text-muted-foreground">
-                        {item.count.toLocaleString()} visits
-                      </span>
-                      <span className="stat w-10 text-right tabular-nums font-semibold">
-                        {item.percentage}%
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all duration-500"
-                      style={{ width: `${Math.max(item.percentage, 3)}%` }}
-                    />
-                  </div>
-                </div>
+            <div>
+              {locationBreakdown.slice(0, 8).map((item) => (
+                <BarRow
+                  key={item.country}
+                  label={item.country === 'Unknown' ? '🌐 Unknown / Local' : `🌍 ${item.country}`}
+                  count={item.count}
+                  pct={item.percentage}
+                />
               ))}
             </div>
           )}
-        </section>
+        </SectionCard>
 
-        {/* Device Types Breakdown */}
-        <section className="surface p-5 sm:p-6">
-          <div className="flex items-center justify-between border-b pb-4">
-            <div className="flex items-center gap-2">
-              <Laptop className="h-4 w-4 text-primary" />
-              <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-foreground font-semibold">
-                Device Distribution
-              </h3>
-            </div>
-          </div>
-
+        {/* Devices */}
+        <SectionCard title="Device breakdown" icon={Laptop}>
           {deviceBreakdown.length === 0 ? (
-            <p className="mt-6 text-center text-[0.875rem] text-muted-foreground py-6">
-              No device data recorded yet.
-            </p>
+            <p className="py-6 text-center text-[0.875rem] text-muted-foreground">No device data yet.</p>
           ) : (
-            <div className="mt-4 space-y-4">
+            <div className="space-y-4">
               <div className="grid grid-cols-3 gap-3">
-                {['Desktop', 'Mobile', 'Tablet'].map((devName) => {
-                  const item = deviceBreakdown.find((d) => d.device.toLowerCase() === devName.toLowerCase());
-                  const count = item?.count ?? 0;
-                  const pct = item?.percentage ?? 0;
-
+                {['Desktop', 'Mobile', 'Tablet'].map((name) => {
+                  const item = deviceBreakdown.find((d) => d.device.toLowerCase() === name.toLowerCase());
+                  const IconC = name === 'Mobile' ? Smartphone : name === 'Tablet' ? Tablet : Laptop;
                   return (
-                    <div
-                      key={devName}
-                      className="rounded-lg border bg-background/50 p-3.5 text-center"
-                    >
-                      <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
-                        <DeviceIcon device={devName} />
+                    <div key={name} className="rounded-lg border bg-muted/30 p-3 text-center">
+                      <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
+                        <IconC className={cn('h-4 w-4', name === 'Mobile' ? 'text-emerald-500' : name === 'Tablet' ? 'text-amber-500' : 'text-blue-500')} />
                       </div>
-                      <p className="mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground">
-                        {devName}
-                      </p>
-                      <p className="stat mt-1 text-[1.25rem] font-semibold tabular-nums">
-                        {pct}%
-                      </p>
-                      <p className="text-[0.75rem] text-muted-foreground tabular-nums">
-                        {count.toLocaleString()}
-                      </p>
+                      <p className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">{name}</p>
+                      <p className="stat mt-1 text-[1.25rem] font-bold tabular-nums">{item?.percentage ?? 0}%</p>
+                      <p className="font-mono text-[0.6875rem] tabular-nums text-muted-foreground">{(item?.count ?? 0).toLocaleString()}</p>
                     </div>
                   );
                 })}
               </div>
-
-              {/* Combined Progress Bar */}
-              <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-secondary flex">
-                {deviceBreakdown.map((item, idx) => {
-                  const colors = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500'];
-                  return (
-                    <div
-                      key={item.device}
-                      className={cn('h-full transition-all', colors[idx % colors.length])}
-                      style={{ width: `${item.percentage}%` }}
-                      title={`${item.device}: ${item.percentage}%`}
-                    />
-                  );
-                })}
+              {/* Stacked bar */}
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-secondary">
+                {deviceBreakdown.map((item) => (
+                  <div
+                    key={item.device}
+                    className={cn('h-full transition-all', deviceColors[item.device.toLowerCase()] ?? 'bg-primary')}
+                    style={{ width: `${item.percentage}%` }}
+                    title={`${item.device}: ${item.percentage}%`}
+                  />
+                ))}
               </div>
             </div>
           )}
-        </section>
+        </SectionCard>
       </div>
 
-      {/* Browser & OS Grids */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Browser Breakdown */}
-        <section className="surface p-5 sm:p-6">
-          <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground border-b pb-3 font-semibold">
-            Browsers Used
-          </h3>
-          <div className="mt-4 space-y-3">
-            {browserBreakdown.length === 0 ? (
-              <p className="text-[0.875rem] text-muted-foreground">No browser metrics.</p>
-            ) : (
-              browserBreakdown.slice(0, 5).map((item) => (
-                <div key={item.browser} className="flex items-center justify-between text-[0.8125rem]">
-                  <span className="font-medium text-foreground">{item.browser}</span>
-                  <div className="flex items-center gap-3">
-                    <span className="stat text-muted-foreground tabular-nums">{item.count} sessions</span>
-                    <span className="stat font-mono font-semibold text-primary tabular-nums">{item.percentage}%</span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Browsers */}
+        <SectionCard title="Browsers">
+          {browserBreakdown.length === 0 ? (
+            <p className="py-4 text-center text-[0.875rem] text-muted-foreground">No browser metrics.</p>
+          ) : (
+            <div>
+              {browserBreakdown.slice(0, 6).map((item) => (
+                <BarRow key={item.browser} label={item.browser} count={item.count} pct={item.percentage} color="bg-blue-500" />
+              ))}
+            </div>
+          )}
+        </SectionCard>
 
-        {/* Operating Systems Breakdown */}
-        <section className="surface p-5 sm:p-6">
-          <h3 className="font-mono text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground border-b pb-3 font-semibold">
-            Operating Systems
-          </h3>
-          <div className="mt-4 space-y-3">
-            {osBreakdown.length === 0 ? (
-              <p className="text-[0.875rem] text-muted-foreground">No OS metrics.</p>
-            ) : (
-              osBreakdown.slice(0, 5).map((item) => (
-                <div key={item.os} className="flex items-center justify-between text-[0.8125rem]">
-                  <span className="font-medium text-foreground">{item.os}</span>
-                  <div className="flex items-center gap-3">
-                    <span className="stat text-muted-foreground tabular-nums">{item.count} sessions</span>
-                    <span className="stat font-mono font-semibold text-primary tabular-nums">{item.percentage}%</span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+        {/* OS */}
+        <SectionCard title="Operating systems">
+          {osBreakdown.length === 0 ? (
+            <p className="py-4 text-center text-[0.875rem] text-muted-foreground">No OS metrics.</p>
+          ) : (
+            <div>
+              {osBreakdown.slice(0, 6).map((item) => (
+                <BarRow key={item.os} label={item.os} count={item.count} pct={item.percentage} color="bg-violet-500" />
+              ))}
+            </div>
+          )}
+        </SectionCard>
       </div>
     </div>
   );
