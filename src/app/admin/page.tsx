@@ -92,10 +92,18 @@ async function loadQueue(): Promise<QueueItem[]> {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string }>;
+  searchParams?: Promise<{ range?: string }> | { range?: string };
 }) {
-  const resolvedParams = await searchParams.catch(() => ({ range: '7d' }));
-  const range = parseRange(resolvedParams?.range);
+  let range = parseRange(undefined);
+  try {
+    const rawParams = searchParams && typeof (searchParams as { then?: unknown }).then === 'function'
+      ? await (searchParams as Promise<{ range?: string }>)
+      : (searchParams as { range?: string } | undefined);
+    range = parseRange(rawParams?.range);
+  } catch {
+    range = parseRange(undefined);
+  }
+
   let authorised = false;
   try {
     authorised = await isAdmin();
@@ -104,15 +112,16 @@ export default async function AdminPage({
   }
 
   if (!authorised) {
+    const tokenExists = Boolean(env.adminToken);
     return (
       <div className="mx-auto w-full max-w-[42rem] px-6 py-20">
         <h1 className="display text-[2rem] leading-tight">Admin</h1>
         <p className="mt-3 max-w-[32rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {env.adminToken
+          {tokenExists
             ? 'Enter the shared admin token. The session lasts 12 hours.'
             : 'ADMIN_TOKEN is not set in this environment, so there is nothing to sign in to yet.'}
         </p>
-        {env.adminToken && <AdminLogin />}
+        {tokenExists && <AdminLogin />}
       </div>
     );
   }
@@ -123,20 +132,33 @@ export default async function AdminPage({
 
   try {
     const results = await Promise.all([
-      computeMetrics(range),
-      loadQueue(),
-      loadPeople({ take: 100 }),
+      computeMetrics(range).catch((err) => {
+        console.error('computeMetrics failed:', err);
+        return getDefaultMetrics(range);
+      }),
+      loadQueue().catch((err) => {
+        console.error('loadQueue failed:', err);
+        return [];
+      }),
+      loadPeople({ take: 100 }).catch((err) => {
+        console.error('loadPeople failed:', err);
+        return { people: [], nextCursor: null };
+      }),
     ]);
-    metrics = results[0];
-    queue = results[1];
-    roster = results[2];
+    metrics = results[0] ?? getDefaultMetrics(range);
+    queue = results[1] ?? [];
+    roster = results[2] ?? { people: [], nextCursor: null };
   } catch (err) {
     console.error('Failed to load admin data:', err);
   }
 
-  const cleanMetrics = JSON.parse(JSON.stringify(metrics));
-  const cleanPeople = JSON.parse(JSON.stringify(roster.people));
-  const cleanQueue = JSON.parse(JSON.stringify(queue));
+  const cleanMetrics = JSON.parse(JSON.stringify(metrics ?? getDefaultMetrics(range)));
+  const cleanPeople = JSON.parse(JSON.stringify(roster?.people ?? []));
+  const cleanQueue = JSON.parse(JSON.stringify(queue ?? []));
+
+  const liveCount = cleanMetrics?.visitors?.liveVisitors ?? 0;
+  const uniqueCount = cleanMetrics?.visitors?.totalUniqueVisitors ?? 0;
+  const generatedAtStr = String(cleanMetrics?.generatedAt ?? new Date().toISOString()).replace('T', ' ').slice(0, 19);
 
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 py-10">
@@ -148,10 +170,10 @@ export default async function AdminPage({
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
               </span>
-              {cleanMetrics.visitors.liveVisitors} Live {cleanMetrics.visitors.liveVisitors === 1 ? 'Visitor' : 'Visitors'}
+              {liveCount} Live {liveCount === 1 ? 'Visitor' : 'Visitors'}
             </span>
             <span className="font-mono text-[0.6875rem] text-muted-foreground">
-              {cleanMetrics.visitors.totalUniqueVisitors.toLocaleString()} Unique Visitors ({RANGE_LABEL[range]})
+              {uniqueCount.toLocaleString()} Unique Visitors ({RANGE_LABEL[range]})
             </span>
           </div>
           <h1 className="display mt-2 text-[2rem] leading-tight">Instrument panel</h1>
@@ -165,7 +187,7 @@ export default async function AdminPage({
             <RangePicker current={range} />
           </Suspense>
           <p className="stat text-[0.75rem] tabular-nums text-muted-foreground">
-            {String(cleanMetrics.generatedAt).replace('T', ' ').slice(0, 19)} UTC
+            {generatedAtStr} UTC
           </p>
           <a
             href="/api/admin/metrics"

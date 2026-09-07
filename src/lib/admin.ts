@@ -33,28 +33,39 @@ function adminCookieValue(): string {
 }
 
 export async function signInAdmin(token: string): Promise<boolean> {
-  if (!env.adminToken || !token) return false;
-  if (!safeEqual(hmac(token), hmac(env.adminToken))) return false;
+  try {
+    if (!env.adminToken || !token) return false;
+    if (!safeEqual(hmac(token), hmac(env.adminToken))) return false;
 
-  (await cookies()).set(ADMIN_COOKIE, adminCookieValue(), {
-    httpOnly: true,
-    secure: env.isProd,
-    sameSite: 'strict',
-    path: '/',
-    maxAge: 12 * 3600,
-  });
-  return true;
+    (await cookies()).set(ADMIN_COOKIE, adminCookieValue(), {
+      httpOnly: true,
+      secure: env.isProd,
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 12 * 3600,
+    });
+    return true;
+  } catch (err) {
+    console.error('signInAdmin error:', err);
+    return false;
+  }
 }
 
 export async function signOutAdmin(): Promise<void> {
-  (await cookies()).delete(ADMIN_COOKIE);
+  try {
+    (await cookies()).delete(ADMIN_COOKIE);
+  } catch {}
 }
 
 export async function isAdmin(): Promise<boolean> {
-  if (!env.adminToken) return false;
-  const raw = (await cookies()).get(ADMIN_COOKIE)?.value;
-  if (!raw) return false;
-  return safeEqual(raw, adminCookieValue());
+  try {
+    if (!env.adminToken) return false;
+    const raw = (await cookies()).get(ADMIN_COOKIE)?.value;
+    if (!raw) return false;
+    return safeEqual(raw, adminCookieValue());
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------

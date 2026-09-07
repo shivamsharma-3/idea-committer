@@ -24,7 +24,7 @@ export function AdminLogin() {
     });
 
     if (response.ok) {
-      router.refresh();
+      window.location.href = '/admin';
       return;
     }
 
