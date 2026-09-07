@@ -28,59 +28,64 @@ function categoriesOf(value: unknown): string[] {
 }
 
 async function loadQueue(): Promise<QueueItem[]> {
-  const [flags, incidents, reports] = await Promise.all([
-    prisma.moderationFlag.findMany({
-      where: { state: ModerationState.PENDING },
-      orderBy: { createdAt: 'asc' },
-      take: 50,
-    }),
-    prisma.safetyIncident.findMany({
-      where: { resolvedAt: null },
-      orderBy: { createdAt: 'asc' },
-      include: { user: { select: { email: true } } },
-      take: 25,
-    }),
-    prisma.report.findMany({
-      where: { resolvedAt: null },
-      orderBy: { createdAt: 'asc' },
-      take: 25,
-    }),
-  ]);
+  try {
+    const [flags, incidents, reports] = await Promise.all([
+      prisma.moderationFlag.findMany({
+        where: { state: ModerationState.PENDING },
+        orderBy: { createdAt: 'asc' },
+        take: 50,
+      }),
+      prisma.safetyIncident.findMany({
+        where: { resolvedAt: null },
+        orderBy: { createdAt: 'asc' },
+        include: { user: { select: { email: true } } },
+        take: 25,
+      }),
+      prisma.report.findMany({
+        where: { resolvedAt: null },
+        orderBy: { createdAt: 'asc' },
+        take: 25,
+      }),
+    ]);
 
-  const items: QueueItem[] = [
-    ...incidents.map((incident) => ({
-      id: incident.id,
-      kind: 'incident' as const,
-      createdAt: incident.createdAt.toISOString(),
-      title: `Safety incident · ${incident.user.email}`,
-      body: incident.notifiedAt
-        ? `Alert sent ${incident.notifiedAt.toISOString()}. Sprint paused, crisis resources delivered. Confirm a person has followed up.`
-        : 'Alert was not delivered. Follow up directly and check the email provider.',
-      categories: categoriesOf(incident.categories),
-    })),
-    ...flags.map((flag) => ({
-      id: flag.id,
-      kind: 'flag' as const,
-      createdAt: flag.createdAt.toISOString(),
-      title: `${flag.subjectType} · held from display`,
-      body: flag.excerpt,
-      categories: categoriesOf(flag.categories),
-    })),
-    ...reports.map((report) => ({
-      id: report.id,
-      kind: 'report' as const,
-      createdAt: report.createdAt.toISOString(),
-      title: `Reported ${report.subjectType} · ${report.reason}`,
-      body:
-        (report.detail ?? 'No detail given.') +
-        (report.autoTakedownAt
-          ? `\nAuto-takedown at ${report.autoTakedownAt.toISOString()} if untouched.`
-          : ''),
-      categories: [],
-    })),
-  ];
+    const items: QueueItem[] = [
+      ...incidents.map((incident) => ({
+        id: incident.id,
+        kind: 'incident' as const,
+        createdAt: incident.createdAt.toISOString(),
+        title: `Safety incident · ${incident.user?.email ?? 'Unknown user'}`,
+        body: incident.notifiedAt
+          ? `Alert sent ${incident.notifiedAt.toISOString()}. Sprint paused, crisis resources delivered. Confirm a person has followed up.`
+          : 'Alert was not delivered. Follow up directly and check the email provider.',
+        categories: categoriesOf(incident.categories),
+      })),
+      ...flags.map((flag) => ({
+        id: flag.id,
+        kind: 'flag' as const,
+        createdAt: flag.createdAt.toISOString(),
+        title: `${flag.subjectType} · held from display`,
+        body: flag.excerpt,
+        categories: categoriesOf(flag.categories),
+      })),
+      ...reports.map((report) => ({
+        id: report.id,
+        kind: 'report' as const,
+        createdAt: report.createdAt.toISOString(),
+        title: `Reported ${report.subjectType} · ${report.reason}`,
+        body:
+          (report.detail ?? 'No detail given.') +
+          (report.autoTakedownAt
+            ? `\nAuto-takedown at ${report.autoTakedownAt.toISOString()} if untouched.`
+            : ''),
+        categories: [],
+      })),
+    ];
 
-  return items;
+    return items;
+  } catch (err) {
+    console.error('Failed to load queue:', err);
+    return [];
+  }
 }
 
 export default async function AdminPage({
@@ -89,7 +94,12 @@ export default async function AdminPage({
   searchParams: Promise<{ range?: string }>;
 }) {
   const range = parseRange((await searchParams).range);
-  const authorised = await isAdmin();
+  let authorised = false;
+  try {
+    authorised = await isAdmin();
+  } catch {
+    authorised = false;
+  }
 
   if (!authorised) {
     return (
@@ -105,11 +115,23 @@ export default async function AdminPage({
     );
   }
 
-  const [metrics, queue, roster] = await Promise.all([
-    computeMetrics(range),
-    loadQueue(),
-    loadPeople({ take: 100 }),
-  ]);
+  let metrics;
+  let queue: QueueItem[] = [];
+  let roster: Awaited<ReturnType<typeof loadPeople>> = { people: [], nextCursor: null };
+
+  try {
+    const results = await Promise.all([
+      computeMetrics(range),
+      loadQueue(),
+      loadPeople({ take: 100 }),
+    ]);
+    metrics = results[0];
+    queue = results[1];
+    roster = results[2];
+  } catch (err) {
+    console.error('Failed to load admin data:', err);
+    metrics = await computeMetrics(range);
+  }
 
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 py-10">

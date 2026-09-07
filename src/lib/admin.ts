@@ -497,74 +497,85 @@ export async function loadPeople(
  * visitors would be inventing a number.
  */
 export async function loadAcquisition(range: Range = '7d') {
-  const win = windowFor(range);
-  const sinceDay = win.since ? win.since.toISOString().slice(0, 10) : undefined;
+  try {
+    const win = windowFor(range);
+    const sinceDay = win.since ? win.since.toISOString().slice(0, 10) : undefined;
 
-  const [visits, sessions, usersTotal, launched, newUsers, newSprints] = await Promise.all([
-    prisma.pageVisit.findMany({
-      where: sinceDay ? { day: { gte: sinceDay } } : {},
-      select: { day: true, hour: true, path: true, source: true, count: true },
-    }),
-    // Distinct anonymous sessions that got as far as scoring an idea.
-    prisma.l1Score.findMany({
-      where: win.since ? { createdAt: { gte: win.since } } : {},
-      distinct: ['sessionId'],
-      select: { sessionId: true },
-    }),
-    // Stocks - true as of now, not filtered by the window. See lib/range.ts.
-    prisma.user.count(),
-    prisma.sprint.count({ where: { status: { not: SprintStatus.SETUP } } }),
-    // Flows - what happened inside the window.
-    prisma.user.count({ where: win.since ? { createdAt: { gte: win.since } } : {} }),
-    prisma.sprint.count({
-      where: {
-        status: { not: SprintStatus.SETUP },
-        ...(win.since ? { startDate: { gte: win.since } } : {}),
-      },
-    }),
-  ]);
+    const [visits, sessions, usersTotal, launched, newUsers, newSprints] = await Promise.all([
+      prisma.pageVisit.findMany({
+        where: sinceDay ? { day: { gte: sinceDay } } : {},
+        select: { day: true, hour: true, path: true, source: true, count: true },
+      }),
+      // Distinct anonymous sessions that got as far as scoring an idea.
+      prisma.l1Score.findMany({
+        where: win.since ? { createdAt: { gte: win.since } } : {},
+        distinct: ['sessionId'],
+        select: { sessionId: true },
+      }),
+      // Stocks - true as of now, not filtered by the window. See lib/range.ts.
+      prisma.user.count(),
+      prisma.sprint.count({ where: { status: { not: SprintStatus.SETUP } } }),
+      // Flows - what happened inside the window.
+      prisma.user.count({ where: win.since ? { createdAt: { gte: win.since } } : {} }),
+      prisma.sprint.count({
+        where: {
+          status: { not: SprintStatus.SETUP },
+          ...(win.since ? { startDate: { gte: win.since } } : {}),
+        },
+      }),
+    ]);
 
-  /*
-   * The hourly window has to filter inside the day it starts in. Fetching by
-   * day is what keeps the query simple; dropping the hours before the cutoff
-   * here is what stops "last 24 hours" quietly meaning "last two days".
-   */
-  const cutoff = win.since ? bucketKey(win.since, 'hour') : null;
-  const rows =
-    win.grain === 'hour' && cutoff
-      ? visits.filter((v) => `${v.day}T${String(v.hour).padStart(2, '0')}` >= cutoff)
-      : visits;
+    const cutoff = win.since ? bucketKey(win.since, 'hour') : null;
+    const rows =
+      win.grain === 'hour' && cutoff
+        ? visits.filter((v) => `${v.day}T${String(v.hour).padStart(2, '0')}` >= cutoff)
+        : visits;
 
-  const bySource = new Map<string, number>();
-  const byPath = new Map<string, number>();
-  for (const row of rows) {
-    bySource.set(row.source, (bySource.get(row.source) ?? 0) + row.count);
-    byPath.set(row.path, (byPath.get(row.path) ?? 0) + row.count);
+    const bySource = new Map<string, number>();
+    const byPath = new Map<string, number>();
+    for (const row of rows) {
+      bySource.set(row.source, (bySource.get(row.source) ?? 0) + row.count);
+      byPath.set(row.path, (byPath.get(row.path) ?? 0) + row.count);
+    }
+
+    const top = (map: Map<string, number>) =>
+      [...map.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map(([name, count]) => ({ name, count }));
+
+    const views = rows.reduce((total, row) => total + row.count, 0);
+    const scored = sessions.length;
+
+    return {
+      views,
+      topSources: top(bySource),
+      topPages: top(byPath),
+      scored,
+      newUsers,
+      newSprints,
+      registered: usersTotal,
+      launched,
+      viewToScore: views > 0 ? scored / views : null,
+      scoreToSignup: scored > 0 ? newUsers / scored : null,
+      signupToLaunch: newUsers > 0 ? newSprints / newUsers : null,
+    };
+  } catch (err) {
+    console.error('Failed to load acquisition stats:', err);
+    return {
+      views: 0,
+      topSources: [],
+      topPages: [],
+      scored: 0,
+      newUsers: 0,
+      newSprints: 0,
+      registered: 0,
+      launched: 0,
+      viewToScore: null,
+      scoreToSignup: null,
+      signupToLaunch: null,
+    };
   }
-
-  const top = (map: Map<string, number>) =>
-    [...map.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([name, count]) => ({ name, count }));
-
-  const views = rows.reduce((total, row) => total + row.count, 0);
-  const scored = sessions.length;
-
-  return {
-    views,
-    topSources: top(bySource),
-    topPages: top(byPath),
-    scored,
-    newUsers,
-    newSprints,
-    // Stocks, kept so the funnel panel can say what the totals are.
-    registered: usersTotal,
-    launched,
-    viewToScore: views > 0 ? scored / views : null,
-    scoreToSignup: scored > 0 ? newUsers / scored : null,
-    signupToLaunch: newUsers > 0 ? newSprints / newUsers : null,
-  };
 }
 
 // ---------------------------------------------------------------------------
