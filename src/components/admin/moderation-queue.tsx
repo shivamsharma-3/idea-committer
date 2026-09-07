@@ -55,13 +55,13 @@ export function ModerationQueue({ items }: { items: QueueItem[] }) {
         <li key={item.id} className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={item.kind === 'incident' ? 'accent' : 'outline'}>{item.kind}</Badge>
-            {item.categories.map((category) => (
+            {(item.categories || []).map((category) => (
               <Badge key={category} tone="neutral">
                 {category}
               </Badge>
             ))}
             <span className="ml-auto text-[0.75rem] tabular-nums text-muted-foreground">
-              {new Date(item.createdAt).toLocaleString()}
+              {item.createdAt ? new Date(item.createdAt).toLocaleString() : ''}
             </span>
           </div>
 

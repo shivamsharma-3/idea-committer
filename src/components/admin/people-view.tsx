@@ -62,11 +62,18 @@ export function PeopleView({ people }: { people: PersonRow[] }) {
         </thead>
         <tbody>
           {people.map((person) => {
-            const sprint = person.current;
+            const sprint = person?.current;
+            const statusLabel = sprint?.status
+              ? (STATUS_LABEL[sprint.status] ?? String(sprint.status).toLowerCase())
+              : 'unknown';
+            const intensityLabel = sprint?.intensityLevel
+              ? String(sprint.intensityLevel).toLowerCase()
+              : '';
+
             return (
               <tr key={person.id} className="border-b border-border/60 align-top">
                 <td className="py-3 pr-4">
-                  <span className="break-all">{person.email}</span>
+                  <span className="break-all">{person.email || 'Unknown user'}</span>
                   {person.bannedAt && (
                     <span className="ml-2 rounded-full bg-muted px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
                       banned
@@ -79,10 +86,12 @@ export function PeopleView({ people }: { people: PersonRow[] }) {
                 <td className="py-3 pr-4">
                   {sprint ? (
                     <>
-                      <span>{STATUS_LABEL[sprint.status] ?? sprint.status.toLowerCase()}</span>
-                      <span className="ml-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
-                        {sprint.intensityLevel.toLowerCase()}
-                      </span>
+                      <span>{statusLabel}</span>
+                      {intensityLabel && (
+                        <span className="ml-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
+                          {intensityLabel}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <span className="text-muted-foreground">never started</span>
@@ -90,14 +99,14 @@ export function PeopleView({ people }: { people: PersonRow[] }) {
                 </td>
 
                 <td className="py-3 pr-4 font-mono text-[0.8125rem] tabular-nums">
-                  {sprint && sprint.totalDuration > 0 ? (
+                  {sprint && (sprint.totalDuration ?? 0) > 0 ? (
                     <>
                       <span>
-                        day {sprint.currentDay}/{sprint.totalDuration}
+                        day {sprint.currentDay ?? 1}/{sprint.totalDuration}
                       </span>
                       <span className="ml-2 text-muted-foreground">
-                        {sprint.done} done
-                        {sprint.missed > 0 && ` · ${sprint.missed} missed`}
+                        {sprint.done ?? 0} done
+                        {(sprint.missed ?? 0) > 0 && ` · ${sprint.missed} missed`}
                       </span>
                     </>
                   ) : (
@@ -106,8 +115,8 @@ export function PeopleView({ people }: { people: PersonRow[] }) {
                 </td>
 
                 <td className="py-3 font-mono text-[0.8125rem] tabular-nums text-muted-foreground">
-                  {person.sprintCount} started
-                  {person.finished > 0 && ` · ${person.finished} finished`}
+                  {person.sprintCount ?? 0} started
+                  {(person.finished ?? 0) > 0 && ` · ${person.finished} finished`}
                 </td>
               </tr>
             );
