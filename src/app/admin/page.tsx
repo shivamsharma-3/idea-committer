@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { ModerationState } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { computeMetrics, getDefaultMetrics, isAdmin, loadPeople } from '@/lib/admin';
@@ -93,7 +94,8 @@ export default async function AdminPage({
 }: {
   searchParams: Promise<{ range?: string }>;
 }) {
-  const range = parseRange((await searchParams).range);
+  const resolvedParams = await searchParams.catch(() => ({ range: '7d' }));
+  const range = parseRange(resolvedParams?.range);
   let authorised = false;
   try {
     authorised = await isAdmin();
@@ -132,13 +134,12 @@ export default async function AdminPage({
     console.error('Failed to load admin data:', err);
   }
 
+  const cleanMetrics = JSON.parse(JSON.stringify(metrics));
+  const cleanPeople = JSON.parse(JSON.stringify(roster.people));
+  const cleanQueue = JSON.parse(JSON.stringify(queue));
+
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 py-10">
-      {/*
-        A wider measure than the rest of the site. Every other page is prose
-        and wants 65 characters; this one is an instrument panel and wants as
-        many readings side by side as the screen will carry.
-      */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
         <div>
           <div className="flex items-center gap-3">
@@ -147,10 +148,10 @@ export default async function AdminPage({
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
               </span>
-              {metrics.visitors.liveVisitors} Live {metrics.visitors.liveVisitors === 1 ? 'Visitor' : 'Visitors'}
+              {cleanMetrics.visitors.liveVisitors} Live {cleanMetrics.visitors.liveVisitors === 1 ? 'Visitor' : 'Visitors'}
             </span>
             <span className="font-mono text-[0.6875rem] text-muted-foreground">
-              {metrics.visitors.totalUniqueVisitors.toLocaleString()} Unique Visitors ({RANGE_LABEL[range]})
+              {cleanMetrics.visitors.totalUniqueVisitors.toLocaleString()} Unique Visitors ({RANGE_LABEL[range]})
             </span>
           </div>
           <h1 className="display mt-2 text-[2rem] leading-tight">Instrument panel</h1>
@@ -160,9 +161,11 @@ export default async function AdminPage({
         </div>
 
         <div className="flex flex-col items-end gap-2">
-          <RangePicker current={range} />
+          <Suspense fallback={<div className="h-7 w-36 rounded-lg bg-muted/40 animate-pulse" />}>
+            <RangePicker current={range} />
+          </Suspense>
           <p className="stat text-[0.75rem] tabular-nums text-muted-foreground">
-            {String(metrics.generatedAt).replace('T', ' ').slice(0, 19)} UTC
+            {String(cleanMetrics.generatedAt).replace('T', ' ').slice(0, 19)} UTC
           </p>
           <a
             href="/api/admin/metrics"
@@ -174,7 +177,7 @@ export default async function AdminPage({
       </header>
 
       <div className="mt-6">
-        <MetricsView metrics={metrics} />
+        <MetricsView metrics={cleanMetrics} />
       </div>
 
       <section className="surface mt-4 p-5 sm:p-6">
@@ -190,7 +193,7 @@ export default async function AdminPage({
             Raw JSON
           </a>
         </div>
-        <PeopleView people={roster.people} />
+        <PeopleView people={cleanPeople} />
       </section>
 
       <section className="surface mt-4 p-5 sm:p-6">
@@ -198,7 +201,7 @@ export default async function AdminPage({
           <span aria-hidden className="h-3 w-px bg-primary" />
           Review queue
         </h2>
-        <ModerationQueue items={queue} />
+        <ModerationQueue items={cleanQueue} />
       </section>
     </div>
   );
