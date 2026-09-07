@@ -8,13 +8,14 @@ import { RANGE_LABEL } from '@/lib/range';
 import { cn } from '@/lib/utils';
 import { LayoutDashboard, Users, Activity } from 'lucide-react';
 
-function pct(value: number | null): string {
-  if (value === null) return '-';
-  return `${Math.round(value * 100)}%`;
+function pct(value: number | null | undefined): string {
+  if (value === null || value === undefined || isNaN(Number(value))) return '-';
+  return `${Math.round(Number(value) * 100)}%`;
 }
 
-function num(value: number): string {
-  return value.toLocaleString();
+function num(value: number | null | undefined): string {
+  if (value === null || value === undefined || isNaN(Number(value))) return '0';
+  return Number(value).toLocaleString();
 }
 
 /**
@@ -91,14 +92,17 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
     retention,
     smokeTest,
     intensity,
-  } = metrics;
+  } = metrics || {};
 
   const verdictTone =
-    smokeTest.decision.verdict === 'BUILD_L3'
+    smokeTest?.decision?.verdict === 'BUILD_L3'
       ? 'accent'
-      : smokeTest.decision.verdict === 'DO_NOT_BUILD'
+      : smokeTest?.decision?.verdict === 'DO_NOT_BUILD'
         ? 'outline'
         : 'neutral';
+
+  const liveVisitorsCount = visitors?.liveVisitors ?? 0;
+  const totalEventsCount = events?.total ?? 0;
 
   return (
     <div className="space-y-6">
@@ -130,9 +134,9 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         >
           <Users className="h-4 w-4" />
           Visitor Analytics
-          {visitors.liveVisitors > 0 && (
+          {liveVisitorsCount > 0 && (
             <span className="ml-1 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[0.625rem] text-white">
-              {visitors.liveVisitors} Live
+              {liveVisitorsCount} Live
             </span>
           )}
         </button>
@@ -150,7 +154,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
           <Activity className="h-4 w-4" />
           Event Stream
           <span className="ml-1 rounded bg-muted-foreground/20 px-1.5 py-0.5 font-mono text-[0.625rem]">
-            {events.total}
+            {totalEventsCount}
           </span>
         </button>
       </div>
@@ -409,23 +413,23 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
             <span aria-hidden className="h-3 w-px bg-primary" />
             L3 gate
           </h2>
-          <Badge tone={verdictTone}>{smokeTest.decision.verdict.replace(/_/g, ' ')}</Badge>
+          <Badge tone={verdictTone}>{(smokeTest?.decision?.verdict ?? 'NOT_ENOUGH_DATA').replace(/_/g, ' ')}</Badge>
         </div>
 
         <p className="mt-3 display-lower text-[1.5rem]">
-          {smokeTest.decision.headline}
+          {smokeTest?.decision?.headline ?? ''}
         </p>
         <p className="mt-2 max-w-[38rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {smokeTest.decision.detail}
+          {smokeTest?.decision?.detail ?? ''}
         </p>
 
         <dl className="mt-4 grid grid-cols-2 gap-x-8 sm:grid-cols-4">
-          <Stat label="Yes" value={num(smokeTest.counts.YES)} />
-          <Stat label="Maybe" value={num(smokeTest.counts.MAYBE)} />
-          <Stat label="No" value={num(smokeTest.counts.NO)} />
+          <Stat label="Yes" value={num(smokeTest?.counts?.YES)} />
+          <Stat label="Maybe" value={num(smokeTest?.counts?.MAYBE)} />
+          <Stat label="No" value={num(smokeTest?.counts?.NO)} />
           <Stat
             label="Correlation"
-            value={smokeTest.correlation === null ? '-' : smokeTest.correlation.toFixed(2)}
+            value={typeof smokeTest?.correlation === 'number' ? smokeTest.correlation.toFixed(2) : '-'}
             note="Yes vs. task completion"
           />
         </dl>
