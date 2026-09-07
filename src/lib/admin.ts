@@ -72,11 +72,12 @@ function rate(numerator: number, denominator: number): number | null {
 }
 
 export async function computeMetrics(range: Range = '7d') {
-  const [funnel, acquisition, series, events] = await Promise.all([
+  const [funnel, acquisition, series, events, visitors] = await Promise.all([
     loadFunnel(),
     loadAcquisition(range),
     loadSeries(range),
     loadEvents(range),
+    loadVisitorAnalytics(range),
   ]);
   const now = new Date();
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
@@ -256,6 +257,7 @@ export async function computeMetrics(range: Range = '7d') {
       correlation,
       decision,
     },
+    visitors,
   };
 }
 
@@ -562,6 +564,101 @@ export async function loadAcquisition(range: Range = '7d') {
     viewToScore: views > 0 ? scored / views : null,
     scoreToSignup: scored > 0 ? newUsers / scored : null,
     signupToLaunch: newUsers > 0 ? newSprints / newUsers : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Visitor Analytics
+// ---------------------------------------------------------------------------
+
+export type VisitorAnalytics = {
+  liveVisitors: number;
+  totalUniqueVisitors: number;
+  totalVisits: number;
+  locationBreakdown: { country: string; count: number; percentage: number }[];
+  deviceBreakdown: { device: string; count: number; percentage: number }[];
+  browserBreakdown: { browser: string; count: number; percentage: number }[];
+  osBreakdown: { os: string; count: number; percentage: number }[];
+};
+
+export async function loadVisitorAnalytics(range: Range = '7d'): Promise<VisitorAnalytics> {
+  const win = windowFor(range);
+  const now = new Date();
+  const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+
+  const since = win.since;
+
+  const [liveSessions, windowSessions] = await Promise.all([
+    prisma.visitorSession.findMany({
+      where: { lastSeenAt: { gte: fiveMinutesAgo } },
+      select: { visitorId: true },
+      distinct: ['visitorId'],
+    }),
+    prisma.visitorSession.findMany({
+      where: since ? { createdAt: { gte: since } } : {},
+      select: { visitorId: true, country: true, device: true, browser: true, os: true },
+    }),
+  ]);
+
+  const liveVisitors = liveSessions.length;
+  const totalVisits = windowSessions.length;
+  const uniqueVisitorIds = new Set(windowSessions.map((s: { visitorId: string }) => s.visitorId));
+  const totalUniqueVisitors = uniqueVisitorIds.size;
+
+  const countries = new Map<string, number>();
+  const devices = new Map<string, number>();
+  const browsers = new Map<string, number>();
+  const oses = new Map<string, number>();
+
+  for (const session of windowSessions) {
+    const country = session.country || 'Unknown';
+    countries.set(country, (countries.get(country) ?? 0) + 1);
+
+    const device = session.device || 'Desktop';
+    devices.set(device, (devices.get(device) ?? 0) + 1);
+
+    const browser = session.browser || 'Other';
+    browsers.set(browser, (browsers.get(browser) ?? 0) + 1);
+
+    const os = session.os || 'Other';
+    oses.set(os, (oses.get(os) ?? 0) + 1);
+  }
+
+  const buildBreakdown = (map: Map<string, number>) => {
+    const denominator = totalVisits > 0 ? totalVisits : 1;
+    return [...map.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => ({
+        name,
+        count,
+        percentage: Math.round((count / denominator) * 100),
+      }));
+  };
+
+  return {
+    liveVisitors,
+    totalUniqueVisitors,
+    totalVisits,
+    locationBreakdown: buildBreakdown(countries).map((item) => ({
+      country: item.name,
+      count: item.count,
+      percentage: item.percentage,
+    })),
+    deviceBreakdown: buildBreakdown(devices).map((item) => ({
+      device: item.name,
+      count: item.count,
+      percentage: item.percentage,
+    })),
+    browserBreakdown: buildBreakdown(browsers).map((item) => ({
+      browser: item.name,
+      count: item.count,
+      percentage: item.percentage,
+    })),
+    osBreakdown: buildBreakdown(oses).map((item) => ({
+      os: item.name,
+      count: item.count,
+      percentage: item.percentage,
+    })),
   };
 }
 

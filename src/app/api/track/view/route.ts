@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, handler, ok, parseBody } from '@/lib/api';
+import { extractCountry, generateVisitorId, parseUserAgent } from '@/lib/tracking';
 
 export const runtime = 'nodejs';
 
@@ -95,11 +96,31 @@ export const POST = handler(async (req) => {
   const hour = now.getUTCHours();
 
   try {
-    await prisma.pageVisit.upsert({
-      where: { day_hour_path_source: { day, hour, path, source } },
-      create: { day, hour, path, source, count: 1 },
-      update: { count: { increment: 1 } },
-    });
+    await Promise.all([
+      prisma.pageVisit.upsert({
+        where: { day_hour_path_source: { day, hour, path, source } },
+        create: { day, hour, path, source, count: 1 },
+        update: { count: { increment: 1 } },
+      }),
+      (async () => {
+        const visitorId = generateVisitorId(req);
+        const country = extractCountry(req.headers);
+        const uaDetails = parseUserAgent(req.headers.get('user-agent'));
+        
+        await prisma.visitorSession.create({
+          data: {
+            visitorId,
+            country,
+            device: uaDetails.device,
+            browser: uaDetails.browser,
+            os: uaDetails.os,
+            path,
+            referrer: source,
+            lastSeenAt: now,
+          },
+        });
+      })(),
+    ]);
   } catch {
     // Counting must never be the reason a page misbehaves.
   }

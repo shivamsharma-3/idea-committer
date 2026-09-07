@@ -1180,6 +1180,29 @@ model PageVisit {
   @@index([day])
 }
 
+model VisitorSession {
+  id         String   @id @default(uuid())
+  visitorId  String
+  ip         String?
+  country    String   @default("Unknown")
+  city       String?
+  device     String   @default("Desktop")
+  browser    String   @default("Other")
+  os         String   @default("Other")
+  path       String
+  referrer   String?  @default("direct")
+  userId     String?
+  lastSeenAt DateTime @default(now()) @updatedAt
+  createdAt  DateTime @default(now())
+
+  @@index([visitorId])
+  @@index([lastSeenAt])
+  @@index([country])
+  @@index([device])
+  @@index([browser])
+}
+
+
 // ---------------------------------------------------------------------------
 // Get Users
 // ---------------------------------------------------------------------------

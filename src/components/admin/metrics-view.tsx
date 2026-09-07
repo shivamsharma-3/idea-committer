@@ -3,8 +3,10 @@ import { Badge } from '@/components/ui/badge';
 import type { Metrics } from '@/lib/admin';
 import { Trend } from './trend';
 import { EventLog } from './event-log';
+import { VisitorAnalyticsView } from './visitor-analytics';
 import { RANGE_LABEL } from '@/lib/range';
 import { cn } from '@/lib/utils';
+import { LayoutDashboard, Users, Activity } from 'lucide-react';
 
 function pct(value: number | null): string {
   if (value === null) return '-';
@@ -74,11 +76,14 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 export function MetricsView({ metrics }: { metrics: Metrics }) {
+  const [activeTab, setActiveTab] = React.useState<'overview' | 'visitors' | 'events'>('overview');
+
   const {
     range,
     acquisition,
     series,
     events,
+    visitors,
     northStar,
     funnel,
     engagement,
@@ -96,7 +101,79 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         : 'neutral';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* Navigation Tabs Bar */}
+      <div className="flex items-center gap-2 border-b border-border pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('overview')}
+          className={cn(
+            'flex items-center gap-2 rounded-lg px-4 py-2 font-mono text-[0.75rem] font-medium transition-all',
+            activeTab === 'overview'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          )}
+        >
+          <LayoutDashboard className="h-4 w-4" />
+          Overview & Funnel
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('visitors')}
+          className={cn(
+            'flex items-center gap-2 rounded-lg px-4 py-2 font-mono text-[0.75rem] font-medium transition-all relative',
+            activeTab === 'visitors'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          )}
+        >
+          <Users className="h-4 w-4" />
+          Visitor Analytics
+          {visitors.liveVisitors > 0 && (
+            <span className="ml-1 inline-flex items-center rounded-full bg-emerald-500 px-1.5 py-0.5 font-mono text-[0.625rem] text-white">
+              {visitors.liveVisitors} Live
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('events')}
+          className={cn(
+            'flex items-center gap-2 rounded-lg px-4 py-2 font-mono text-[0.75rem] font-medium transition-all',
+            activeTab === 'events'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+          )}
+        >
+          <Activity className="h-4 w-4" />
+          Event Stream
+          <span className="ml-1 rounded bg-muted-foreground/20 px-1.5 py-0.5 font-mono text-[0.625rem]">
+            {events.total}
+          </span>
+        </button>
+      </div>
+
+      {/* VISITOR ANALYTICS TAB */}
+      {activeTab === 'visitors' && (
+        <VisitorAnalyticsView visitors={visitors} />
+      )}
+
+      {/* EVENT STREAM TAB */}
+      {activeTab === 'events' && (
+        <section className="surface p-5 sm:p-6">
+          <h2 className="flex items-center gap-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground font-semibold">
+            <span aria-hidden className="h-3 w-px bg-primary" />
+            Live System Event Log
+          </h2>
+          <EventLog total={events.total} byName={events.byName} stream={events.stream} />
+        </section>
+      )}
+
+      {/* OVERVIEW TAB */}
+      {activeTab === 'overview' && (
+        <div className="space-y-6">
       {/*
         ---- Acquisition ----------------------------------------------------
 
@@ -406,6 +483,8 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
         Generated {metrics.generatedAt.toISOString()}. No comparison between individual users is
         computed anywhere in this view, by design.
       </p>
+        </div>
+      )}
     </div>
   );
 }

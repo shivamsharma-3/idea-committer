@@ -120,18 +120,18 @@ export default async function AdminPage({
       */}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
         <div>
-          <p className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-muted-foreground">
-            {/*
-              A live indicator that is telling the truth: this page is
-              force-dynamic, so every figure on it was read from the database
-              in the moment it rendered.
-            */}
-            <span aria-hidden className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-emerald-500">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              </span>
+              {metrics.visitors.liveVisitors} Live {metrics.visitors.liveVisitors === 1 ? 'Visitor' : 'Visitors'}
             </span>
-            Live
-          </p>
+            <span className="font-mono text-[0.6875rem] text-muted-foreground">
+              {metrics.visitors.totalUniqueVisitors.toLocaleString()} Unique Visitors ({RANGE_LABEL[range]})
+            </span>
+          </div>
           <h1 className="display mt-2 text-[2rem] leading-tight">Instrument panel</h1>
           <p className="mt-1 text-[0.8125rem] text-muted-foreground">
             {RANGE_LABEL[range]}. Totals and rates are all time and say so.
