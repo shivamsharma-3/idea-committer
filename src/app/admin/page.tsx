@@ -162,7 +162,7 @@ export default async function AdminPage({
         <div className="flex flex-col items-end gap-2">
           <RangePicker current={range} />
           <p className="stat text-[0.75rem] tabular-nums text-muted-foreground">
-            {metrics.generatedAt.toISOString().replace('T', ' ').slice(0, 19)} UTC
+            {String(metrics.generatedAt).replace('T', ' ').slice(0, 19)} UTC
           </p>
           <a
             href="/api/admin/metrics"

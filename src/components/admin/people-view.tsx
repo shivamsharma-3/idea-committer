@@ -13,7 +13,10 @@ import type { PersonRow } from '@/lib/admin';
  * you need to talk to them, which at this size is the entire point.
  */
 
-function ago(date: Date): string {
+function ago(input: Date | string | null | undefined): string {
+  if (!input) return '-';
+  const date = typeof input === 'string' ? new Date(input) : input;
+  if (isNaN(date.getTime())) return '-';
   const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';

@@ -59,7 +59,7 @@ export async function isAdmin(): Promise<boolean> {
 
 // ---------------------------------------------------------------------------
 export type Metrics = {
-  generatedAt: Date;
+  generatedAt: string;
   range: Range;
   acquisition: Awaited<ReturnType<typeof loadAcquisition>>;
   series: Awaited<ReturnType<typeof loadSeries>>;
@@ -127,7 +127,7 @@ function rate(numerator: number, denominator: number): number | null {
 export function getDefaultMetrics(range: Range = '7d'): Metrics {
   const now = new Date();
   return {
-    generatedAt: now,
+    generatedAt: now.toISOString(),
     range,
     acquisition: {
       views: 0,
@@ -350,7 +350,7 @@ export async function computeMetrics(range: Range = '7d') {
       .reduce((sum, r) => sum + extractCount(r._count), 0);
 
     return {
-      generatedAt: now,
+      generatedAt: now.toISOString(),
       range,
       acquisition,
       series,
@@ -516,9 +516,9 @@ export function pearson(xs: number[], ys: number[]): number | null {
 export type PersonRow = {
   id: string;
   email: string;
-  createdAt: Date;
-  lastActiveAt: Date;
-  bannedAt: Date | null;
+  createdAt: string;
+  lastActiveAt: string;
+  bannedAt: string | null;
   timezone: string;
   sprintCount: number;
   finished: number;
@@ -531,104 +531,106 @@ export type PersonRow = {
     totalDuration: number;
     done: number;
     missed: number;
-    startDate: Date | null;
+    startDate: string | null;
   } | null;
 };
 
 export async function loadPeople(
   opts: { take?: number; cursor?: string | null } = {},
 ): Promise<{ people: PersonRow[]; nextCursor: string | null }> {
-  const take = Math.min(200, opts.take ?? 50);
+  try {
+    const take = Math.min(200, opts.take ?? 50);
 
-  const users = await prisma.user.findMany({
-    take,
-    ...(opts.cursor ? { skip: 1, cursor: { id: opts.cursor } } : {}),
-    orderBy: { createdAt: 'desc' },
-    select: {
-      id: true,
-      email: true,
-      createdAt: true,
-      lastActiveAt: true,
-      bannedAt: true,
-      timezone: true,
-      sprints: {
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          status: true,
-          tier: true,
-          intensityLevel: true,
-          startDate: true,
-          completedAt: true,
-          currentDay: true,
-          totalDuration: true,
-          consecutiveMisses: true,
-          _count: { select: { tasks: true } },
+    const users = await prisma.user.findMany({
+      take,
+      ...(opts.cursor ? { skip: 1, cursor: { id: opts.cursor } } : {}),
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        email: true,
+        createdAt: true,
+        lastActiveAt: true,
+        bannedAt: true,
+        timezone: true,
+        sprints: {
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            tier: true,
+            intensityLevel: true,
+            startDate: true,
+            completedAt: true,
+            currentDay: true,
+            totalDuration: true,
+            consecutiveMisses: true,
+            _count: { select: { tasks: true } },
+          },
         },
       },
-    },
-  });
+    });
 
-  // One grouped query rather than one per sprint. At this size it hardly
-  // matters; the shape is what stops it mattering later either.
-  const sprintIds = users.flatMap((u) => u.sprints.map((s) => s.id));
-  const taskCounts = sprintIds.length
-    ? await prisma.executionTask.groupBy({
-        by: ['sprintId', 'status'],
-        where: { sprintId: { in: sprintIds } },
-        _count: { _all: true },
-      })
-    : [];
+    const sprintIds = users.flatMap((u) => u.sprints.map((s) => s.id));
+    const taskCounts = sprintIds.length
+      ? await prisma.executionTask.groupBy({
+          by: ['sprintId', 'status'],
+          where: { sprintId: { in: sprintIds } },
+          _count: { _all: true },
+        })
+      : [];
 
-  const tally = new Map<string, { done: number; missed: number }>();
-  for (const row of taskCounts) {
-    const entry = tally.get(row.sprintId) ?? { done: 0, missed: 0 };
-    if (row.status === TaskStatus.COMPLETED || row.status === TaskStatus.OVERRIDDEN) {
-      entry.done += row._count._all;
-    } else if (row.status === TaskStatus.MISSED) {
-      entry.missed += row._count._all;
+    const tally = new Map<string, { done: number; missed: number }>();
+    for (const row of taskCounts) {
+      const entry = tally.get(row.sprintId) ?? { done: 0, missed: 0 };
+      if (row.status === TaskStatus.COMPLETED || row.status === TaskStatus.OVERRIDDEN) {
+        entry.done += row._count._all;
+      } else if (row.status === TaskStatus.MISSED) {
+        entry.missed += row._count._all;
+      }
+      tally.set(row.sprintId, entry);
     }
-    tally.set(row.sprintId, entry);
-  }
 
-  const people = users.map((user) => {
-    const launched = user.sprints.filter((s) => s.status !== SprintStatus.SETUP);
-    // The live one if there is one, otherwise the most recent thing they did.
-    const current =
-      user.sprints.find(
-        (s) => s.status === SprintStatus.ACTIVE || s.status === SprintStatus.PAUSED,
-      ) ??
-      launched[0] ??
-      null;
+    const people = users.map((user) => {
+      const launched = user.sprints.filter((s) => s.status !== SprintStatus.SETUP);
+      const current =
+        user.sprints.find(
+          (s) => s.status === SprintStatus.ACTIVE || s.status === SprintStatus.PAUSED,
+        ) ??
+        launched[0] ??
+        null;
+
+      return {
+        id: user.id,
+        email: user.email,
+        createdAt: user.createdAt.toISOString(),
+        lastActiveAt: user.lastActiveAt.toISOString(),
+        bannedAt: user.bannedAt ? user.bannedAt.toISOString() : null,
+        timezone: user.timezone,
+        sprintCount: launched.length,
+        finished: launched.filter((s) => s.completedAt !== null).length,
+        current: current
+          ? {
+              id: current.id,
+              status: current.status,
+              intensityLevel: current.intensityLevel,
+              currentDay: current.currentDay,
+              totalDuration: current.totalDuration,
+              done: tally.get(current.id)?.done ?? 0,
+              missed: tally.get(current.id)?.missed ?? 0,
+              startDate: current.startDate ? current.startDate.toISOString() : null,
+            }
+          : null,
+      };
+    });
 
     return {
-      id: user.id,
-      email: user.email,
-      createdAt: user.createdAt,
-      lastActiveAt: user.lastActiveAt,
-      bannedAt: user.bannedAt,
-      timezone: user.timezone,
-      sprintCount: launched.length,
-      finished: launched.filter((s) => s.completedAt !== null).length,
-      current: current
-        ? {
-            id: current.id,
-            status: current.status,
-            intensityLevel: current.intensityLevel,
-            currentDay: current.currentDay,
-            totalDuration: current.totalDuration,
-            done: tally.get(current.id)?.done ?? 0,
-            missed: tally.get(current.id)?.missed ?? 0,
-            startDate: current.startDate,
-          }
-        : null,
+      people,
+      nextCursor: users.length === take ? (users[users.length - 1]?.id ?? null) : null,
     };
-  });
-
-  return {
-    people,
-    nextCursor: users.length === take ? (users[users.length - 1]?.id ?? null) : null,
-  };
+  } catch (err) {
+    console.error('Failed to load people:', err);
+    return { people: [], nextCursor: null };
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -854,44 +856,56 @@ export async function loadVisitorAnalytics(range: Range = '7d'): Promise<Visitor
 export type EventRow = {
   id: string;
   name: string;
-  createdAt: Date;
+  createdAt: string;
   userId: string | null;
   sprintId: string | null;
   props: unknown;
 };
 
 export async function loadEvents(range: Range = '7d') {
-  const win = windowFor(range);
-  const where = win.since ? { createdAt: { gte: win.since } } : {};
+  try {
+    const win = windowFor(range);
+    const where = win.since ? { createdAt: { gte: win.since } } : {};
 
-  const [counts, stream, total] = await Promise.all([
-    prisma.analyticsEvent.groupBy({
-      by: ['name'],
-      where,
-      _count: { _all: true },
-      orderBy: { _count: { name: 'desc' } },
-    }),
-    prisma.analyticsEvent.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: 60,
-      select: {
-        id: true,
-        name: true,
-        createdAt: true,
-        userId: true,
-        sprintId: true,
-        props: true,
-      },
-    }),
-    prisma.analyticsEvent.count({ where }),
-  ]);
+    const [counts, stream, total] = await Promise.all([
+      prisma.analyticsEvent.groupBy({
+        by: ['name'],
+        where,
+        _count: { _all: true },
+        orderBy: { _count: { name: 'desc' } },
+      }),
+      prisma.analyticsEvent.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: 60,
+        select: {
+          id: true,
+          name: true,
+          createdAt: true,
+          userId: true,
+          sprintId: true,
+          props: true,
+        },
+      }),
+      prisma.analyticsEvent.count({ where }),
+    ]);
 
-  return {
-    total,
-    byName: counts.map((row) => ({ name: row.name, count: row._count._all })),
-    stream: stream as EventRow[],
-  };
+    return {
+      total,
+      byName: counts.map((row) => ({ name: row.name, count: row._count._all })),
+      stream: stream.map((e) => ({
+        ...e,
+        createdAt: e.createdAt.toISOString(),
+      })) as EventRow[],
+    };
+  } catch (err) {
+    console.error('Failed to load events:', err);
+    return {
+      total: 0,
+      byName: [],
+      stream: [],
+    };
+  }
 }
 
 // ---------------------------------------------------------------------------

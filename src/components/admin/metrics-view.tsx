@@ -480,7 +480,7 @@ export function MetricsView({ metrics }: { metrics: Metrics }) {
       </Group>
 
       <p className="text-[0.75rem] text-muted-foreground/70">
-        Generated {metrics.generatedAt.toISOString()}. No comparison between individual users is
+        Generated {String(metrics.generatedAt)}. No comparison between individual users is
         computed anywhere in this view, by design.
       </p>
         </div>
