@@ -268,7 +268,7 @@ export function EventLog({
               No matching events found for standard search criteria.
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="max-h-[32rem] overflow-y-auto space-y-2 pr-1 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
               {filteredStream.map((event) => (
                 <EventItem key={event.id} event={event} />
               ))}
