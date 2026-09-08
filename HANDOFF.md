@@ -922,7 +922,7 @@ The codebase uses **unusually long explanatory comments**, and this is intention
 | Issue | Detail |
 |---|---|
 | **Day-6 reply dependency** | The campaign plan generator occasionally drifts toward reply-dependent wording on day 6 ("collect 3 replies"). Rare after the day-6/7 reframing, bounded because those days carry `min_words` rather than a hard-failing check. Not fully deterministic. |
-| **Prisma DLL lock on Windows** | Must stop the dev server before `npm run build`. |
+| **Prisma DLL lock on Windows** | Must stop the dev server before `npm run build` or `npx prisma generate`. If `generate` is interrupted by a lock, it leaves `.tmp*` files (~20 MB each) in `node_modules/.prisma/client/`. **Recurring fix:** stop the dev server → `Remove-Item node_modules/.prisma/client/*.tmp* -Force` → `npx prisma generate`. If pages hang after this, also clear `node_modules/.prisma` and `.next` and rebuild. |
 | **`next lint` deprecated** | Warns on every run. Migrate to the ESLint CLI eventually. |
 | **No migration history** | Using `db push`, not `migrate`. Fine now; will matter if the team grows. |
 | **`DIRECT_URL` undocumented** | Required by `schema.prisma` but absent from `.env.example`. A fresh clone will not know it is needed. |
