@@ -127,136 +127,53 @@ export default async function CampaignDashboardPage() {
           </Link>
         </div>
       </div>
+      <h1 className="display mt-5 max-w-[22ch] text-balance text-[clamp(1.75rem,5vw,2.75rem)] leading-tight">
+        {verdict.headline}
+      </h1>
+      <p className="mt-5 max-w-[62ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
+        {verdict.detail}
+      </p>
 
-      {/* ---- 1. Put 'What do I do right now?' at the very top ---------------- */}
-      <section className="mt-6 rounded-2xl border border-primary/30 bg-primary/[0.03] p-6 sm:p-8">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-primary">
-            {currentTask ? `Your next step · Day ${currentTask.dayNumber}` : 'Your next step'}
-          </span>
-          {channelLabel && (
-            <span className="font-mono text-[0.6875rem] text-muted-foreground">
-              via {channelLabel}
-            </span>
-          )}
-        </div>
-
-        <h1 className="display mt-3 text-[clamp(1.5rem,4vw,2.25rem)] font-bold leading-tight">
-          {currentTask ? currentTask.title : `Find 20 ${campaign.audience || 'target prospects'}`}
-        </h1>
-
-        <p className="mt-3 max-w-[64ch] text-[1rem] leading-relaxed text-muted-foreground">
-          {currentTask
-            ? currentTask.description
-            : `Look for independent practices or businesses matching: ${campaign.audience || 'your target audience'}.`}
+      {/* ---- Clear, actionable next move ---------------------------------- */}
+      <div className="mt-6 max-w-[62ch] border-l-2 border-primary bg-primary/[0.04] px-5 py-4">
+        <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-primary">
+          {currentTask ? `Do this next · Day ${currentTask.dayNumber}` : 'Do this next'}
         </p>
-
-        <div className="mt-5 rounded-xl border border-border/80 bg-card/60 p-4 sm:p-5">
-          <p className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
-            For each target, find and record:
+        <p className="mt-1 text-[1.0625rem] font-medium text-foreground">
+          {currentTask ? currentTask.title : verdict.action}
+        </p>
+        {currentTask ? (
+          <p className="mt-1 text-[0.875rem] text-muted-foreground leading-relaxed">
+            {currentTask.deliverable}
           </p>
-          <ul className="mt-2.5 grid gap-2 sm:grid-cols-2 text-[0.875rem]">
-            <li className="flex items-start gap-2">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-              <span>Practice / Organization name</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-              <span>Owner, Office Manager, or Billing Lead</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-              <span>Direct email address or LinkedIn profile</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-              <span>One specific reason they care about {campaign.product}</span>
-            </li>
-          </ul>
+        ) : null}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Link
+            href={currentTask ? '/get-users/plan' : '/get-users/people'}
+            className="inline-flex items-center rounded-lg bg-foreground px-4 py-2 font-mono text-[0.6875rem] font-medium uppercase tracking-wider text-background transition-opacity hover:opacity-90"
+          >
+            {currentTask ? `Open Day ${currentTask.dayNumber} task →` : 'Start finding prospects →'}
+          </Link>
+          <Link href="/get-users/plan" className="link text-[0.8125rem]">
+            View 7-day schedule
+          </Link>
         </div>
+      </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-border/50 pt-5">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[0.875rem]">
-            <div>
-              <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
-                Goal:{' '}
-              </span>
-              <span className="font-medium text-foreground">
-                {currentTask ? currentTask.deliverable : '20 validated target profiles'}
-              </span>
-            </div>
-            <div>
-              <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
-                Proof:{' '}
-              </span>
-              <span className="font-medium text-foreground">
-                {currentTask?.checks && Array.isArray(currentTask.checks) && currentTask.checks.length > 0
-                  ? currentTask.deliverable
-                  : 'Save practice and contact details'}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href={currentTask ? '/get-users/plan' : '/get-users/people'}
-              className="inline-flex items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 font-mono text-[0.75rem] font-medium uppercase tracking-wider text-background transition-opacity hover:opacity-90"
-            >
-              <span>{currentTask ? `Start Day ${currentTask.dayNumber} →` : 'Start finding practices →'}</span>
-            </Link>
-            <Link
-              href="/get-users/people"
-              className="font-mono text-[0.75rem] text-muted-foreground hover:text-foreground underline underline-offset-4"
-            >
-              Open prospect tracker
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ---- 2. Why this matters ------------------------------------------- */}
-      <section className="mt-10 border-t pt-8">
-        <p className="eyebrow">Why this matters</p>
-        <h2 className="display-lower mt-3 text-[1.375rem] font-semibold">
-          {verdict.headline}
-        </h2>
-        <p className="mt-3 max-w-[62ch] text-[1rem] leading-relaxed text-muted-foreground">
-          We don&apos;t know yet whether targeted outreach can get {campaign.product} its first real users.
-          This week we are testing that hypothesis directly.
-        </p>
-        <p className="mt-2 max-w-[62ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {verdict.detail}
-        </p>
-        <p className="mt-3 max-w-[62ch] text-[0.9375rem] leading-relaxed">
-          <span className="font-medium">Next strategic move: </span>
-          {verdict.action}
-        </p>
-      </section>
-
-      {/* ---- 3. The Funnel ------------------------------------------------- */}
+      {/* ---- The numbers behind it ---------------------------------------- */}
       <section className="mt-10 border-t pt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <p className="eyebrow">The funnel</p>
+          <div>
+            <p className="eyebrow">The funnel</p>
+            <p className="mt-1 text-[0.875rem] text-muted-foreground">
+              Where people currently drop out between finding them and paying.
+            </p>
+          </div>
           <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
             {source === 'prospects'
               ? `${campaign.prospects.length} people on your list`
               : 'From the numbers you typed'}
           </p>
-        </div>
-
-        {/* Linear stepper preview */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 font-mono text-[0.75rem] text-muted-foreground">
-          <span className="font-semibold text-foreground">20 found</span>
-          <span>→</span>
-          <span className="font-semibold text-foreground">20 contacted</span>
-          <span>→</span>
-          <span>replies</span>
-          <span>→</span>
-          <span>conversations</span>
-          <span>→</span>
-          <span className="font-semibold text-foreground">5 demo / calls</span>
-          <span>→</span>
-          <span>beta users</span>
         </div>
 
         <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
