@@ -38,6 +38,15 @@ const PROOF_LABEL: Record<WeekDay['proofKind'], string> = {
   VIDEO: 'A video we open',
 };
 
+/** Chip colour per proof type — keeps the card scannable at a glance. */
+const PROOF_CHIP_CLASS: Record<WeekDay['proofKind'], string> = {
+  URL: 'border-emerald-500/25 bg-emerald-500/8 text-emerald-600 dark:text-emerald-400',
+  DOCUMENT: 'border-blue-500/25 bg-blue-500/8 text-blue-600 dark:text-blue-400',
+  HUMAN: 'border-amber-500/25 bg-amber-500/8 text-amber-600 dark:text-amber-400',
+  REPO: 'border-purple-500/25 bg-purple-500/8 text-purple-600 dark:text-purple-400',
+  VIDEO: 'border-rose-500/25 bg-rose-500/8 text-rose-600 dark:text-rose-400',
+};
+
 export function WeekView({ initial, firstGoal }: { initial: WeekDay[]; firstGoal: string | null }) {
   const [days, setDays] = React.useState<WeekDay[]>(initial);
   const [busy, setBusy] = React.useState(false);
@@ -118,57 +127,71 @@ export function WeekView({ initial, firstGoal }: { initial: WeekDay[]; firstGoal
       <ol className="mt-10 space-y-3">
         {days.map((day) => {
           const locked = day.status === 'LOCKED';
-          const checkCount = Array.isArray(day.checks) ? day.checks.length : 0;
 
           return (
             <li
               key={day.id}
               className={cn('surface p-5 sm:p-6', locked && 'opacity-60')}
             >
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <span className="stat text-[0.75rem] uppercase tracking-[0.14em] text-muted-foreground">
+              {/* ---- Badge row ------------------------------------------ */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
                   Day {day.dayNumber}
                 </span>
                 {day.channel && (
                   <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-                    {day.channel}
+                    · {day.channel}
                   </span>
                 )}
-                <span className="stat ml-auto text-[0.75rem] tabular-nums text-muted-foreground">
+                <span className="ml-auto font-mono text-[0.6875rem] tabular-nums text-muted-foreground">
                   {day.estimatedHours}h
                 </span>
                 {locked && (
                   <>
-                    {/* The dimming is the visual cue; this is the same fact for
-                        a screen reader, which cannot see opacity. */}
                     <span className="sr-only">Locked</span>
                     <Lock aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                   </>
                 )}
               </div>
 
+              {/* ---- Title + description --------------------------------- */}
               <h2 className="display-lower mt-2.5 text-[1.1875rem]">{day.title}</h2>
               <p className="mt-2 max-w-[62ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
                 {day.description}
               </p>
 
-              {day.whyThisTask && (
-                <p className="mt-3 max-w-[62ch] border-l-2 border-border pl-4 text-[0.875rem] leading-relaxed text-muted-foreground">
-                  {day.whyThisTask}
+              {/* ---- Deliverable callout — the definition of done -------- */}
+              <div className="mt-4 border-l-2 border-primary bg-primary/[0.04] px-4 py-3">
+                <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-primary">
+                  Done when
                 </p>
-              )}
-
-              <div className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1.5 border-t pt-3.5">
-                <span className="text-[0.9375rem]">
-                  <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-                    Done when{' '}
-                  </span>
+                <p className="mt-0.5 text-[0.9375rem] leading-relaxed text-foreground">
                   {day.deliverable}
-                </span>
-                <span className="ml-auto font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
+                </p>
+              </div>
+
+              {/* ---- Proof type chip ------------------------------------- */}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    'inline-flex items-center rounded-md border px-2.5 py-0.5 font-mono text-[0.6rem] uppercase tracking-[0.12em]',
+                    PROOF_CHIP_CLASS[day.proofKind],
+                  )}
+                >
                   {PROOF_LABEL[day.proofKind]}
-                  {checkCount > 0 && ` · ${checkCount} check${checkCount === 1 ? '' : 's'}`}
                 </span>
+
+                {/* ---- Why this day — collapsed by default ------------- */}
+                {day.whyThisTask && (
+                  <details className="ml-auto">
+                    <summary className="cursor-pointer font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground list-none">
+                      Why this day ↓
+                    </summary>
+                    <p className="mt-2 max-w-[62ch] text-[0.875rem] leading-relaxed text-muted-foreground">
+                      {day.whyThisTask}
+                    </p>
+                  </details>
+                )}
               </div>
             </li>
           );

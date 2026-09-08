@@ -216,241 +216,145 @@ export function Readout({
       {/* ── 3. Sourcing & Research ────────────────────────────────────────── */}
       {isDirectOutbound ? (
         <section className="space-y-4 border-t border-border pt-8">
-          <div>
-            <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-              Where to find them
-            </span>
-            <h2 className="display-lower mt-1 text-[1.375rem]">Sourcing directories & targets</h2>
-            <p className="mt-1.5 max-w-[64ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-              Because your primary channel is direct outreach, build your target list of 20 practices from these concrete sources:
-            </p>
-          </div>
+          <details>
+            <summary className="cursor-pointer">
+              <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
+                Where to find them — sourcing guide
+              </span>
+            </summary>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-              <div className="flex items-center gap-2 font-mono text-[0.6875rem] font-semibold text-primary uppercase">
-                <MapPin className="h-3.5 w-3.5" /> Google Maps & Local
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+                <div className="flex items-center gap-2 font-mono text-[0.6875rem] font-semibold text-primary uppercase">
+                  <MapPin className="h-3.5 w-3.5" /> Google Maps &amp; Local
+                </div>
+                <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
+                  Search local areas for target practices. Note their official website and team pages.
+                </p>
               </div>
-              <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
-                Search local areas for target practices. Note their official website and team pages.
-              </p>
+
+              <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+                <div className="flex items-center gap-2 font-mono text-[0.6875rem] font-semibold text-primary uppercase">
+                  <Building className="h-3.5 w-3.5" /> Industry Registries
+                </div>
+                <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
+                  Check association member directories and state licensing boards to find verified independent practices.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+                <div className="flex items-center gap-2 font-mono text-[0.6875rem] font-semibold text-primary uppercase">
+                  <Linkedin className="h-3.5 w-3.5" /> LinkedIn People Search
+                </div>
+                <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
+                  Search by titles: Owner, Billing Manager, or Office Lead at independent practices in your target geography.
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-              <div className="flex items-center gap-2 font-mono text-[0.6875rem] font-semibold text-primary uppercase">
-                <Building className="h-3.5 w-3.5" /> Industry Registries
+            {queries.length > 0 && (
+              <div className="mt-4 rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5">
+                <p className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
+                  Pain Research Queries (Use on Google / Reddit to read real complaints)
+                </p>
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {queries.map((query) => (
+                    <li
+                      key={query}
+                      className="rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-[0.75rem] text-muted-foreground truncate"
+                    >
+                      {query}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
-                Check association member directories and state licensing boards to find verified independent practices.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-              <div className="flex items-center gap-2 font-mono text-[0.6875rem] font-semibold text-primary uppercase">
-                <Linkedin className="h-3.5 w-3.5" /> LinkedIn People Search
-              </div>
-              <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
-                Search by titles: Owner, Billing Manager, or Office Lead at independent practices in your target geography.
-              </p>
-            </div>
-          </div>
-
-          {queries.length > 0 && (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5">
-              <p className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-                Pain Research Queries (Use on Google / Reddit to read real complaints)
-              </p>
-              <ul className="grid gap-2 sm:grid-cols-2">
+            )}
+          </details>
+        </section>
+      ) : (
+        queries.length > 0 && (
+          <section className="space-y-4 border-t border-border pt-8">
+            <details>
+              <summary className="cursor-pointer">
+                <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
+                  Where they already are — search queries
+                </span>
+              </summary>
+              <ul className="mt-4 space-y-2">
                 {queries.map((query) => (
                   <li
                     key={query}
-                    className="rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-[0.75rem] text-muted-foreground truncate"
+                    className="rounded-lg border bg-muted/30 px-3.5 py-2.5 font-mono text-[0.8125rem]"
                   >
                     {query}
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-        </section>
-      ) : (
-        queries.length > 0 && (
-          <section className="space-y-4 border-t border-border pt-8">
-            <div>
-              <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-                Where they already are
-              </span>
-              <h2 className="display-lower mt-1 text-[1.375rem]">Paste these in.</h2>
-              <p className="mt-1.5 max-w-[64ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-                Search strings built from what people ask when experiencing this problem. Paste them into{' '}
-                {primary?.label ?? 'your primary channel'} to find people having this problem today:
-              </p>
-            </div>
-            <ul className="space-y-2">
-              {queries.map((query) => (
-                <li
-                  key={query}
-                  className="rounded-lg border bg-muted/30 px-3.5 py-2.5 font-mono text-[0.8125rem]"
-                >
-                  {query}
-                </li>
-              ))}
-            </ul>
+            </details>
           </section>
         )
       )}
 
-      {/* ── 4. Positioning & Copyable Messaging ──────────────────────────── */}
-      {positioning && (
-        <section className="space-y-4 border-t border-border pt-8">
-          <div>
-            <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-              How to describe it
-            </span>
-            <h2 className="display-lower mt-1 text-[1.375rem]">
-              What it does for them, not what it is.
-            </h2>
-          </div>
+      {/* ── 4. Outreach messages link ──────────────────────────────────── */}
+      <section className="space-y-3 border-t border-border pt-8">
+        <div>
+          <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
+            How to describe it
+          </span>
+          <h2 className="display-lower mt-1 text-[1.375rem]">
+            Your outreach messages are ready.
+          </h2>
+          <p className="mt-1.5 max-w-[64ch] text-[0.875rem] leading-relaxed text-muted-foreground">
+            One-liner, cold email, DM, LinkedIn post — written for{' '}
+            <span className="font-medium text-foreground">{answers.audience}</span>.
+            Personalise the highlighted parts before sending.
+          </p>
+        </div>
+        <Link
+          href="/get-users/messaging"
+          className="inline-flex items-center gap-2 font-mono text-[0.8125rem] text-primary hover:opacity-80"
+        >
+          Copy your outreach messages <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </section>
 
-          <div className="grid gap-3">
-            <CopyableBlock
-              label="One line summary"
-              content={positioning.oneLiner}
-              large
-            />
-            <CopyableBlock
-              label="Landing page headline"
-              content={positioning.headline}
-              large
-            />
-            <CopyableBlock
-              label="Short explanation"
-              content={positioning.explanation}
-            />
-            <CopyableBlock
-              label="Direct message"
-              content={positioning.dm}
-              icon={MessageSquare}
-            />
-            <CopyableBlock
-              label="Cold email"
-              content={positioning.email}
-              icon={Mail}
-            />
-            <CopyableBlock
-              label="Reddit reply (Workflow inquiry)"
-              content={positioning.redditReply}
-            />
-            <CopyableBlock
-              label="LinkedIn post"
-              content={positioning.linkedinPost}
-              icon={Linkedin}
-            />
-          </div>
-
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-4 text-[0.875rem] leading-relaxed">
-            <p className="font-medium text-foreground">
-              ⚠️ Important: The messages intentionally contain{' '}
-              <span className="font-mono font-semibold text-primary">[what they said]</span>.
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              Personalize that part directly from the clinic or profile you are reaching out to. A message with genuine personal context stands out; an automated generic pitch gets deleted.
-            </p>
-          </div>
-        </section>
-      )}
-
-      {/* ── 5. The 7-Day Conversion Funnel ────────────────────────────────── */}
+      {/* ── 5. This week's goal ────────────────────────────────────────── */}
       <section className="space-y-4 border-t border-border pt-8">
         <div>
           <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-            Execution Roadmap
+            Execution
           </span>
-          <h2 className="display-lower mt-1 text-[1.375rem]">The 7-day conversion funnel</h2>
-          <p className="mt-1.5 max-w-[64ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-            A structured daily plan to discover where your funnel breaks and book your first 5 real conversations:
+          <h2 className="display-lower mt-1 text-[1.375rem]">This week&apos;s goal</h2>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card/60 px-5 py-4">
+          {isDirectOutbound ? (
+            <p className="font-mono text-[0.8125rem] tracking-wide text-foreground">
+              10 found &rarr; 10 more found &rarr; 10 contacted &rarr; 10 more contacted &rarr; conversations &rarr; discovery calls
+            </p>
+          ) : (
+            <p className="font-mono text-[0.8125rem] tracking-wide text-foreground">
+              20 found &rarr; 10 engaged &rarr; 5 conversations &rarr; 3 invited &rarr; 2 tried
+            </p>
+          )}
+          <p className="mt-2 text-[0.8125rem] text-muted-foreground">
+            Day 7 is a funnel audit: count the drop-offs and write the one change for next week.
           </p>
         </div>
 
-        {isDirectOutbound ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-bold">
-                Days 1–2 · Sourcing & Decision-Makers
-              </span>
-              <p className="text-[0.875rem] font-semibold">Find 20 practices & named contacts</p>
-              <p className="text-[0.75rem] text-muted-foreground">Source via Maps, directories, or LinkedIn</p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-bold">
-                Days 3–4 · Direct Outreach
-              </span>
-              <p className="text-[0.875rem] font-semibold">Send 20 question-first messages</p>
-              <p className="text-[0.75rem] text-muted-foreground">Ask about their current triage workflow</p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-bold">
-                Days 5–6 · Follow Up & Book Calls
-              </span>
-              <p className="text-[0.875rem] font-semibold">Converse & schedule 15-min calls</p>
-              <p className="text-[0.75rem] text-muted-foreground">Follow up with quiet contacts, log notes</p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-emerald-500 font-bold">
-                Day 7 · Funnel Audit
-              </span>
-              <p className="text-[0.875rem] font-semibold">20 targets → 20 contacts → 5 calls</p>
-              <p className="text-[0.75rem] text-muted-foreground">Audit drop-offs &amp; isolate next week&apos;s fix</p>
-            </div>
-          </div>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-bold">
-                Days 1–2 · Find & Engage
-              </span>
-              <p className="text-[0.875rem] font-semibold">20 people, 10 useful replies</p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-bold">
-                Days 3–4 · Converse & Learn
-              </span>
-              <p className="text-[0.875rem] font-semibold">5 conversations, objection notes</p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-bold">
-                Days 5–6 · Invite & Follow Up
-              </span>
-              <p className="text-[0.875rem] font-semibold">3 targeted invites, follow-ups</p>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card p-4 space-y-1.5">
-              <span className="font-mono text-[0.625rem] uppercase tracking-wider text-emerald-500 font-bold">
-                Day 7 · Funnel Audit
-              </span>
-              <p className="text-[0.875rem] font-semibold">20 found → 10 reached → 5 talked → 2 tried</p>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-6 flex flex-wrap items-center gap-4">
+        <div className="mt-2 flex flex-wrap items-center gap-4">
           <Link
             href="/get-users/plan"
             className="inline-flex items-center gap-3 rounded-lg bg-foreground px-5 py-2.5 font-mono text-[0.75rem] font-medium uppercase tracking-wider text-background transition-opacity hover:opacity-90"
           >
-            <span>Generate 7-Day Plan</span>
+            <span>Start Day 1</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
             href="/get-users/funnel"
             className="font-mono text-[0.8125rem] text-muted-foreground hover:text-foreground underline underline-offset-4"
           >
-            Or track conversion funnel numbers
+            Track conversion funnel numbers
           </Link>
         </div>
       </section>
