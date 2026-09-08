@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Copy, Check, MessageSquare, Mail, Linkedin, ArrowLeft } from 'lucide-react';
+import { MessageSquare, Mail, Linkedin, ArrowLeft } from 'lucide-react';
 import { CampaignStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { CopyButton } from '@/components/ui/copy-button';
 import type { Positioning } from '@/lib/acquire/diagnose';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,9 @@ export const metadata: Metadata = {
  * Lives separately from the readout so the readout stays short, and so
  * the user can return here on Day 3 when they are about to send messages
  * without re-reading the full diagnosis.
+ *
+ * This page is server-rendered. CopyButton is a thin client island
+ * imported from src/components/ui/copy-button.tsx.
  */
 export default async function MessagingPage() {
   const user = await getCurrentUser();
@@ -47,7 +51,10 @@ export default async function MessagingPage() {
     return (
       <Shell>
         <nav className="mb-8">
-          <Link href="/get-users/dashboard" className="link inline-flex items-center gap-1.5 text-[0.875rem]">
+          <Link
+            href="/get-users/dashboard"
+            className="link inline-flex items-center gap-1.5 text-[0.875rem]"
+          >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to this week
           </Link>
         </nav>
@@ -80,7 +87,10 @@ export default async function MessagingPage() {
     <Shell>
       {/* ---- Navigation --------------------------------------------------- */}
       <nav className="mb-8">
-        <Link href="/get-users/dashboard" className="link inline-flex items-center gap-1.5 text-[0.875rem]">
+        <Link
+          href="/get-users/dashboard"
+          className="link inline-flex items-center gap-1.5 text-[0.875rem]"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to this week
         </Link>
       </nav>
@@ -93,9 +103,11 @@ export default async function MessagingPage() {
       <p className="mt-4 max-w-[56ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
         Written for <span className="font-medium text-foreground">{campaign.audience}</span>.
         Every message that has a{' '}
-        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem]">[what they said]</code>{' '}
-        placeholder needs one sentence from you — something specific to the person you are
-        reaching out to. A generic message gets deleted; a personal one gets answered.
+        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem]">
+          [what they said]
+        </code>{' '}
+        placeholder needs one sentence from you — something specific to the person you are reaching
+        out to. A generic message gets deleted; a personal one gets answered.
       </p>
 
       {!pos ? (
@@ -110,7 +122,7 @@ export default async function MessagingPage() {
         </div>
       ) : (
         <div className="mt-10 space-y-10">
-          {/* ---- Positioning — short form --------------------------------- */}
+          {/* ---- Core positioning ----------------------------------------- */}
           <section>
             <SectionLabel>Core positioning</SectionLabel>
             <div className="mt-4 grid gap-3">
@@ -120,7 +132,7 @@ export default async function MessagingPage() {
             </div>
           </section>
 
-          {/* ---- Outreach messages --------------------------------------- */}
+          {/* ---- Direct outreach ------------------------------------------ */}
           <section className="border-t pt-8">
             <SectionLabel>Direct outreach</SectionLabel>
             <p className="mt-1.5 max-w-[60ch] text-[0.875rem] leading-relaxed text-muted-foreground">
@@ -148,7 +160,7 @@ export default async function MessagingPage() {
             </div>
           </section>
 
-          {/* ---- Community ------------------------------------------------ */}
+          {/* ---- Community reply ------------------------------------------ */}
           <section className="border-t pt-8">
             <SectionLabel>Community reply</SectionLabel>
             <p className="mt-1.5 max-w-[60ch] text-[0.875rem] leading-relaxed text-muted-foreground">
@@ -181,7 +193,7 @@ export default async function MessagingPage() {
 }
 
 // ---------------------------------------------------------------------------
-// Sub-components
+// Sub-components (server-side only)
 // ---------------------------------------------------------------------------
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -205,10 +217,6 @@ function CopyBlock({
   icon?: React.ComponentType<{ className?: string }>;
   note?: string;
 }) {
-  // CopyBlock is used in a server component, so the copy button must be a
-  // client island. We inline a minimal one here rather than importing from
-  // readout.tsx (which is already a client component) to avoid turning this
-  // server-rendered page into a client bundle.
   return (
     <div className="rounded-xl border border-border bg-card p-4 sm:p-5 transition-colors hover:border-border/80">
       <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2.5">
@@ -226,7 +234,9 @@ function CopyBlock({
         <CopyButton text={content} />
       </div>
       <p
-        className={`mt-3 whitespace-pre-line leading-relaxed text-foreground ${large ? 'text-[1rem] sm:text-[1.0625rem] font-medium' : 'text-[0.875rem]'}`}
+        className={`mt-3 whitespace-pre-line leading-relaxed text-foreground ${
+          large ? 'text-[1rem] sm:text-[1.0625rem] font-medium' : 'text-[0.875rem]'
+        }`}
       >
         {content}
       </p>
@@ -234,52 +244,8 @@ function CopyBlock({
   );
 }
 
-// Inline client island for the copy button so this page stays server-rendered.
-function CopyButton({ text }: { text: string }) {
-  'use client';
-  // This pattern (nested 'use client' in a server component) is not supported
-  // in Next.js — instead we use a separate client component file. For now
-  // we render a static fallback and rely on the user selecting the text.
-  // The proper fix is a separate CopyButton component file.
-  return (
-    <button
-      type="button"
-      data-copy={text}
-      className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted border border-border/60 px-2 py-0.5 rounded transition-colors shrink-0 copy-btn"
-    >
-      <Copy className="h-3 w-3" />
-      <span>Copy</span>
-    </button>
-  );
-}
-
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      {/* Minimal inline script for copy buttons — avoids a client component file */}
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-document.addEventListener('click',function(e){
-  var btn=e.target.closest('.copy-btn');
-  if(!btn)return;
-  var text=btn.dataset.copy;
-  if(!text)return;
-  navigator.clipboard.writeText(text).then(function(){
-    var icon=btn.querySelector('svg');
-    var label=btn.querySelector('span');
-    if(label)label.textContent='Copied';
-    btn.classList.add('text-emerald-500');
-    setTimeout(function(){
-      if(label)label.textContent='Copy';
-      btn.classList.remove('text-emerald-500');
-    },1600);
-  });
-});
-`,
-        }}
-      />
-      <div className="mx-auto w-full max-w-measure px-6 py-14 sm:py-20">{children}</div>
-    </>
+    <div className="mx-auto w-full max-w-measure px-6 py-14 sm:py-20">{children}</div>
   );
 }
