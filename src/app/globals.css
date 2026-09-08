@@ -740,18 +740,42 @@
     and the underline appeared seventy pixels below the word. Any flex parent
     holding one of these needs items-start or items-center.
   */
+  /*
+    The underline is an accent hairline pinned to the bottom of the box.
+    On hover/focus: sweeps in from the left.
+    On hover-out (unhover): sweeps out to the right (out-hover animation).
+    On active page: holds full width with the primary accent.
+  */
   .link-reveal {
     @apply relative no-underline;
-    background-image: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
-    background-size: 0% 1.5px;
-    background-repeat: no-repeat;
-    background-position: 0 100%;
-    transition: background-size var(--dur-base) var(--ease-out-expo);
+    transition: color var(--dur-base) var(--ease-out-expo);
   }
 
-  .link-reveal:hover,
-  .link-reveal:focus-visible {
-    background-size: 100% 1.5px;
+  .link-reveal::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 1.5px;
+    width: 100%;
+    background: hsl(var(--primary));
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform var(--dur-base) var(--ease-out-expo);
+    pointer-events: none;
+  }
+
+  .link-reveal:hover::after,
+  .link-reveal:focus-visible::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  .link-reveal[aria-current='page']::after,
+  .link-reveal[data-active='true']::after,
+  .link-reveal.active::after {
+    transform: scaleX(1);
+    transform-origin: left;
   }
 
   /* ---- Reveal -----------------------------------------------------------
@@ -843,7 +867,7 @@
     inset: 0;
     z-index: -1;
     transform: scaleX(0);
-    transform-origin: left center;
+    transform-origin: right center;
     background: hsl(var(--foreground));
     transition: transform var(--dur-slow) var(--ease-out-expo);
     pointer-events: none;
@@ -852,6 +876,7 @@
   .cta:hover .cta-fill,
   .cta:focus-visible .cta-fill {
     transform: scaleX(1);
+    transform-origin: left center;
   }
 
   .cta:hover,
@@ -895,6 +920,10 @@
   @media (prefers-reduced-motion: reduce) {
     .cta-fill {
       transition-duration: 1ms;
+    }
+
+    .link-reveal::after {
+      transition: none;
     }
 
     .cta [data-arrow],

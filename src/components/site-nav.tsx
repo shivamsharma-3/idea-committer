@@ -30,6 +30,34 @@ const LINKS = [
   { href: '/dashboard', label: 'My sprint' },
 ] as const;
 
+function isNavLinkActive(href: string, pathname: string): boolean {
+  if (href === '/get-users') {
+    return pathname === '/get-users' || pathname.startsWith('/get-users/');
+  }
+  if (href === '/ideas') {
+    return pathname === '/ideas' || pathname.startsWith('/ideas/');
+  }
+  if (href === '/wall') {
+    return pathname === '/wall' || pathname.startsWith('/wall/');
+  }
+  if (href === '/dashboard') {
+    return (
+      pathname === '/dashboard' ||
+      pathname.startsWith('/dashboard/') ||
+      pathname.startsWith('/sprint')
+    );
+  }
+  if (href === '/begin') {
+    return (
+      pathname === '/begin' ||
+      pathname.startsWith('/begin/') ||
+      pathname.startsWith('/setup') ||
+      pathname.startsWith('/score')
+    );
+  }
+  return pathname === href;
+}
+
 export function SiteNav() {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
@@ -53,11 +81,25 @@ export function SiteNav() {
     <>
       {/* ---- Tablet and up: the links themselves -------------------------- */}
       <nav className="hidden items-center gap-6 text-[0.8125rem] text-muted-foreground sm:flex">
-        {LINKS.map((link) => (
-          <Link key={link.href} href={link.href} className="link-reveal">
-            {link.label}
-          </Link>
-        ))}
+        {LINKS.map((link) => {
+          const active = isNavLinkActive(link.href, pathname);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={active ? 'page' : undefined}
+              data-active={active ? 'true' : undefined}
+              className={cn(
+                'link-reveal transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                active
+                  ? 'text-foreground font-medium'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {link.label}
+            </Link>
+          );
+        })}
         <ThemeToggle />
       </nav>
 
@@ -86,18 +128,26 @@ export function SiteNav() {
         className="absolute inset-x-0 top-full border-b border-border/60 bg-background/95 backdrop-blur-xl sm:hidden"
       >
         <nav className="mx-auto flex w-full max-w-measure flex-col px-6 py-2">
-          {LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={cn(
-                'flex min-h-12 items-center border-b border-border/40 text-[0.9375rem] last:border-b-0',
-                pathname === link.href ? 'text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {link.label}
-            </Link>
-          ))}
+          {LINKS.map((link) => {
+            const active = isNavLinkActive(link.href, pathname);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                data-active={active ? 'true' : undefined}
+                className={cn(
+                  'flex min-h-12 items-center justify-between border-b border-border/40 text-[0.9375rem] last:border-b-0 transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                  active ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <span>{link.label}</span>
+                {active && (
+                  <span className="size-1.5 rounded-full bg-primary" aria-hidden />
+                )}
+              </Link>
+            );
+          })}
         </nav>
       </div>
     </>
