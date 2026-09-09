@@ -126,7 +126,7 @@ function SiteHeader() {
             size={26}
             className="shrink-0 text-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:rotate-[18deg]"
           />
-          <span className="display hidden text-[1.0625rem] leading-none sm:inline">
+          <span className="display text-[1.0625rem] leading-none">
             Idea Committer
           </span>
         </Link>
