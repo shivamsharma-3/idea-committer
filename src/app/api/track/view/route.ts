@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, handler, ok, parseBody } from '@/lib/api';
-import { extractCountry, generateVisitorId, parseUserAgent } from '@/lib/tracking';
+import { extractCountry, extractCity, generateVisitorId, parseUserAgent } from '@/lib/tracking';
 
 export const runtime = 'nodejs';
 
@@ -105,12 +105,14 @@ export const POST = handler(async (req) => {
       (async () => {
         const visitorId = generateVisitorId(req);
         const country = extractCountry(req.headers);
+        const city = extractCity(req.headers);
         const uaDetails = parseUserAgent(req.headers.get('user-agent'));
         
         await prisma.visitorSession.create({
           data: {
             visitorId,
             country,
+            city: city ?? undefined,
             device: uaDetails.device,
             browser: uaDetails.browser,
             os: uaDetails.os,

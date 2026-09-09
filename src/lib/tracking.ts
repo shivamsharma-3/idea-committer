@@ -65,8 +65,29 @@ export function extractCountry(headers: Headers): string {
     return country.toUpperCase();
   }
 
-  return 'Unknown';
+  // If no geo header at all, it's local dev or a non-geo CDN — be honest about it.
+  return 'Local';
 }
+
+export function extractCity(headers: Headers): string | null {
+  const city =
+    headers.get('x-vercel-ip-city') ||
+    headers.get('cf-ipcity') ||
+    headers.get('cloudfront-viewer-city') ||
+    headers.get('x-city');
+
+  if (city && city.trim().length > 0) {
+    // Vercel URL-encodes the city header (e.g. "New%20York")
+    try {
+      return decodeURIComponent(city.trim());
+    } catch {
+      return city.trim();
+    }
+  }
+
+  return null;
+}
+
 
 export function generateVisitorId(req: Request): string {
   const ua = req.headers.get('user-agent') || '';

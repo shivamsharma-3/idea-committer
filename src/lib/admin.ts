@@ -232,6 +232,7 @@ export function getDefaultMetrics(range: Range = '7d'): Metrics {
       deviceBreakdown: [],
       browserBreakdown: [],
       osBreakdown: [],
+      cityBreakdown: [],
     },
   };
 }
@@ -531,6 +532,7 @@ export type PersonRow = {
   lastActiveAt: string;
   bannedAt: string | null;
   timezone: string;
+  location: string | null;   // e.g. "Mumbai, IN" or "IN" — from visitor sessions
   sprintCount: number;
   finished: number;
   /** The one that is running now, or the most recent. Null before any exist. */
@@ -601,6 +603,25 @@ export async function loadPeople(
       tally.set(row.sprintId, entry);
     }
 
+    const userIds = users.map((u) => u.id);
+
+    // Grab the most recent non-Local visitor session per user for location.
+    const locationRows = userIds.length
+      ? await prisma.visitorSession.findMany({
+          where: { userId: { in: userIds }, country: { not: 'Local' } },
+          orderBy: { createdAt: 'desc' },
+          select: { userId: true, country: true, city: true },
+        })
+      : [];
+
+    // Keep only the freshest record per user.
+    const locationByUser = new Map<string, { country: string; city: string | null }>();
+    for (const row of locationRows) {
+      if (row.userId && !locationByUser.has(row.userId)) {
+        locationByUser.set(row.userId, { country: row.country, city: row.city ?? null });
+      }
+    }
+
     const people = users.map((user) => {
       const launched = user.sprints.filter((s) => s.status !== SprintStatus.SETUP);
       const current =
@@ -610,6 +631,13 @@ export async function loadPeople(
         launched[0] ??
         null;
 
+      const loc = locationByUser.get(user.id);
+      const location = loc
+        ? loc.city
+          ? `${loc.city}, ${loc.country}`
+          : loc.country
+        : null;
+
       return {
         id: user.id,
         email: user.email,
@@ -617,6 +645,7 @@ export async function loadPeople(
         lastActiveAt: user.lastActiveAt.toISOString(),
         bannedAt: user.bannedAt ? user.bannedAt.toISOString() : null,
         timezone: user.timezone,
+        location,
         sprintCount: launched.length,
         finished: launched.filter((s) => s.completedAt !== null).length,
         current: current
@@ -754,6 +783,7 @@ export type VisitorAnalytics = {
   deviceBreakdown: { device: string; count: number; percentage: number }[];
   browserBreakdown: { browser: string; count: number; percentage: number }[];
   osBreakdown: { os: string; count: number; percentage: number }[];
+  cityBreakdown: { city: string; count: number; percentage: number }[];
 };
 
 export async function loadVisitorAnalytics(range: Range = '7d'): Promise<VisitorAnalytics> {
@@ -772,23 +802,35 @@ export async function loadVisitorAnalytics(range: Range = '7d'): Promise<Visitor
       }),
       prisma.visitorSession.findMany({
         where: since ? { createdAt: { gte: since } } : {},
-        select: { visitorId: true, country: true, device: true, browser: true, os: true },
+        select: { visitorId: true, country: true, city: true, device: true, browser: true, os: true },
       }),
     ]);
 
     const liveVisitors = liveSessions.length;
     const totalVisits = windowSessions.length;
-    const uniqueVisitorIds = new Set(windowSessions.map((s: { visitorId: string }) => s.visitorId));
+
+    // Unique visitors = distinct visitorIds from real (non-local) traffic only.
+    // Local/dev sessions have country='Local' and would pollute the count with
+    // every developer reload.
+    const realSessions = windowSessions.filter((s) => s.country !== 'Local');
+    const uniqueVisitorIds = new Set(realSessions.map((s) => s.visitorId));
     const totalUniqueVisitors = uniqueVisitorIds.size;
 
     const countries = new Map<string, number>();
+    const cities = new Map<string, number>();
     const devices = new Map<string, number>();
     const browsers = new Map<string, number>();
     const oses = new Map<string, number>();
 
     for (const session of windowSessions) {
-      const country = session.country || 'Unknown';
+      const country = session.country || 'Local';
       countries.set(country, (countries.get(country) ?? 0) + 1);
+
+      // City display: "Mumbai, IN" or just "IN"
+      if (session.city && session.country && session.country !== 'Local') {
+        const cityKey = `${session.city}, ${session.country}`;
+        cities.set(cityKey, (cities.get(cityKey) ?? 0) + 1);
+      }
 
       const device = session.device || 'Desktop';
       devices.set(device, (devices.get(device) ?? 0) + 1);
@@ -835,6 +877,11 @@ export async function loadVisitorAnalytics(range: Range = '7d'): Promise<Visitor
         count: item.count,
         percentage: item.percentage,
       })),
+      cityBreakdown: buildBreakdown(cities).map((item) => ({
+        city: item.name,
+        count: item.count,
+        percentage: item.percentage,
+      })),
     };
   } catch (err) {
     console.error('Failed to load visitor analytics:', err);
@@ -846,6 +893,7 @@ export async function loadVisitorAnalytics(range: Range = '7d'): Promise<Visitor
       deviceBreakdown: [],
       browserBreakdown: [],
       osBreakdown: [],
+      cityBreakdown: [],
     };
   }
 }

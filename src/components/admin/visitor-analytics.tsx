@@ -68,9 +68,28 @@ function SectionCard({ title, icon: Icon, count, children }: {
 }
 
 export function VisitorAnalyticsView({ visitors }: { visitors: VisitorAnalytics }) {
-  const { liveVisitors, totalUniqueVisitors, totalVisits, locationBreakdown, deviceBreakdown, browserBreakdown, osBreakdown } = visitors;
+  const { liveVisitors, totalUniqueVisitors, totalVisits, locationBreakdown, deviceBreakdown, browserBreakdown, osBreakdown, cityBreakdown } = visitors;
   const avgPages = totalUniqueVisitors > 0 ? (totalVisits / totalUniqueVisitors).toFixed(1) : '0';
   const deviceColors: Record<string, string> = { desktop: 'bg-blue-500', mobile: 'bg-emerald-500', tablet: 'bg-amber-500' };
+
+  /** Convert a 2-letter ISO country code to a flag emoji. */
+  function countryFlag(code: string): string {
+    if (code === 'Local') return '🖥️';
+    try {
+      return code
+        .toUpperCase()
+        .split('')
+        .map((c) => String.fromCodePoint(0x1f1e0 - 65 + c.charCodeAt(0)))
+        .join('');
+    } catch {
+      return '🌐';
+    }
+  }
+
+  function locationLabel(country: string): string {
+    if (country === 'Local') return 'Local / Dev';
+    return country;
+  }
 
   return (
     <div className="space-y-4">
@@ -84,7 +103,7 @@ export function VisitorAnalyticsView({ visitors }: { visitors: VisitorAnalytics 
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Locations */}
-        <SectionCard title="Visitor locations" icon={Globe} count={`${locationBreakdown.length} countries`}>
+        <SectionCard title="Visitor locations" icon={Globe} count={`${locationBreakdown.filter(l => l.country !== 'Local').length} countries`}>
           {locationBreakdown.length === 0 ? (
             <p className="py-6 text-center text-[0.875rem] text-muted-foreground">No location data yet.</p>
           ) : (
@@ -92,14 +111,32 @@ export function VisitorAnalyticsView({ visitors }: { visitors: VisitorAnalytics 
               {locationBreakdown.slice(0, 8).map((item) => (
                 <BarRow
                   key={item.country}
-                  label={item.country === 'Unknown' ? '🌐 Unknown / Local' : `🌍 ${item.country}`}
+                  label={`${countryFlag(item.country)} ${locationLabel(item.country)}`}
                   count={item.count}
                   pct={item.percentage}
+                  color={item.country === 'Local' ? 'bg-muted-foreground/40' : 'bg-primary'}
                 />
               ))}
             </div>
           )}
         </SectionCard>
+
+        {/* City breakdown — only shown when city data is available */}
+        {cityBreakdown.length > 0 && (
+          <SectionCard title="Top cities" icon={Globe} count={`${cityBreakdown.length} cities`}>
+            <div>
+              {cityBreakdown.slice(0, 8).map((item) => (
+                <BarRow
+                  key={item.city}
+                  label={item.city}
+                  count={item.count}
+                  pct={item.percentage}
+                  color="bg-violet-500"
+                />
+              ))}
+            </div>
+          </SectionCard>
+        )}
 
         {/* Devices */}
         <SectionCard title="Device breakdown" icon={Laptop}>
