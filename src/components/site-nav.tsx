@@ -80,7 +80,7 @@ export function SiteNav() {
   return (
     <>
       {/* ---- Tablet and up: the links themselves -------------------------- */}
-      <nav className="hidden items-center gap-6 text-[0.8125rem] text-muted-foreground sm:flex">
+      <nav className="hidden items-center gap-1 text-[0.8125rem] sm:flex">
         {LINKS.map((link) => {
           const active = isNavLinkActive(link.href, pathname);
           return (
@@ -90,17 +90,26 @@ export function SiteNav() {
               aria-current={active ? 'page' : undefined}
               data-active={active ? 'true' : undefined}
               className={cn(
-                'link-reveal transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                'group relative inline-flex items-center px-3 py-1.5 rounded-full text-[0.8125rem] font-medium select-none transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
                 active
-                  ? 'text-foreground font-medium'
+                  ? 'text-foreground bg-muted/80 border border-border/70 shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {link.label}
+              {/* Floating pill capsule background with smooth in & out scale/opacity transition */}
+              {!active && (
+                <span
+                  className="absolute inset-0 rounded-full bg-muted/70 dark:bg-muted/60 -z-10 opacity-0 scale-90 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:opacity-100 group-hover:scale-100 pointer-events-none"
+                  aria-hidden
+                />
+              )}
+              <span>{link.label}</span>
             </Link>
           );
         })}
-        <ThemeToggle />
+        <div className="ml-1.5 pl-1.5 border-l border-border/40">
+          <ThemeToggle />
+        </div>
       </nav>
 
       {/* ---- Phone: a button ---------------------------------------------- */}
@@ -137,8 +146,8 @@ export function SiteNav() {
                 aria-current={active ? 'page' : undefined}
                 data-active={active ? 'true' : undefined}
                 className={cn(
-                  'flex min-h-12 items-center justify-between border-b border-border/40 text-[0.9375rem] last:border-b-0 transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                  active ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground',
+                  'flex min-h-12 items-center justify-between px-3 rounded-lg border-b border-border/40 text-[0.9375rem] last:border-b-0 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                  active ? 'text-foreground font-medium bg-muted/60' : 'text-muted-foreground hover:text-foreground hover:bg-muted/30',
                 )}
               >
                 <span>{link.label}</span>
