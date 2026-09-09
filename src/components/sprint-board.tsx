@@ -124,73 +124,86 @@ export function SprintBoard({
 
   return (
     <>
-      <section className="mt-12">
-        <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
-          Every day
-        </p>
-        <ol className="mt-4 grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(2.25rem,1fr))]">
+      <section className="mt-10 rounded-2xl border border-border/80 bg-card p-6 sm:p-7 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h3 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
+              Sprint Roadmap
+            </h3>
+            <p className="text-[0.8125rem] text-muted-foreground mt-0.5">
+              Every day ends in a deliverable. Days unlock one by one as proof is verified.
+            </p>
+          </div>
+          <span className="font-mono text-xs px-3 py-1 rounded-full bg-muted font-medium text-foreground">
+            Day {currentDay} of {days.length}
+          </span>
+        </div>
+
+        <ol className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(2.75rem,1fr))]">
           {days.map((day) => {
             const open = OPEN.includes(day.status);
             const reachable = day.status !== TaskStatus.LOCKED;
+            const completed = day.status === TaskStatus.COMPLETED;
+            const missed = day.status === TaskStatus.MISSED;
+            const skipped = day.status === TaskStatus.OVERRIDDEN;
             const label = `Day ${day.dayNumber}: ${day.title}`;
 
-            const dot = (
+            const node = (
               <span
                 title={label}
                 aria-label={label}
                 className={cn(
-                  'flex h-9 w-full items-center justify-center rounded-md border text-[0.75rem] transition-colors',
-                  DOT[day.status],
-                  day.status === TaskStatus.COMPLETED && 'text-primary-foreground',
-                  open && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
-                  !reachable && 'text-muted-foreground',
+                  'relative flex h-11 sm:h-12 w-full flex-col items-center justify-center rounded-xl border text-xs font-mono transition-all duration-200 select-none',
+                  completed && 'bg-primary border-primary text-primary-foreground font-semibold shadow-sm',
+                  skipped && 'bg-primary/15 border-primary/30 text-primary font-medium',
+                  missed && 'bg-destructive/15 border-destructive/40 text-destructive font-medium',
+                  open && 'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/10 border-primary text-foreground font-bold shadow-glow',
+                  !reachable && 'bg-muted/30 border-border/50 text-muted-foreground/50',
+                  reachable && !completed && !open && !missed && !skipped && 'bg-card border-border hover:border-foreground/40 text-foreground',
                 )}
               >
-                {day.dayNumber}
+                <span>{day.dayNumber}</span>
+                {open && (
+                  <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary animate-pulse" />
+                )}
               </span>
             );
 
             return (
               <li key={day.dayNumber}>
                 {reachable ? (
-                  <Link href={`/sprint/day/${day.dayNumber}`} className="block">
-                    {dot}
+                  <Link href={`/sprint/day/${day.dayNumber}`} className="block group">
+                    {node}
                   </Link>
                 ) : (
-                  dot
+                  node
                 )}
               </li>
             );
           })}
         </ol>
 
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[0.75rem] text-muted-foreground">
-          <Legend className="bg-primary border-primary" label="Done" />
-          <Legend className="bg-primary/40 border-primary/40" label="Skipped" />
-          <Legend className="bg-destructive/70 border-destructive/70" label="Missed" />
-          <Legend className="bg-background border-foreground" label={`Today (day ${currentDay})`} />
-          <Legend className="bg-transparent border-border" label="To come" />
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/50 pt-4 text-xs font-mono text-muted-foreground">
+          <Legend className="bg-primary border-primary text-primary-foreground" label="Completed" />
+          <Legend className="ring-2 ring-primary bg-primary/10 border-primary text-primary" label={`Today (Day ${currentDay})`} />
+          <Legend className="bg-primary/20 border-primary/40" label="Skipped" />
+          <Legend className="bg-destructive/20 border-destructive/40" label="Missed" />
+          <Legend className="bg-muted/40 border-border/60" label="Locked" />
         </div>
       </section>
 
       {/* ---- Stopping the clock ---------------------------------------------- */}
-      {/*
-        Deliberately placed above the quit door and given the friendlier
-        framing. Someone reaching for "quit" during a bad fortnight almost
-        always wants this instead, and they will not find it if it is hidden
-        behind the more dramatic option.
-      */}
-      <section className="mt-12 border-t pt-8">
+      <section className="mt-8 rounded-xl border border-border/60 bg-muted/20 p-5">
         {paused ? (
-          <div className="rounded-xl border border-primary/40 bg-primary/[0.04] p-5">
+          <div className="rounded-lg border border-primary/40 bg-primary/[0.04] p-5">
             <p className="eyebrow text-primary">Paused</p>
-            <p className="mt-2.5 text-[0.9375rem] leading-relaxed">
+            <p className="mt-2 text-[0.9375rem] leading-relaxed">
               Nothing is running: no emails, no missed days, no clock. When you come back, every
               remaining day is re-dated from your next check-in, so none of this time counts
               against you.
             </p>
             <Button
-              className="mt-5"
+              className="mt-4"
               disabled={pausing}
               onClick={async () => {
                 setPausing(true);
@@ -215,51 +228,56 @@ export function SprintBoard({
           </div>
         ) : (
           canPause && (
-            <button
-              type="button"
-              disabled={pausing}
-              onClick={async () => {
-                setPausing(true);
-                setError(null);
-                try {
-                  const res = await fetch('/api/l2/sprint/pause', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ reason: '' }),
-                  });
-                  if (!res.ok) {
-                    const data = (await res.json().catch(() => null)) as { message?: string } | null;
-                    setError(data?.message ?? 'That did not go through.');
-                    return;
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                Need to step away? You can pause for up to {maxPauseDays} days without penalty.
+              </p>
+              <button
+                type="button"
+                disabled={pausing}
+                onClick={async () => {
+                  setPausing(true);
+                  setError(null);
+                  try {
+                    const res = await fetch('/api/l2/sprint/pause', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ reason: '' }),
+                    });
+                    if (!res.ok) {
+                      const data = (await res.json().catch(() => null)) as { message?: string } | null;
+                      setError(data?.message ?? 'That did not go through.');
+                      return;
+                    }
+                    window.location.reload();
+                  } catch {
+                    setError('The network dropped. Your sprint is untouched.');
+                  } finally {
+                    setPausing(false);
                   }
-                  window.location.reload();
-                } catch {
-                  setError('The network dropped. Your sprint is untouched.');
-                } finally {
-                  setPausing(false);
-                }
-              }}
-              className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
-            >
-              {pausing ? 'Pausing…' : `Something has happened - pause for up to ${maxPauseDays} days`}
-            </button>
+                }}
+                className="font-mono text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+              >
+                {pausing ? 'Pausing…' : `Pause sprint (up to ${maxPauseDays} days)`}
+              </button>
+            </div>
           )
         )}
 
         {error && !quitting && (
-          <p role="alert" className="mt-4 text-[0.875rem] text-destructive">
+          <p role="alert" className="mt-3 text-xs text-destructive">
             {error}
           </p>
         )}
       </section>
 
       {/* ---- The door out ---------------------------------------------------- */}
-      <section className="mt-10 border-t pt-8">
+      <section className="mt-6 pt-2 text-right">
         {!quitting ? (
           <button
             type="button"
             onClick={() => setQuitting(true)}
-            className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="font-mono text-xs text-muted-foreground/80 underline-offset-4 hover:text-destructive hover:underline transition-colors"
           >
             {quitLabel}
           </button>
