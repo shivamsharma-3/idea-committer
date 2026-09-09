@@ -160,6 +160,7 @@ function describeInput(input: PlanInput): string {
     input.firstMove
       ? `BIGGEST UNKNOWN, from their commitment score: ${input.firstMove}\nDay 1 must attack this. Everything else is worth less until it is smaller.`
       : '',
+    'INSTRUCTION SPECIFICITY REQUIREMENT: The builder needs concrete, turnkey guidance. Every taskDescription must be completely specific and self-contained: give exact AI prompts in quotes, exact copy templates, exact button/menu click paths, and exact commands. Zero generic hand-waving.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -259,7 +260,7 @@ const resourceSchema = z.preprocess(
 
 const taskSchema = z.object({
   taskTitle: z.string().min(3).max(140),
-  taskDescription: z.string().min(20).max(2000),
+  taskDescription: z.string().min(20).max(3500),
   deliverable: z.string().min(10).max(500),
   /*
    * Never allowed to fail the task. A day with a great deliverable and no
@@ -295,7 +296,16 @@ You expand outline titles into full, executable tasks. You are given the whole o
 
 EVERY TASK NEEDS
 - taskTitle: keep the given title, lightly tidied.
-- taskDescription: step-by-step instructions someone could follow without asking a question. Name the exact screens, menu items, files or commands. Number the steps "1. ", "2. " and so on. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered as prose and as an email, and the markup shows up literally in both.
+- taskDescription: ULTRA-SPECIFIC, TURNKEY STEP-BY-STEP INSTRUCTIONS. The user must be able to follow every single step mechanically without guessing or wondering what to do.
+  MANDATORY RULES FOR taskDescription:
+  1. EXACT PROMPTS IN QUOTES: If the task uses AI (ChatGPT, Claude, etc.) or involves copywriting, DO NOT say "prompt the AI to generate a headline" or "write landing page copy". You MUST write out the literal, ready-to-run prompt inside quotes: e.g., 'Go to chatgpt.com and enter: "Act as a direct-response copywriter for [Product]. Write a 10-word headline and 3 bullet points targeting [Audience] focusing on [Core Benefit]."'
+  2. EXACT TEMPLATES & INPUTS: If creating an outline, email, form, survey, or document, provide the exact sections, questions, or subject lines to include. E.g., 'In docs.new, create a doc titled "Landing Page Copy - Day 1" with sections: 1) Headline 2) Sub-headline 3) Hero Bullets.'
+  3. EXACT CLICK PATH & FREE ACCESSIBLE TOOLS: Prescribe standard free tools (ChatGPT, Claude, Google Docs, GitHub, Figma, Vercel, Carrd, Canva). Name the exact buttons/menus: e.g., 'Click Share -> General Access -> Anyone with the link -> Viewer -> Copy Link'. Never require obscure or paid tools (like Jasper AI) in the primary steps.
+  4. EXACT COMMANDS & CODE: If code or CLI is involved, give the literal shell commands (e.g. "npx create-next-app@latest ./ --typescript --tailwind --app") and exact file paths.
+  5. EXACT OUTREACH & LAUNCH CONTENT: If reaching out or posting, give the exact subject line, post title, and message template.
+  6. ZERO VAGUE PLACEHOLDERS: NEVER use lazy filler phrases: "Review and edit for clarity", "Tweak as needed", "Add appropriate details", "Do some research", "Prompt the AI to do X". Every step must tell the user EXACTLY what to type, click, or verify.
+  7. Number each step clearly: "1. ", "2. ", "3. ", "4. ", "5. ".
+  8. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered directly in web prose and plain-text emails.
 - deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
 - whyThisTask: one or two plain sentences saying why this day exists HERE - what it needs from earlier days, what it makes possible later, and what would go wrong if it were skipped. Write it to be read by someone who thinks this task might be pointless, because that is exactly who will read it. No pep talk, no restating the title.
 - dependsOn: the day numbers whose output this day literally consumes. Only real dependencies - a day that needs yesterday's deployed URL depends on it; a day that is merely "after" it does not. Most days depend on one earlier day or none. Never list a day number higher than this one.
