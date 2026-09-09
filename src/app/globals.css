@@ -30,6 +30,9 @@
     --primary: 166 24% 30%;
     --primary-foreground: 40 30% 98%;
 
+    /* Brighter sage for nav hover — readable against the cream background. */
+    --nav-accent: 166 42% 40%;
+
     --secondary: 38 18% 94%;
     --secondary-foreground: 30 8% 20%;
 
@@ -93,6 +96,8 @@
 
     --primary: 166 26% 58%;
     --primary-foreground: 30 8% 9%;
+
+    --nav-accent: 166 26% 58%;
 
     --secondary: 30 6% 15%;
     --secondary-foreground: 38 18% 92%;

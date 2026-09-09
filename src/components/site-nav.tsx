@@ -90,22 +90,24 @@ export function SiteNav() {
               aria-current={active ? 'page' : undefined}
               data-active={active ? 'true' : undefined}
               className={cn(
-                'group relative inline-flex items-center py-1 font-medium select-none transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                'group relative inline-flex items-center py-1 font-medium select-none transition-colors duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]',
                 active
-                  ? 'text-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'text-[hsl(var(--nav-accent))]'
+                  : 'text-muted-foreground hover:text-[hsl(var(--nav-accent))]',
               )}
             >
-              <span>{link.label}</span>
-              {/* Refined hairline underline: active is held, hover sweeps in from left and out to right */}
+              {link.label}
+              {/* Gradient underline: blooms from center on hover, collapses on out */}
               <span
-                className={cn(
-                  'absolute -bottom-1 inset-x-0 h-[2px] rounded-full bg-primary transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none',
-                  active
-                    ? 'scale-x-100 origin-left'
-                    : 'scale-x-0 origin-right group-hover:scale-x-100 group-hover:origin-left',
-                )}
                 aria-hidden
+                className={cn(
+                  'absolute inset-x-0 -bottom-px h-px origin-center transition-transform duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none',
+                  active ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100',
+                )}
+                style={{
+                  background:
+                    'linear-gradient(to right, transparent, hsl(var(--nav-accent)), transparent)',
+                }}
               />
             </Link>
           );
