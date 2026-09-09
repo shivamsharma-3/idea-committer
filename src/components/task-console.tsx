@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { stripMarkdown } from '@/lib/prose';
+import { HelpCircle, SlidersHorizontal, Forward } from 'lucide-react';
 
 /**
  * Everything a person can do with today's task.
@@ -328,26 +329,44 @@ export function TaskConsole(props: TaskConsoleProps) {
       )}
 
       {/* ---- The quieter options ------------------------------------------- */}
-      <div className="mt-6 flex flex-wrap gap-4 border-t pt-6">
+      <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-border/60 pt-6">
         <button
           type="button"
           onClick={() => setPanel(panel === 'question' ? 'none' : 'question')}
-          className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
+            panel === 'question'
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
+          )}
         >
+          <HelpCircle className="size-3.5 opacity-70" />
           Why am I doing this?
         </button>
         <button
           type="button"
           onClick={() => setPanel(panel === 'dispute' ? 'none' : 'dispute')}
-          className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
+            panel === 'dispute'
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
+          )}
         >
+          <SlidersHorizontal className="size-3.5 opacity-70" />
           I want to do this differently
         </button>
         <button
           type="button"
           onClick={() => setPanel(panel === 'skip' ? 'none' : 'skip')}
-          className="text-[0.875rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
+            panel === 'skip'
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
+          )}
         >
+          <Forward className="size-3.5 opacity-70" />
           I need to skip today ({props.maxSkips - props.skipsUsed} left)
         </button>
       </div>

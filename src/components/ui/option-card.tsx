@@ -21,10 +21,12 @@ export function OptionCard({
   selected: boolean;
   onClick: () => void;
   title: string;
-  body: string;
+  body?: string;
   badge?: string;
   disabled?: boolean;
 }) {
+  const hasBody = Boolean(body && body.trim().length > 0);
+
   return (
     <button
       type="button"
@@ -32,32 +34,43 @@ export function OptionCard({
       disabled={disabled}
       aria-pressed={selected}
       className={cn(
-        'rounded-xl border p-4 text-left transition-colors',
+        'group rounded-xl border p-3.5 sm:p-4 text-left transition-all duration-150 cursor-pointer shadow-2xs',
         selected
-          ? 'border-primary bg-primary/[0.045]'
-          : 'border-border hover:border-input hover:bg-muted/40',
+          ? 'border-primary bg-primary/[0.045] ring-1 ring-primary/30 shadow-xs'
+          : 'border-border/80 bg-card hover:border-border hover:bg-muted/40 hover:shadow-xs',
         disabled && 'pointer-events-none opacity-50',
       )}
     >
-      <span className="flex items-center gap-2">
+      <span className="flex items-center gap-2.5">
         <span
           className={cn(
-            'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-            selected ? 'border-primary' : 'border-input',
+            'flex size-4 shrink-0 items-center justify-center rounded-full border-2 transition-all',
+            selected
+              ? 'border-primary bg-background'
+              : 'border-border/80 bg-background group-hover:border-foreground/50',
           )}
         >
-          {selected && <span className="h-2 w-2 rounded-full bg-primary" />}
+          {selected && <span className="size-1.5 rounded-full bg-primary" />}
         </span>
-        <span className="text-[0.9375rem] font-medium">{title}</span>
+        <span
+          className={cn(
+            'text-[0.9375rem] transition-colors',
+            selected ? 'font-semibold text-foreground' : 'font-medium text-foreground/90',
+          )}
+        >
+          {title}
+        </span>
         {badge && (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] text-muted-foreground">
+          <span className="rounded-full bg-muted/80 px-2 py-0.5 text-[0.6875rem] font-mono text-muted-foreground">
             {badge}
           </span>
         )}
       </span>
-      <span className="mt-1.5 block pl-6 text-[0.875rem] leading-relaxed text-muted-foreground">
-        {body}
-      </span>
+      {hasBody && (
+        <span className="mt-1.5 block pl-6 text-[0.875rem] leading-relaxed text-muted-foreground">
+          {body}
+        </span>
+      )}
     </button>
   );
 }

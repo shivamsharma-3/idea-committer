@@ -18,6 +18,7 @@ import {
 } from '@/lib/phases';
 import { summarise } from '@/lib/sprint';
 import { SprintBoard } from '@/components/sprint-board';
+import { Prose } from '@/components/prose';
 import { formatMinuteLabel } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import {
@@ -365,55 +366,55 @@ export default async function DashboardPage({
 
       {/* ================= 4-CARD QUICK METRICS STRIP ================= */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-border/70 bg-card/60 p-4 transition-all hover:bg-card">
+        <div className="rounded-xl border border-border/80 bg-card/80 p-4 transition-all hover:bg-card shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="font-mono text-[0.6875rem] uppercase tracking-wider">Current Day</span>
-            <Calendar className="size-4 opacity-70 text-primary" />
+            <span className="font-mono text-[0.6875rem] uppercase tracking-wider font-medium text-foreground/70">Current Day</span>
+            <Calendar className="size-4 text-primary" />
           </div>
           <p className="stat mt-2 text-2xl font-bold text-foreground">
             Day {sprint.currentDay}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground font-medium">
             {daysRemaining === 0 ? 'Final day' : `${daysRemaining} days remaining`}
           </p>
         </div>
 
-        <div className="rounded-xl border border-border/70 bg-card/60 p-4 transition-all hover:bg-card">
+        <div className="rounded-xl border border-border/80 bg-card/80 p-4 transition-all hover:bg-card shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="font-mono text-[0.6875rem] uppercase tracking-wider">Deliverables</span>
-            <CheckCircle2 className="size-4 opacity-70 text-primary" />
+            <span className="font-mono text-[0.6875rem] uppercase tracking-wider font-medium text-foreground/70">Deliverables</span>
+            <CheckCircle2 className="size-4 text-primary" />
           </div>
           <p className="stat mt-2 text-2xl font-bold text-foreground">
             {progress.completed}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground font-medium">
             {progress.missed > 0 ? `${progress.missed} missed days` : '0 missed days'}
           </p>
         </div>
 
-        <div className="rounded-xl border border-border/70 bg-card/60 p-4 transition-all hover:bg-card">
+        <div className="rounded-xl border border-border/80 bg-card/80 p-4 transition-all hover:bg-card shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="font-mono text-[0.6875rem] uppercase tracking-wider">Skips Available</span>
-            <ShieldAlert className="size-4 opacity-70 text-ochre" />
+            <span className="font-mono text-[0.6875rem] uppercase tracking-wider font-medium text-foreground/70">Skips Available</span>
+            <ShieldAlert className="size-4 text-ochre" />
           </div>
           <p className="stat mt-2 text-2xl font-bold text-foreground">
             {Math.max(0, MAX_SKIPS - sprint.skipsUsed)}
             <span className="text-sm font-normal text-muted-foreground">/{MAX_SKIPS}</span>
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground font-medium">
             {sprint.skipsUsed === 0 ? 'None used' : `${sprint.skipsUsed} of ${MAX_SKIPS} used`}
           </p>
         </div>
 
-        <div className="rounded-xl border border-border/70 bg-card/60 p-4 transition-all hover:bg-card">
+        <div className="rounded-xl border border-border/80 bg-card/80 p-4 transition-all hover:bg-card shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="font-mono text-[0.6875rem] uppercase tracking-wider">Daily Check-in</span>
-            <Clock className="size-4 opacity-70 text-muted-foreground" />
+            <span className="font-mono text-[0.6875rem] uppercase tracking-wider font-medium text-foreground/70">Daily Check-in</span>
+            <Clock className="size-4 text-muted-foreground" />
           </div>
           <p className="stat mt-2 text-xl font-bold text-foreground">
             {formatMinuteLabel(sprint.checkinMinute)}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground truncate" title={sprint.timezone}>
+          <p className="mt-1 text-xs text-muted-foreground font-medium truncate" title={sprint.timezone}>
             {sprint.dailyMinutes ? `${sprint.dailyMinutes}m daily budget` : sprint.timezone.replace(/_/g, ' ')}
           </p>
         </div>
@@ -463,13 +464,13 @@ export default async function DashboardPage({
               Day {today.dayNumber} · Today&apos;s Deliverable
             </div>
 
-            <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs font-mono">
               {today.estimatedHours && (
-                <span className="rounded-md border border-border/80 bg-muted/50 px-2.5 py-1">
+                <span className="rounded-md border border-border/80 bg-muted/60 px-2.5 py-1 text-foreground/75 font-medium">
                   ~{today.estimatedHours}h est.
                 </span>
               )}
-              <span className="rounded-md border border-border/80 bg-muted/50 px-2.5 py-1">
+              <span className="rounded-md border border-border/80 bg-muted/60 px-2.5 py-1 text-foreground/75 font-medium">
                 Due at {formatMinuteLabel(sprint.checkinMinute)}
               </span>
             </div>
@@ -480,9 +481,9 @@ export default async function DashboardPage({
           </h2>
 
           {today.taskDescription && today.taskDescription !== today.taskTitle && (
-            <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground max-w-[64ch]">
-              {today.taskDescription}
-            </p>
+            <div className="mt-3.5 max-w-3xl">
+              <Prose text={today.taskDescription} />
+            </div>
           )}
 
           {today.deliverable && (

@@ -10,6 +10,7 @@ import { OptionCard } from '@/components/ui/option-card';
 import { StallReason } from '@prisma/client';
 import { STALL_LABEL } from '@/lib/stall';
 import { cn } from '@/lib/utils';
+import { AlertTriangle } from 'lucide-react';
 
 /**
  * The sprint board: every day at a glance, and the quit door.
@@ -272,22 +273,30 @@ export function SprintBoard({
       </section>
 
       {/* ---- The door out ---------------------------------------------------- */}
-      <section className="mt-6 pt-2 text-right">
+      <section className="mt-6 pt-2">
         {!quitting ? (
-          <button
-            type="button"
-            onClick={() => setQuitting(true)}
-            className="font-mono text-xs text-muted-foreground/80 underline-offset-4 hover:text-destructive hover:underline transition-colors"
-          >
-            {quitLabel}
-          </button>
+          <div className="text-right">
+            <button
+              type="button"
+              onClick={() => setQuitting(true)}
+              className="font-mono text-xs text-muted-foreground/80 underline-offset-4 hover:text-destructive hover:underline transition-colors"
+            >
+              {quitLabel}
+            </button>
+          </div>
         ) : (
-          <div className="rounded-xl border p-5 sm:p-6">
-            <h2 className="display text-[1.25rem]">Ending your sprint.</h2>
-            <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <div className="rounded-2xl border border-destructive/25 bg-card p-6 sm:p-7 text-left shadow-sm">
+            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-semibold text-destructive">
+              <AlertTriangle className="size-4" />
+              Ending your sprint
+            </div>
+            <h2 className="mt-2 text-xl sm:text-2xl font-serif font-normal text-foreground">
+              Are you sure you want to stop?
+            </h2>
+            <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
               {banDays === null
-                ? 'You are on a short exploring run, so there is no lockout - you can start something else straight away. '
-                : `You cannot start another sprint for ${banDays} days. `}
+                ? 'You are on a short exploring run, so there is no lockout — you can start something else straight away.'
+                : `You cannot start another sprint for ${banDays} days.`}{' '}
               {undoWindowHours > 0
                 ? `You will get an email with an undo link that works for ${undoWindowHours} hours.`
                 : 'At this stage there is no undo link.'}
@@ -298,26 +307,18 @@ export function SprintBoard({
               className="mt-5"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="What made you stop?"
+              placeholder="What made you stop? (at least 10 characters)"
             />
-            <p className="mt-2 text-[0.8125rem] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               This is not a hoop. It is the one piece of data that tells the next person why this
               idea is harder than it looks.
             </p>
 
             {/*
               The bucket, separately from the words.
-
-              Free text is what makes an entry worth reading; the category is
-              what makes the wall readable as a whole. Without it the page is a
-              hundred individual stories and no answer to the question somebody
-              browsing it actually has, which is "what stops people".
-
-              Optional, because refusing to let somebody leave until they have
-              categorised themselves is a bad last screen.
             */}
-            <p className="mt-6 text-[0.875rem]">
-              Closest to what happened? <span className="text-muted-foreground">Optional.</span>
+            <p className="mt-6 text-[0.875rem] font-medium text-foreground">
+              Closest to what happened? <span className="font-normal text-muted-foreground font-mono text-xs">(Optional)</span>
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {(Object.keys(STALL_LABEL) as StallReason[]).map((key) => (
@@ -326,63 +327,74 @@ export function SprintBoard({
                   selected={blocker === key}
                   onClick={() => setBlocker(blocker === key ? null : key)}
                   title={STALL_LABEL[key]}
-                  body=""
                 />
               ))}
             </div>
 
             {/*
-              Opt-in, and it produces a relayed email rather than an
-              introduction: nobody gets anybody's address, and nothing is
-              published back onto the wall. Somebody who has just failed in
-              public should not also acquire an inbox of strangers.
+              Opt-in, and it produces a relayed email rather than an introduction
             */}
-            <label className="mt-5 flex cursor-pointer items-start gap-2.5">
-              <Checkbox
-                checked={helpWanted}
-                onCheckedChange={(value) => setHelpWanted(value === true)}
-                className="mt-0.5"
-              />
-              <span className="text-[0.875rem] leading-relaxed">
-                Let people who have been past this point send me one message.
-                <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
-                  Relayed by email. They never see your address, you never see theirs, and nothing
-                  is posted back to the wall.
+            <div className="mt-5 space-y-3 pt-2">
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <Checkbox
+                  checked={helpWanted}
+                  onCheckedChange={(value) => setHelpWanted(value === true)}
+                  className="mt-0.5"
+                />
+                <span className="text-[0.875rem] leading-relaxed text-foreground/90">
+                  Let people who have been past this point send me one message.
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    Relayed by email. They never see your address, you never see theirs, and nothing
+                    is posted back to the wall.
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
 
-            <label className="mt-5 flex cursor-pointer items-start gap-2.5">
-              <Checkbox
-                checked={confirmed}
-                onCheckedChange={(value) => setConfirmed(value === true)}
-                className="mt-0.5"
-              />
-              <span className="text-[0.875rem] leading-relaxed">
-                {banDays === null
-                  ? 'I understand this ends the sprint.'
-                  : `I understand this ends the sprint and blocks a new one for ${banDays} days.`}
-              </span>
-            </label>
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <Checkbox
+                  checked={confirmed}
+                  onCheckedChange={(value) => setConfirmed(value === true)}
+                  className="mt-0.5"
+                />
+                <span className="text-[0.875rem] leading-relaxed font-medium text-foreground">
+                  {banDays === null
+                    ? 'I understand this ends the sprint.'
+                    : `I understand this ends the sprint and blocks a new one for ${banDays} days.`}
+                </span>
+              </label>
+            </div>
 
             {error && (
-              <p role="alert" className="mt-4 text-[0.875rem] text-destructive">
+              <p role="alert" className="mt-4 text-xs text-destructive font-mono">
                 {error}
               </p>
             )}
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <Button
                 variant="outline"
+                className={cn(
+                  'transition-colors',
+                  confirmed && reason.trim().length >= 10
+                    ? 'border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground'
+                    : '',
+                )}
                 disabled={busy || !confirmed || reason.trim().length < 10}
                 onClick={quit}
               >
                 {busy ? 'Ending…' : 'End my sprint'}
               </Button>
               <Button variant="quiet" onClick={() => setQuitting(false)} disabled={busy}>
-                Keep going
+                Keep going with sprint
               </Button>
             </div>
+            {(!confirmed || reason.trim().length < 10) && (
+              <p className="mt-2 text-xs font-mono text-muted-foreground">
+                {!confirmed
+                  ? 'Confirm the acknowledgement checkbox above to proceed.'
+                  : `Please enter at least 10 characters in your explanation (${reason.trim().length}/10).`}
+              </p>
+            )}
           </div>
         )}
       </section>

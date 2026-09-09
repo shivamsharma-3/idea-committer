@@ -92,18 +92,24 @@ export function toBlocks(raw: string): ProseBlock[] {
     const piece = chunk.trim();
     if (!piece) continue;
 
-    const items = splitSteps(piece);
-    if (items) blocks.push({ kind: 'steps', items });
-    else blocks.push({ kind: 'paragraph', text: piece.replace(/\s*\n\s*/g, ' ') });
+    const parsed = splitSteps(piece);
+    if (parsed) {
+      if (parsed.preamble) {
+        blocks.push({ kind: 'paragraph', text: parsed.preamble.replace(/\s*\n\s*/g, ' ') });
+      }
+      blocks.push({ kind: 'steps', items: parsed.items });
+    } else {
+      blocks.push({ kind: 'paragraph', text: piece.replace(/\s*\n\s*/g, ' ') });
+    }
   }
 
   return blocks;
 }
 
-function splitSteps(piece: string): string[] | null {
-  // Every "N." that could start a step, in order of appearance.
+function splitSteps(piece: string): { preamble?: string; items: string[] } | null {
+  // Every "N." or "N)" that could start a step, in order of appearance.
   const marks: Array<{ index: number; number: number; length: number }> = [];
-  const pattern = /(?:^|[\s\n])(\d{1,2})\.\s+/g;
+  const pattern = /(?:^|[\s\n])(\d{1,2})[.)]\s+/g;
 
   for (let match = pattern.exec(piece); match; match = pattern.exec(piece)) {
     const leading = match[0].length - match[0].trimStart().length;
@@ -122,6 +128,7 @@ function splitSteps(piece: string): string[] | null {
   }
   if (run.length < 2) return null;
 
+  const preamble = piece.slice(0, run[0]!.index).trim();
   const items: string[] = [];
   for (let i = 0; i < run.length; i += 1) {
     const from = run[i]!.index + run[i]!.length;
@@ -130,9 +137,6 @@ function splitSteps(piece: string): string[] | null {
     if (item) items.push(item);
   }
 
-  // A preamble before step 1 would be lost, so only treat the whole chunk as a
-  // list when there isn't one.
-  if (piece.slice(0, run[0]!.index).trim().length > 0) return null;
-
-  return items.length >= 2 ? items : null;
+  if (items.length < 2) return null;
+  return { preamble: preamble || undefined, items };
 }
