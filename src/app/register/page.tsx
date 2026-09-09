@@ -30,10 +30,15 @@ export default async function RegisterPage({
   const intent = parseIntent(rawIntent);
   const config = AUTH_INTENT[intent];
 
-  // Someone already signed in does not need to ask for another link - but send
-  // them where they were going, not to the sprint they may not have.
+  // Someone already signed in does not need to ask for another link - send
+  // them to set up their sprint (carrying their score if they have one) or to their intent destination.
   const user = await getCurrentUser();
-  if (user) redirect(intent === 'sprint' ? '/dashboard' : config.destination);
+  if (user) {
+    if (intent === 'sprint') {
+      redirect(score ? `/setup?score=${encodeURIComponent(score)}` : '/setup');
+    }
+    redirect(config.destination);
+  }
 
   return (
     <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6 sm:py-24">

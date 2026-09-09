@@ -14,9 +14,14 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function SetupPage() {
+export default async function SetupPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ score?: string }>;
+}) {
+  const { score } = (await searchParams) ?? {};
   const user = await getCurrentUser();
-  if (!user) redirect('/start');
+  if (!user) redirect(score ? `/register?score=${encodeURIComponent(score)}` : '/register');
 
   // A sprint that is already running cannot be reconfigured. That is the point.
   const running = await prisma.sprint.findFirst({
@@ -38,34 +43,75 @@ export default async function SetupPage() {
 
   // The idea they actually chose.
   //
-  // It is picked and scored before an account exists, so the only link back to
-  // it is the anonymous L1 session stamped on the user at registration. Without
-  // carrying it here the sprint has no idea attached at all: the planner falls
-  // back to reading the commitment, and the library's "12 tried, 8 quit"
-  // counters can never be attributed to anything.
-  //
-  // Prefer the score they converted from; otherwise the last one they ran.
-  const chosen = user.l1SessionId
+  // Prefer the score explicitly carried via searchParams; otherwise the one
+  // converted from their session; otherwise the last one they ran.
+  const chosen = score
+    ? await prisma.l1Score.findFirst({
+        where: { id: score },
+        select: { id: true, ideaLibraryId: true, ideaText: true, followUp: true, sessionId: true },
+      })
+    : user.l1SessionId
     ? ((await prisma.l1Score.findFirst({
         where: { sessionId: user.l1SessionId, convertedToSprint: true },
         orderBy: { createdAt: 'desc' },
-        select: { ideaLibraryId: true, ideaText: true, followUp: true },
+        select: { id: true, ideaLibraryId: true, ideaText: true, followUp: true, sessionId: true },
       })) ??
       (await prisma.l1Score.findFirst({
         where: { sessionId: user.l1SessionId },
         orderBy: { createdAt: 'desc' },
-        select: { ideaLibraryId: true, ideaText: true, followUp: true },
+        select: { id: true, ideaLibraryId: true, ideaText: true, followUp: true, sessionId: true },
       })))
     : null;
+
+  if (chosen) {
+    await prisma.l1Score
+      .update({ where: { id: chosen.id }, data: { convertedToSprint: true } })
+      .catch(() => undefined);
+
+    if (chosen.sessionId && user.l1SessionId !== chosen.sessionId) {
+      await prisma.user
+        .update({ where: { id: user.id }, data: { l1SessionId: chosen.sessionId } })
+        .catch(() => undefined);
+    }
+  }
 
   /*
    * The four onboarding answers, carried across the magic-link round trip on
    * the score row - the only thing that survives it, since no sprint exists
-   * until this page runs. Without this the person answers "what are you
-   * building" on /begin and then again here, four screens apart, which is the
-   * clearest possible signal that nothing they typed was kept.
+   * until this page runs.
    */
   const onboarding = readOnboarding(chosen?.followUp);
+
+  if (existingDraft && score && chosen) {
+    const newCommitment = (chosen.ideaText ?? '').slice(0, 300);
+    await prisma.sprint.update({
+      where: { id: existingDraft.id },
+      data: {
+        commitment: newCommitment,
+        ideaLibraryId: chosen.ideaLibraryId ?? null,
+        ideaText: chosen.ideaText ?? null,
+        ...(onboarding
+          ? {
+              seriousness: onboarding.seriousness,
+              dailyMinutes: onboarding.dailyMinutes,
+              targetDays: onboarding.targetDays,
+              intensityLevel: SERIOUSNESS[onboarding.seriousness].defaultIntensity,
+              setupStep: 2,
+            }
+          : {}),
+      },
+    });
+    existingDraft.commitment = newCommitment;
+    existingDraft.ideaLibraryId = chosen.ideaLibraryId ?? null;
+    existingDraft.ideaText = chosen.ideaText ?? null;
+    if (onboarding) {
+      existingDraft.seriousness = onboarding.seriousness;
+      existingDraft.dailyMinutes = onboarding.dailyMinutes;
+      existingDraft.targetDays = onboarding.targetDays;
+      existingDraft.intensityLevel = SERIOUSNESS[onboarding.seriousness].defaultIntensity;
+      existingDraft.setupStep = 2;
+    }
+  }
 
   const sprint =
     existingDraft ??
@@ -75,7 +121,7 @@ export default async function SetupPage() {
         tier: SprintTier.L2,
         // The idea, in their own words, IS the commitment. Asking them to
         // rewrite it into a second sentence is a step that adds nothing.
-        commitment: onboarding ? (chosen?.ideaText ?? '').slice(0, 300) : '',
+        commitment: (chosen?.ideaText ?? '').slice(0, 300),
         status: SprintStatus.SETUP,
         timezone: user.timezone,
         ideaLibraryId: chosen?.ideaLibraryId ?? null,

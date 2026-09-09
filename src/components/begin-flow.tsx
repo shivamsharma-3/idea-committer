@@ -143,7 +143,7 @@ export function BeginFlow() {
         minutes={minutes ?? 45}
         seriousness={seriousness ?? 'WANT_IT'}
         commitment={result.commitment}
-        onContinue={() => router.push(`/register?score=${encodeURIComponent(result.scoreId)}`)}
+        onContinue={() => router.push(`/setup?score=${encodeURIComponent(result.scoreId)}`)}
       />
     );
   }

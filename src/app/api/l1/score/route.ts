@@ -3,6 +3,7 @@ import { Budget } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
+import { isAdmin } from '@/lib/admin';
 import { commitmentScore, scoreIdea } from '@/lib/scoring';
 import { normaliseTarget } from '@/lib/plan';
 import { experienceSchema } from '@/lib/experience';
@@ -43,8 +44,11 @@ const schema = z.object({
  * for free from its own page.
  */
 export const POST = handler(async (req) => {
-  const limited = await enforceRateLimit(req, 'l1_score', 3, 3600);
-  if (limited) return limited;
+  const admin = await isAdmin();
+  if (!admin) {
+    const limited = await enforceRateLimit(req, 'l1_score', 3, 3600);
+    if (limited) return limited;
+  }
 
   const parsed = await parseBody(req, schema);
   if (!parsed.ok) return parsed.response;
@@ -78,6 +82,11 @@ export const POST = handler(async (req) => {
   }
 
   const user = await getCurrentUser();
+  if (user && user.l1SessionId !== input.sessionId) {
+    await prisma.user
+      .update({ where: { id: user.id }, data: { l1SessionId: input.sessionId } })
+      .catch(() => undefined);
+  }
 
   const quitRate =
     idea && idea.attemptCount > 0 ? idea.quitCount / idea.attemptCount : null;

@@ -25,6 +25,7 @@ export type ScoreWarning = { dimension: Dimension; concern: string; suggestion: 
  * decorative, and the number is the only honest thing on the page.
  */
 export function ScoreView({
+  scoreId,
   scores,
   total,
   interpretation,
@@ -32,6 +33,7 @@ export function ScoreView({
   degraded,
   ideaLabel,
 }: {
+  scoreId?: string;
   scores: Scores;
   total: number;
   interpretation: string;
@@ -139,12 +141,15 @@ export function ScoreView({
             disabled={starting}
             onClick={() => {
               setStarting(true);
-              router.push('/register');
+              const dest = scoreId
+                ? `/setup?score=${encodeURIComponent(scoreId)}`
+                : '/setup';
+              router.push(dest);
             }}
           >
             {starting ? 'One moment' : 'Start my sprint'}
           </Button>
-          <Button variant="quiet" onClick={() => router.push('/')}>
+          <Button variant="quiet" onClick={() => router.push('/ideas')}>
             Pick a different idea
           </Button>
         </div>

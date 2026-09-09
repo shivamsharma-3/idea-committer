@@ -95,7 +95,7 @@ export default async function DashboardPage({
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button variant="outline" asChild>
-              <Link href="/">Browse ideas</Link>
+              <Link href="/ideas">Browse ideas</Link>
             </Button>
             <Button variant="quiet" asChild>
               <Link href="/wall">The wall</Link>

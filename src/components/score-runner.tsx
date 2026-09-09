@@ -195,7 +195,7 @@ export function ScoreRunner({
         <div className="mt-6 flex gap-3">
           <Button onClick={() => run()}>Try again</Button>
           <Button variant="outline" asChild>
-            <Link href="/">Back to ideas</Link>
+            <Link href="/ideas">Back to ideas</Link>
           </Button>
         </div>
       </div>
@@ -206,6 +206,7 @@ export function ScoreRunner({
 
   return (
     <ScoreView
+      scoreId={result.scoreId}
       scores={result.scores}
       total={result.total}
       interpretation={result.interpretation}
