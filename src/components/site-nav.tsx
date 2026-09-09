@@ -90,19 +90,23 @@ export function SiteNav() {
               aria-current={active ? 'page' : undefined}
               data-active={active ? 'true' : undefined}
               className={cn(
-                'relative inline-flex items-center py-1 select-none transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                'group relative inline-flex items-center py-1 font-medium select-none transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
                 active
-                  ? 'text-foreground font-semibold'
-                  : 'text-muted-foreground hover:text-foreground hover:-translate-y-px',
+                  ? 'text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <span>{link.label}</span>
-              {active && (
-                <span
-                  className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 size-1 rounded-full bg-primary"
-                  aria-hidden
-                />
-              )}
+              {/* Refined hairline underline: active is held, hover sweeps in from left and out to right */}
+              <span
+                className={cn(
+                  'absolute -bottom-1 inset-x-0 h-[2px] rounded-full bg-primary transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none',
+                  active
+                    ? 'scale-x-100 origin-left'
+                    : 'scale-x-0 origin-right group-hover:scale-x-100 group-hover:origin-left',
+                )}
+                aria-hidden
+              />
             </Link>
           );
         })}
