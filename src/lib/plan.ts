@@ -207,6 +207,11 @@ ${duration}
 ${acquisitionRules(targetDays)}
 - Each title names a concrete action and its object. "Build the thing" is a failure. "Wire the Stripe checkout to the pricing page" is correct.
 - No numbering, no "Day 4:" prefixes.
+- ZERO UNCONTROLLED DEPENDENCIES & SELF-CONTAINED ACTIONS:
+  * Every day must be 100% achievable by the builder working alone today.
+  * NEVER write titles that depend on external people responding, approving, or providing qualitative feedback between days (BANNED: "Incorporate feedback from Day N", "Review author/reader comments", "Wait for responses", "Follow up with leads who replied"). Strangers and beta users do not reply on schedule, and assuming feedback arrives turns the day into a blocker.
+  * If revision or refinement is needed, make it self-review, testing, or rubric evaluation (e.g. "Edit chapter draft against narrative pacing checklist", not "Incorporate author feedback").
+  * Do NOT put cross-day relative references in titles like "from Day 3" or "from yesterday". Each title must stand on its own deliverable.
 
 Return JSON: {totalDays, rationale, titles:[...]}`;
 }
@@ -295,7 +300,7 @@ const EXPAND_SYSTEM = `${BASE_CONTRACT}
 You expand outline titles into full, executable tasks. You are given the whole outline for context and a window of titles to write. Write ONLY the window, in order, one object per title.
 
 EVERY TASK NEEDS
-- taskTitle: keep the given title, lightly tidied.
+- taskTitle: keep the given title, lightly tidied. Remove any stray relative day references or dangling feedback clauses (e.g. change "Add 500-word continuation, incorporate feedback from Day 3" to "Add 500-word continuation and revise draft").
 - taskDescription: ULTRA-SPECIFIC, TURNKEY STEP-BY-STEP INSTRUCTIONS. The user must be able to follow every single step mechanically without guessing or wondering what to do.
   MANDATORY RULES FOR taskDescription:
   1. EXACT PROMPTS IN QUOTES: If the task uses AI (ChatGPT, Claude, etc.) or involves copywriting, DO NOT say "prompt the AI to generate a headline" or "write landing page copy". You MUST write out the literal, ready-to-run prompt inside quotes: e.g., 'Go to chatgpt.com and enter: "Act as a direct-response copywriter for [Product]. Write a 10-word headline and 3 bullet points targeting [Audience] focusing on [Core Benefit]."'
@@ -306,6 +311,12 @@ EVERY TASK NEEDS
   6. ZERO VAGUE PLACEHOLDERS: NEVER use lazy filler phrases: "Review and edit for clarity", "Tweak as needed", "Add appropriate details", "Do some research", "Prompt the AI to do X". Every step must tell the user EXACTLY what to type, click, or verify.
   7. Number each step clearly: "1. ", "2. ", "3. ", "4. ", "5. ".
   8. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered directly in web prose and plain-text emails.
+  9. ZERO UNCONTROLLED DEPENDENCIES & NO PHANTOM FEEDBACK:
+     - The user must NEVER be blocked waiting for third-party actions (replies, signoffs, reviews, qualitative feedback). Every task must be 100% completable by the user working alone today.
+     - NEVER instruct the user to "incorporate feedback from Day X", "review user comments from yesterday", or "use feedback from author/readers" unless:
+       a) That exact earlier day explicitly collected that feedback, AND
+       b) A concrete self-audit fallback is provided in the steps in case zero replies/feedback arrived (e.g. "Incorporate any feedback received; if no feedback has arrived yet, complete the self-audit checklist below: ...").
+     - NEVER invent prior deliverables that no preceding day produced (e.g. if Day 3 was a technical form smoke test, Day 5 cannot claim Day 3 was an author feedback session).
 - deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
 - whyThisTask: one or two plain sentences saying why this day exists HERE - what it needs from earlier days, what it makes possible later, and what would go wrong if it were skipped. Write it to be read by someone who thinks this task might be pointless, because that is exactly who will read it. No pep talk, no restating the title.
 - dependsOn: the day numbers whose output this day literally consumes. Only real dependencies - a day that needs yesterday's deployed URL depends on it; a day that is merely "after" it does not. Most days depend on one earlier day or none. Never list a day number higher than this one.
@@ -422,11 +433,26 @@ function toGenerated(
   const dayNumber = index + 1;
   const family = raw.proofKind as ProofFamily;
 
+  let taskTitle = raw.taskTitle.trim();
+  taskTitle = taskTitle
+    .replace(/,\s*incorporate\s+feedback\s+from\s+Day\s*\d+[^,.]*/i, '')
+    .replace(/\s*\(?incorporate\s+feedback\s+from\s+Day\s*\d+[^)]*\)?/i, '')
+    .trim();
+
+  let taskDescription = raw.taskDescription.trim();
+  if (
+    /feedback from (?:day \d+|the author|readers?|users?)/i.test(taskDescription) &&
+    !/if no feedback|if none has arrived|self-audit|self-review|checklist/i.test(taskDescription)
+  ) {
+    taskDescription +=
+      '\n\nNote: If no external feedback has arrived yet, proceed by self-auditing your work against the deliverable requirements and revise accordingly.';
+  }
+
   return {
     dayNumber,
     phase: phaseForIndex(index, total),
-    taskTitle: raw.taskTitle.trim(),
-    taskDescription: raw.taskDescription.trim(),
+    taskTitle,
+    taskDescription,
     deliverable: raw.deliverable.trim(),
     whyThisTask: raw.whyThisTask?.trim() || null,
     /*
