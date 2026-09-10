@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { stripMarkdown } from '@/lib/prose';
-import { HelpCircle, SlidersHorizontal, Forward } from 'lucide-react';
+import { HelpCircle, SlidersHorizontal, Forward, RotateCcw } from 'lucide-react';
 
 /**
  * Everything a person can do with today's task.
@@ -50,7 +50,7 @@ export type TaskConsoleProps = {
   canDefer: boolean;
 };
 
-type Panel = 'none' | 'stuck' | 'skip' | 'dispute' | 'question';
+type Panel = 'none' | 'stuck' | 'skip' | 'dispute' | 'question' | 'request_attempts';
 
 type Verdict = {
   verdict: string;
@@ -75,6 +75,10 @@ export function TaskConsole(props: TaskConsoleProps) {
   const [proofType, setProofType] = React.useState<ProofType>(ProofType.URL);
   const [content, setContent] = React.useState('');
   const [verdict, setVerdict] = React.useState<Verdict | null>(null);
+
+  const [overrideResubmissionsLeft, setOverrideResubmissionsLeft] = React.useState<number | null>(null);
+  const [requestReason, setRequestReason] = React.useState('');
+  const [requestSuccess, setRequestSuccess] = React.useState<string | null>(null);
 
   const [block, setBlock] = React.useState('');
   const [help, setHelp] = React.useState<string | null>(null);
@@ -105,8 +109,27 @@ export function TaskConsole(props: TaskConsoleProps) {
     explanation: string;
   } | null>(null);
 
-  const resubmissionsLeft = verdict?.resubmissionsLeft ?? props.resubmissionsLeft;
+  const resubmissionsLeft = overrideResubmissionsLeft ?? verdict?.resubmissionsLeft ?? props.resubmissionsLeft;
   const complete = props.done || verdict?.consequence === 'complete';
+
+  async function requestMoreAttempts(reason?: string) {
+    const res = await post<{ ok: boolean; resubmissionsLeft: number; message: string }>(
+      `/api/l2/task/${props.taskId}/request-resubmissions`,
+      { reason: reason?.trim() || undefined },
+    );
+    if (res?.ok) {
+      setOverrideResubmissionsLeft(res.resubmissionsLeft);
+      setError(null);
+      setRequestSuccess(res.message);
+      setPanel('none');
+      if (verdict && verdict.consequence === 'resubmit') {
+        setVerdict({
+          ...verdict,
+          resubmissionsLeft: res.resubmissionsLeft,
+        });
+      }
+    }
+  }
 
   async function post<T>(path: string, body: unknown): Promise<T | null> {
     setBusy(true);
@@ -233,19 +256,56 @@ export function TaskConsole(props: TaskConsoleProps) {
             </p>
             <p className="mt-2 text-[0.9375rem] leading-relaxed">{verdict.note}</p>
             {verdict.consequence === 'resubmit' && (
-              <p className="mt-3 text-[0.8125rem] text-muted-foreground">
-                {resubmissionsLeft > 0
-                  ? `${resubmissionsLeft} ${resubmissionsLeft === 1 ? 'resubmission' : 'resubmissions'} left. The day is still open.`
-                  : 'No resubmissions left, but the day stays open until its deadline.'}
-              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-muted-foreground">
+                <p>
+                  {resubmissionsLeft > 0
+                    ? `${resubmissionsLeft} ${resubmissionsLeft === 1 ? 'resubmission' : 'resubmissions'} left. The day is still open.`
+                    : 'No resubmissions left, but the day stays open until its deadline.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => requestMoreAttempts()}
+                  className="font-medium text-primary hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  Request more attempts
+                </button>
+              </div>
             )}
           </div>
         )}
 
+        {requestSuccess && (
+          <div
+            role="status"
+            className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/[0.08] p-3 text-[0.875rem] text-foreground"
+          >
+            <span>{requestSuccess}</span>
+            <button
+              type="button"
+              onClick={() => setRequestSuccess(null)}
+              className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {error && (
-          <p role="alert" className="mt-4 text-[0.875rem] text-destructive">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.05] p-3 text-[0.875rem] text-destructive"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => requestMoreAttempts()}
+              className="text-xs font-semibold text-primary underline underline-offset-2 hover:opacity-80 cursor-pointer disabled:opacity-50"
+            >
+              Request more attempts
+            </button>
+          </div>
         )}
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -369,7 +429,52 @@ export function TaskConsole(props: TaskConsoleProps) {
           <Forward className="size-3.5 opacity-70" />
           I need to skip today ({props.maxSkips - props.skipsUsed} left)
         </button>
+        <button
+          type="button"
+          onClick={() => setPanel(panel === 'request_attempts' ? 'none' : 'request_attempts')}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
+            panel === 'request_attempts'
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
+          )}
+        >
+          <RotateCcw className="size-3.5 opacity-70" />
+          Need more attempts? ({resubmissionsLeft} left)
+        </button>
       </div>
+
+      {/* ---- Request Attempts ----------------------------------------------- */}
+      {panel === 'request_attempts' && (
+        <section className="mt-4 rounded-xl border p-5 sm:p-6">
+          <h3 className="text-[0.9375rem] font-medium">Need more submission attempts?</h3>
+          <p className="mt-1.5 max-w-[54ch] text-[0.875rem] leading-relaxed text-muted-foreground">
+            If you submitted the wrong link or ran into an unexpected check issue, you can request extra attempts without penalty. The day stays open until its deadline.
+          </p>
+          <Textarea
+            rows={3}
+            className="mt-4"
+            value={requestReason}
+            onChange={(e) => setRequestReason(e.target.value)}
+            placeholder="Optional: What happened? (e.g., submitted the wrong link or wrong document)"
+          />
+          <div className="mt-4 flex items-center gap-3">
+            <Button
+              disabled={busy}
+              onClick={() => requestMoreAttempts(requestReason)}
+            >
+              {busy ? 'Granting…' : 'Grant extra attempts'}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setPanel('none')}
+            >
+              Cancel
+            </Button>
+          </div>
+        </section>
+      )}
 
       {/* ---- Question ------------------------------------------------------- */}
       {panel === 'question' && (

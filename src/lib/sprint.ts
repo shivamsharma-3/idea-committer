@@ -10,7 +10,7 @@ import {
 } from '@prisma/client';
 import { prisma } from './prisma';
 import { addDays, zonedParts, zonedTimeToUtc } from './time';
-import { outcomeForMiss, phaseForIndex, REVIEW_WINDOW_HOURS } from './phases';
+import { MAX_RESUBMISSIONS, outcomeForMiss, phaseForIndex, REVIEW_WINDOW_HOURS } from './phases';
 import type { GeneratedTask, PlanInput, PlanOutline } from './plan';
 
 /**
@@ -193,6 +193,7 @@ export async function appendTasks(
       checks: task.checks as unknown as Prisma.InputJsonValue,
       estimatedHours: task.estimatedHours,
       dueAt: dates[task.dayNumber - 1] ?? null,
+      resubmissionsLeft: MAX_RESUBMISSIONS,
       // Day 1 is available the moment the plan opens; the rest unlock on their
       // own day. Otherwise somebody who set up at 9pm stares at a locked
       // screen until tomorrow morning.

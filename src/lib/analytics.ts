@@ -49,6 +49,7 @@ export type AnalyticsName =
   | 'task_stuck'
   | 'task_skip_requested'
   | 'task_disputed'
+  | 'task_resubmissions_requested'
   | 'sprint_failed'
   | 'sprint_quit_undone'
   | 'sprint_paused'

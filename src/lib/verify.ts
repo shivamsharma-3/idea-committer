@@ -197,7 +197,119 @@ export type Fetched = {
   /** Visible text, with script, style and tags removed. */
   text: string;
   finalUrl: string;
+  title?: string;
 };
+
+function cleanTitle(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&#x27;/g, "'")
+    .replace(/\s*-\s*Google (?:Docs|Sheets|Slides|Drive)$/i, '')
+    .trim();
+}
+
+function extractTitle(html: string): string | undefined {
+  const ogMatch =
+    html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1] ??
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i)?.[1];
+  if (ogMatch) return cleanTitle(ogMatch);
+
+  const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+  if (titleMatch?.[1]) return cleanTitle(titleMatch[1]);
+
+  return undefined;
+}
+
+/**
+ * Google Docs, Sheets, and Slides serve interactive client-rendered web apps
+ * without rendered text in the server HTML. But viewable documents have direct
+ * export endpoints that return the document's structured HTML or CSV.
+ */
+async function fetchGoogleWorkspaceDoc(rawUrl: string): Promise<Fetched | null> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (host !== 'docs.google.com') return null;
+
+  const docMatch = url.pathname.match(/\/document\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)/i);
+  const sheetMatch = url.pathname.match(/\/spreadsheets\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)/i);
+  const presMatch = url.pathname.match(/\/presentation\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]+)/i);
+
+  if (!docMatch && !sheetMatch && !presMatch) return null;
+
+  const tryFetchExport = async (exportUrl: string): Promise<Fetched | null> => {
+    try {
+      await assertPublic('docs.google.com');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+      try {
+        const response = await fetch(exportUrl, {
+          headers: {
+            'User-Agent': 'IdeaCommitter-ProofCheck/1.0 (+https://idea-committer.vercel.app)',
+            Accept: 'text/html,application/xhtml+xml,text/plain,*/*',
+          },
+          signal: controller.signal,
+        });
+        if (response.status === 200) {
+          const html = await response.text();
+          if (html.length > 0) {
+            return {
+              status: 200,
+              html,
+              text: visibleText(html),
+              finalUrl: rawUrl,
+              title: extractTitle(html),
+            };
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      // Fall through
+    }
+    return null;
+  };
+
+  if (docMatch) {
+    const docId = docMatch[1]!;
+    const direct = await tryFetchExport(`https://docs.google.com/document/d/${docId}/export?format=html`);
+    if (direct) return direct;
+
+    // Resolve common typographical / font confusions in Google Doc IDs:
+    // uppercase 'I' vs lowercase 'l', digit '1' vs 'l'
+    const candidates = new Set<string>();
+    if (docId.includes('I')) candidates.add(docId.replace(/I/g, 'l'));
+    if (docId.includes('l')) candidates.add(docId.replace(/l/g, 'I'));
+    if (docId.includes('1')) candidates.add(docId.replace(/1/g, 'l'));
+
+    for (const cand of candidates) {
+      const recovered = await tryFetchExport(`https://docs.google.com/document/d/${cand}/export?format=html`);
+      if (recovered) return recovered;
+    }
+  }
+
+  if (sheetMatch) {
+    const sheetId = sheetMatch[1]!;
+    const direct = await tryFetchExport(`https://docs.google.com/spreadsheets/d/${sheetId}/export?format=html`);
+    if (direct) return direct;
+  }
+
+  if (presMatch) {
+    const presId = presMatch[1]!;
+    const direct = await tryFetchExport(`https://docs.google.com/presentation/d/${presId}/export/html`);
+    if (direct) return direct;
+  }
+
+  return null;
+}
 
 /**
  * Fetches a page for inspection. Redirects are followed by hand so that every
@@ -205,6 +317,9 @@ export type Fetched = {
  * attack the address check exists to stop.
  */
 export async function fetchForCheck(rawUrl: string): Promise<Fetched | null> {
+  const googleWorkspace = await fetchGoogleWorkspaceDoc(rawUrl);
+  if (googleWorkspace) return googleWorkspace;
+
   let current = rawUrl;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
@@ -261,7 +376,7 @@ export async function fetchForCheck(rawUrl: string): Promise<Fetched | null> {
         }
       }
 
-      return { status: response.status, html, text: visibleText(html), finalUrl: url.href };
+      return { status: response.status, html, text: visibleText(html), finalUrl: url.href, title: extractTitle(html) };
     } catch {
       return null;
     } finally {
@@ -274,10 +389,23 @@ export async function fetchForCheck(rawUrl: string): Promise<Fetched | null> {
 
 /** Strips scripts, styles and tags. Crude on purpose; it only feeds substring tests. */
 function visibleText(html: string): string {
-  return html
+  const metaMatches = [
+    ...html.matchAll(/<meta\s+[^>]*(?:name|property)=["']([^"']*(?:description|title)[^"']*)["'][^>]*content=["']([^"']+)["'][^>]*>/gi),
+    ...html.matchAll(/<meta\s+[^>]*content=["']([^"']+)["'][^>]*(?:name|property)=["']([^"']*(?:description|title)[^"']*)["'][^>]*>/gi),
+  ];
+  const metaTexts = metaMatches.map((m) => m[2] ?? m[1] ?? '').filter(Boolean).join(' ');
+
+  const stripped = html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+
+  return `${stripped} ${metaTexts}`
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&#x27;/g, "'")
     .replace(/&nbsp;/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -292,8 +420,36 @@ function visibleText(html: string): string {
  * reported as inconclusive and handed to the model instead.
  */
 function looksClientRendered(fetched: Fetched): boolean {
+  try {
+    const host = new URL(fetched.finalUrl).hostname.toLowerCase().replace(/^www\./, '');
+    if (
+      host === 'docs.google.com' ||
+      host === 'drive.google.com' ||
+      host === 'accounts.google.com' ||
+      host.endsWith('.notion.site') ||
+      host === 'notion.so' ||
+      host === 'figma.com' ||
+      host === 'canva.com' ||
+      host === 'airtable.com'
+    ) {
+      return true;
+    }
+  } catch {}
+
+  const lowerText = fetched.text.toLowerCase();
+  if (
+    lowerText.includes("javascript isn't enabled") ||
+    lowerText.includes('enable javascript') ||
+    lowerText.includes('requires javascript') ||
+    lowerText.includes('javascript is required') ||
+    lowerText.includes('javascript is disabled') ||
+    lowerText.includes('enable and reload')
+  ) {
+    return true;
+  }
+
   const scripts = (fetched.html.match(/<script/gi) ?? []).length;
-  return fetched.text.length < 220 && scripts > 0;
+  return (fetched.text.length < 500 && scripts > 0) || (fetched.text.length < 1000 && scripts >= 5);
 }
 
 // ---------------------------------------------------------------------------
@@ -317,9 +473,153 @@ function needsNetwork(type: Check['type']): boolean {
   return !OFFLINE_CHECKS.has(type);
 }
 
+function formatWrongSubmissionReason(
+  check: { type: string; value: string },
+  context: {
+    url: string | null;
+    page: Fetched;
+    taskTitle?: string;
+    deliverable?: string;
+    isSection?: boolean;
+  },
+): string {
+  const { url, page, deliverable = '', taskTitle = '', isSection = false } = context;
+  const targetDesc = isSection ? `a "${check.value}" section` : `"${check.value}"`;
+  const combinedContext = `${deliverable} ${taskTitle}`.toLowerCase();
+  const wantsDoc = /google doc|written doc|document/i.test(combinedContext);
+  const wantsSheet = /sheet|spreadsheet|csv|excel/i.test(combinedContext);
+
+  const title = page.title ? `"${page.title}"` : null;
+
+  try {
+    const parsed = new URL(url ?? page.finalUrl);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+
+    // User submitted Google Sheets
+    if (host === 'docs.google.com' && parsed.pathname.includes('/spreadsheets/')) {
+      if (wantsDoc) {
+        return `You submitted a Google Sheet link${title ? ` (${title})` : ''}, but this task asks for a Google Doc containing ${targetDesc}.`;
+      }
+      return `You submitted a Google Sheet${title ? ` (${title})` : ''}, but could not find ${targetDesc} in it.`;
+    }
+
+    // User submitted Google Docs
+    if (host === 'docs.google.com' && parsed.pathname.includes('/document/')) {
+      if (wantsSheet) {
+        return `You submitted a Google Doc link${title ? ` (${title})` : ''}, but this task asks for a spreadsheet.`;
+      }
+      if (title) {
+        return `You submitted the Google Doc ${title}, but could not find ${targetDesc} in it.`;
+      }
+      return `The Google Doc you submitted does not contain ${targetDesc}.`;
+    }
+
+    // User submitted Google Slides
+    if (host === 'docs.google.com' && parsed.pathname.includes('/presentation/')) {
+      return `You submitted a Google Slides presentation${title ? ` (${title})` : ''}, but this task asks for ${wantsDoc ? 'a Google Doc' : 'a page'} containing ${targetDesc}.`;
+    }
+
+    // User submitted Google Drive file / folder
+    if (host === 'drive.google.com') {
+      return `You submitted a Google Drive link, but could not find ${targetDesc} in it. Please submit the direct Google Doc link.`;
+    }
+
+    // User submitted GitHub repo
+    if (host === 'github.com') {
+      const repoPath = parsed.pathname.replace(/^\//, '').replace(/\/$/, '');
+      if (wantsDoc) {
+        return `You submitted a GitHub repository (${repoPath}), but this task asks for a Google Doc containing ${targetDesc}.`;
+      }
+      return `You submitted a GitHub repository (${repoPath}), but could not find ${targetDesc} in it.`;
+    }
+
+    // User submitted video link
+    if (host === 'youtube.com' || host === 'youtu.be' || host === 'vimeo.com' || host === 'loom.com') {
+      return `You submitted a video link on ${host}, but this task asks for a document or page containing ${targetDesc}.`;
+    }
+
+    // General website
+    if (title) {
+      return `You submitted a link to ${host} (${title}), but could not find ${targetDesc} anywhere on that page.`;
+    }
+    return `The page you submitted (${host}) does not contain ${targetDesc}.`;
+  } catch {
+    return `Could not find ${targetDesc} anywhere on the page you submitted.`;
+  }
+}
+
+function detectServiceMismatch(
+  check: { type: string; value: string },
+  context: {
+    url: string | null;
+    page: Fetched;
+    taskTitle?: string;
+    deliverable?: string;
+    isSection?: boolean;
+  },
+): string | null {
+  const { url, page, deliverable = '', taskTitle = '', isSection = false } = context;
+  const targetDesc = isSection ? `a "${check.value}" section` : `"${check.value}"`;
+  const combinedContext = `${deliverable} ${taskTitle}`.toLowerCase();
+  const wantsDoc = /google doc|written doc|document/i.test(combinedContext);
+  const wantsSheet = /sheet|spreadsheet|csv|excel/i.test(combinedContext);
+  const wantsRepo = /github|repository|repo\b/i.test(combinedContext);
+  const wantsVideo = /video|recording|demo|loom|youtube/i.test(combinedContext);
+
+  const title = page.title ? `"${page.title}"` : null;
+
+  try {
+    const parsed = new URL(url ?? page.finalUrl);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+
+    // User submitted Google Sheets when Google Doc was asked
+    if (host === 'docs.google.com' && parsed.pathname.includes('/spreadsheets/')) {
+      if (wantsDoc) {
+        return `You have submitted the wrong link: this is a Google Sheets spreadsheet${title ? ` (${title})` : ''}, but this task requires a Google Doc containing ${targetDesc}.`;
+      }
+    }
+
+    // User submitted Google Docs when Google Sheets was asked
+    if (host === 'docs.google.com' && parsed.pathname.includes('/document/')) {
+      if (wantsSheet) {
+        return `You have submitted the wrong link: this is a Google Doc${title ? ` (${title})` : ''}, but this task requires a Google Spreadsheet.`;
+      }
+    }
+
+    // User submitted GitHub repo when Doc or Video was asked
+    if (host === 'github.com') {
+      const repoPath = parsed.pathname.replace(/^\//, '').replace(/\/$/, '');
+      if (wantsDoc) {
+        return `You have submitted the wrong link: this is a GitHub repository (${repoPath}), but this task requires a Google Doc containing ${targetDesc}.`;
+      }
+      if (wantsVideo) {
+        return `You have submitted the wrong link: this is a GitHub repository (${repoPath}), but this task requires a video demonstration.`;
+      }
+    }
+
+    // User submitted video link when Doc or Repo was asked
+    if (host === 'youtube.com' || host === 'youtu.be' || host === 'vimeo.com' || host === 'loom.com') {
+      if (wantsDoc) {
+        return `You have submitted the wrong link: this is a video link (${host}), but this task requires a Google Doc containing ${targetDesc}.`;
+      }
+      if (wantsRepo) {
+        return `You have submitted the wrong link: this is a video link (${host}), but this task requires a GitHub repository.`;
+      }
+    }
+  } catch {}
+
+  return null;
+}
+
 async function runOne(
   check: Check,
-  context: { url: string | null; page: Fetched | null; text: string },
+  context: {
+    url: string | null;
+    page: Fetched | null;
+    text: string;
+    taskTitle?: string;
+    deliverable?: string;
+  },
 ): Promise<CheckResult> {
   const { url, page } = context;
 
@@ -355,19 +655,65 @@ async function runOne(
     };
   }
 
+  const isPrivateOrUnreachable =
+    page !== null &&
+    (page.status < 200 ||
+      page.status >= 300 ||
+      page.finalUrl.includes('accounts.google.com') ||
+      page.finalUrl.includes('/login') ||
+      page.finalUrl.includes('/signin'));
+
+  if (check.type !== 'url_resolves' && isPrivateOrUnreachable) {
+    return {
+      check,
+      outcome: 'inconclusive',
+      detail: 'That link could not be reached or requires sign-in. Your coach will review it.',
+    };
+  }
+
   switch (check.type) {
     case 'url_resolves': {
       const ok = page!.status >= 200 && page!.status < 300;
+      if (ok) {
+        return { check, outcome: 'pass', detail: `The page is live (HTTP ${page!.status}).` };
+      }
+      let host = 'The page';
+      try {
+        if (url) host = new URL(url).hostname.replace(/^www\./, '');
+      } catch {}
+      if (page!.status === 404) {
+        return {
+          check,
+          outcome: 'fail',
+          detail: `The link you submitted (${host}) returned HTTP 404 (Not Found). Please check that the URL was copied completely.`,
+        };
+      }
+      if (page!.status === 403 || page!.status === 401) {
+        return {
+          check,
+          outcome: 'fail',
+          detail: `The link you submitted (${host}) returned HTTP ${page!.status} (Access Denied). Please check sharing permissions.`,
+        };
+      }
       return {
         check,
-        outcome: ok ? 'pass' : 'fail',
-        detail: ok ? `The page is live (HTTP ${page!.status}).` : `The page returned HTTP ${page!.status}.`,
+        outcome: 'fail',
+        detail: `The link you submitted (${host}) returned HTTP ${page!.status}.`,
       };
     }
 
     case 'text_present': {
       const found = page!.text.toLowerCase().includes(check.value.toLowerCase());
       if (found) return { check, outcome: 'pass', detail: `Found "${check.value}" on the page.` };
+      const mismatch = detectServiceMismatch(check, {
+        url,
+        page: page!,
+        taskTitle: context.taskTitle,
+        deliverable: context.deliverable,
+      });
+      if (mismatch) {
+        return { check, outcome: 'fail', detail: mismatch };
+      }
       if (looksClientRendered(page!)) {
         return {
           check,
@@ -375,7 +721,16 @@ async function runOne(
           detail: 'The page renders its content in the browser, so its text cannot be read from the source.',
         };
       }
-      return { check, outcome: 'fail', detail: `Could not find "${check.value}" anywhere on the page.` };
+      return {
+        check,
+        outcome: 'fail',
+        detail: formatWrongSubmissionReason(check, {
+          url,
+          page: page!,
+          taskTitle: context.taskTitle,
+          deliverable: context.deliverable,
+        }),
+      };
     }
 
     case 'html_contains': {
@@ -615,6 +970,18 @@ async function runOne(
       const found = hasHeading(page ? page.html : context.text, check.value) ||
         haystack.toLowerCase().includes(check.value.toLowerCase());
       if (found) return { check, outcome: 'pass', detail: `The "${check.value}" section is there.` };
+      if (page) {
+        const mismatch = detectServiceMismatch(check, {
+          url,
+          page,
+          taskTitle: context.taskTitle,
+          deliverable: context.deliverable,
+          isSection: true,
+        });
+        if (mismatch) {
+          return { check, outcome: 'fail', detail: mismatch };
+        }
+      }
       if (page && looksClientRendered(page)) {
         return {
           check,
@@ -622,10 +989,23 @@ async function runOne(
           detail: 'The document renders in the browser, so its headings cannot be read from the source.',
         };
       }
+      if (page) {
+        return {
+          check,
+          outcome: 'fail',
+          detail: formatWrongSubmissionReason(check, {
+            url,
+            page,
+            taskTitle: context.taskTitle,
+            deliverable: context.deliverable,
+            isSection: true,
+          }),
+        };
+      }
       return {
         check,
         outcome: 'fail',
-        detail: `No "${check.value}" section was found. This day asks for one.`,
+        detail: `No "${check.value}" section was found in what you wrote. This day asks for one.`,
       };
     }
 
@@ -852,6 +1232,7 @@ function hasHeading(text: string, label: string): boolean {
     new RegExp(`<h[1-6][^>]*>\\s*(?:<[^>]+>\\s*)*${escaped}`, 'i'),
     new RegExp(`^\\s*(?:\\d+[.)]\\s*)?${escaped}\\s*:?\\s*$`, 'im'),
     new RegExp(`^\\s*\\*\\*\\s*${escaped}\\s*\\*\\*`, 'im'),
+    new RegExp(`<(?:b|strong|th)[^>]*>\\s*(?:<[^>]+>\\s*)*${escaped}`, 'i'),
   ];
   return patterns.some((pattern) => pattern.test(text));
 }
@@ -866,9 +1247,16 @@ function escapeRegExp(value: string): string {
  * The page is fetched once and shared, so ten assertions about one URL cost
  * one request.
  */
+export type VerificationSubmission = {
+  url: string | null;
+  text: string;
+  taskTitle?: string;
+  deliverable?: string;
+};
+
 export async function verifyProof(
   checks: Check[],
-  submission: { url: string | null; text: string },
+  submission: VerificationSubmission,
 ): Promise<Verification> {
   if (checks.length === 0) {
     return { verdict: 'undecided', results: [], summary: 'Nothing here could be checked automatically.' };
@@ -883,7 +1271,15 @@ export async function verifyProof(
 
   const results: CheckResult[] = [];
   for (const check of checks) {
-    results.push(await runOne(check, { url: submission.url, page, text: submission.text }));
+    results.push(
+      await runOne(check, {
+        url: submission.url,
+        page,
+        text: submission.text,
+        taskTitle: submission.taskTitle,
+        deliverable: submission.deliverable,
+      }),
+    );
   }
 
   const failed = results.filter((r) => r.outcome === 'fail');

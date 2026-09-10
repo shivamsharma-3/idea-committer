@@ -1,4 +1,4 @@
-import { ProofStatus, ProofVerdict, TaskStatus } from '@prisma/client';
+import { ProofStatus, ProofType, ProofVerdict, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody, routeParams } from '@/lib/api';
 import { requireUser } from '@/lib/auth';
@@ -52,9 +52,6 @@ export const POST = handler(async (req, ctx) => {
   if (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.OVERRIDDEN) {
     return fail(409, 'already_done', 'That day is already done.');
   }
-  if (task.resubmissionsLeft <= 0 && task.proofStatus === ProofStatus.REJECTED) {
-    return fail(409, 'no_resubmissions', 'You have used both resubmissions for this task.');
-  }
 
   // ---- Safety first -------------------------------------------------------
   // Free text reaches a model either way; distress in it outranks the task.
@@ -71,25 +68,6 @@ export const POST = handler(async (req, ctx) => {
       return ok({ paused: true, message: response });
     }
   }
-
-  const isResubmission = task.proofStatus === ProofStatus.REJECTED;
-
-  const submission = await prisma.proofSubmission.create({
-    data: {
-      taskId: task.id,
-      userId: user.id,
-      proofType: body.proofType,
-      proofContent: body.content || null,
-      storageUrl: body.storageUrl,
-      isResubmission,
-    },
-  });
-
-  await track('task_proof_submitted', {
-    userId: user.id,
-    sprintId: task.sprintId,
-    props: { dayNumber: task.dayNumber, proofType: body.proofType, isResubmission },
-  });
 
   /*
    * Machine checks first.
@@ -108,8 +86,44 @@ export const POST = handler(async (req, ctx) => {
    * than spending a few tokens.
    */
   const checks = readChecks(task.checks);
-  const submittedUrl = body.storageUrl ?? (isHttpUrl(body.content) ? body.content : null);
-  const machine = await verifyProof(checks, { url: submittedUrl, text: body.content });
+  let rawContent = body.content.trim();
+  if (body.proofType === ProofType.URL && rawContent && !rawContent.startsWith('http://') && !rawContent.startsWith('https://')) {
+    if (rawContent.includes('.') && !rawContent.includes(' ')) {
+      rawContent = `https://${rawContent}`;
+    }
+  }
+  const submittedUrl = body.storageUrl ?? (isHttpUrl(rawContent) ? rawContent : null);
+  const machine = await verifyProof(checks, {
+    url: submittedUrl,
+    text: rawContent,
+    taskTitle: task.taskTitle,
+    deliverable: task.deliverable,
+  });
+
+  const isResubmission = task.proofStatus === ProofStatus.REJECTED;
+
+  // If resubmissions are exhausted, only machine-verified proof can clear the task
+  // while the day stays open. An unverified attempt is blocked from spending tokens.
+  if (task.resubmissionsLeft <= 0 && isResubmission && machine.verdict !== 'verified') {
+    return fail(409, 'no_resubmissions', 'You have used all resubmission attempts for this task. You can request more attempts below.');
+  }
+
+  const submission = await prisma.proofSubmission.create({
+    data: {
+      taskId: task.id,
+      userId: user.id,
+      proofType: body.proofType,
+      proofContent: body.content || null,
+      storageUrl: body.storageUrl,
+      isResubmission,
+    },
+  });
+
+  await track('task_proof_submitted', {
+    userId: user.id,
+    sprintId: task.sprintId,
+    props: { dayNumber: task.dayNumber, proofType: body.proofType, isResubmission },
+  });
 
   const review =
     machine.verdict === 'verified'

@@ -219,7 +219,7 @@ export const MAX_SKIPS = 3;
 export const MAX_PAUSES = 1;
 export const MAX_PAUSE_DAYS = 14;
 
-export const MAX_RESUBMISSIONS = 2;
+export const MAX_RESUBMISSIONS = 4;
 /**
  * How long quitting locks you out of starting another sprint.
  *
