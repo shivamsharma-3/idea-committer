@@ -96,9 +96,9 @@ For DIRECT OUTBOUND / COLD EMAIL / LINKEDIN (B2B / Local Practices / Companies):
   Deliverable: "Screenshots of 10 personalized outreach messages sent" (proofType: SCREENSHOT, checks: []).
 - Day 5 (Converse & Follow Up): Engage in dialogue with respondents and send a courteous follow-up bump to unread contacts.
   Deliverable: "Detailed notes on responses, objections, and follow-ups sent" (proofType: TEXT, checks: [min_words: 150]).
-- Day 6 (Book Discovery Calls): Propose times and schedule 15-minute discovery calls with interested leads.
-  Deliverable: "Screenshots of booked discovery calls or conversation confirmations" (proofType: SCREENSHOT, checks: []).
-- Day 7 (Audit Funnel & Decide Next Move): Review your outreach funnel (20 targets -> 20 contacts -> conversations -> 5 calls booked), record drop-offs, and state the single change for next week.
+- Day 6 (Propose Calls & Follow Up): Send scheduling links or proposed 15-minute call times to any interested contacts, and send polite follow-ups to unread contacts. If no one replied or agreed to a call, document the exact outreach outcomes, objections, or non-responses across your 20 targets.
+  Deliverable: "Written notes on scheduling links sent, call outcomes, or objections logged" (proofType: TEXT, checks: [min_words: 100]) or "Screenshots of scheduling links and follow-up messages sent" (proofType: SCREENSHOT, checks: []).
+- Day 7 (Audit Funnel & Decide Next Move): Review your outreach funnel (20 targets -> 20 contacts -> replies/conversations -> calls booked or objections logged), record drop-offs, and state the single change for next week.
   Deliverable: "Funnel audit with numbers and the single change you will make next week" (proofType: TEXT, checks: [min_words: 150]).
 
 For PUBLIC FORUMS / COMMUNITIES / SOCIAL (Reddit, Discord, X, Product Hunt):
@@ -118,7 +118,8 @@ For PUBLIC FORUMS / COMMUNITIES / SOCIAL (Reddit, Discord, X, Product Hunt):
   Deliverable: "Funnel audit with numbers and the single change you will make next week" (proofType: TEXT, checks: [min_words: 150]).
 
 THE RULE THAT MATTERS MOST: every day must end in an artefact that exists afterwards, stated as a NUMBER and a THING.
-Deliverables must be producible by the founder alone today (e.g. "Screenshots of 5 messages you sent", NOT "5 people who agreed to sign up").
+Deliverables must be producible by the founder alone today through their own effort (e.g. "Screenshots of 5 messages you sent", NOT "5 people who agreed to sign up" or "5 booked discovery calls").
+A day must NEVER require a third party to have accepted, booked, or purchased to unlock tomorrow. If inviting leads to calls, the deliverable is proof of sending scheduling links/follow-ups or written notes of objections/outcomes, NEVER a mandatory count of successful bookings.
 
 PROOF. Choose \`proofType\` honestly:
 - URL      public page: post, comment, live page
@@ -262,12 +263,22 @@ function toDay(
    */
   const title = task.title.trim().replace(/^day\s*\d+\s*[-–—:.]\s*/i, '');
 
+  let deliverable = task.deliverable.trim();
+  // Ensure day 6 does not strand users on third-party call bookings
+  if (
+    /booked\s+(?:discovery\s+)?calls?/i.test(deliverable) &&
+    !/notes|objections|or|invites?|sent/i.test(deliverable)
+  ) {
+    deliverable =
+      'Screenshots of sent call invites or written notes on call booking outcomes and objections';
+  }
+
   return {
     dayNumber,
     week: 1,
     title,
     description: task.description.trim(),
-    deliverable: task.deliverable.trim(),
+    deliverable,
     whyThisTask: task.whyThisTask.trim(),
     // The model sometimes echoes the prompt's own word - "primary" - into the
     // channel field, which is meaningless on a card. Resolve it to the name.
@@ -387,13 +398,13 @@ export function fallbackDays(
       ),
       day(
         6,
-        'Follow up and book demo conversations',
-        'Send a short, friendly follow-up to anyone who showed interest or went quiet. Offer a brief 10-minute conversation tailored to their specific pain point.',
-        'Screenshots of follow-up messages sent and demo bookings',
-        'Most replies come from the second touchpoint. One polite follow-up is professional.',
-        'SCREENSHOT',
-        [],
-        1,
+        'Send call invites and follow-up with contacts',
+        'Send a proposed 15-minute call time or scheduling link to anyone who showed interest. If nobody has agreed to a call yet, send a polite follow-up to unread contacts and document the objections or reasons given.',
+        'Written notes on scheduling links sent, call outcomes, or objections logged',
+        'You control whether you invite interested leads and follow up; you do not control whether strangers agree to a call today. Documenting the outcome keeps the week moving.',
+        'TEXT',
+        [{ type: 'min_words', count: 100 }],
+        1.5,
       ),
       day(
         7,

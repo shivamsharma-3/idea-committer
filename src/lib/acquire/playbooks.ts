@@ -87,7 +87,7 @@ export const PLAYBOOKS: Record<ChannelId, Playbook> = {
     banRule:
       "Don't mass-email. Research each practice and send a small number of personalized emails from a proper outreach domain.",
     firstMoves: [
-      'Find 20 independent dental practices with 1–5 providers and identify the owner, office manager or billing manager.',
+      'Find 20 independent businesses or practices with 1–5 providers or decision-makers and identify the owner, office manager or lead.',
       'Write one email, and make the first line about them - something specific about their clinic, providers, or publicly listed billing process. If you cannot write that line, they do not belong on the list.',
       'Send 4–5 a day by hand. Never blast 200 through an automated sequencing tool.',
     ],
