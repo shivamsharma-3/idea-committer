@@ -51,12 +51,18 @@ export function ScoreRunner({
 }) {
   const [experience, setExperience] = React.useState<ExperienceLevel | null>(null);
   const [hours, setHours] = React.useState<number | null>(null);
+  const [targetDays, setTargetDays] = React.useState<number>(14);
   const [status, setStatus] = React.useState<'gate' | 'loading' | 'done' | 'error'>('gate');
   const [result, setResult] = React.useState<Result | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const run = React.useCallback(
-    async (extra: { experienceLevel?: ExperienceLevel; dailyHours?: number } = {}) => {
+    async (extra: {
+      experienceLevel?: ExperienceLevel;
+      dailyHours?: number;
+      targetDays?: number;
+      dailyMinutes?: number;
+    } = {}) => {
       setStatus('loading');
       setError(null);
 
@@ -84,62 +90,114 @@ export function ScoreRunner({
   );
 
   if (status === 'gate') {
-    const skillLabel = library?.primarySkill ?? 'this kind of work';
+    const skillLabel = library?.primarySkill ?? 'this project';
     return (
-      <div className="max-w-[34rem]">
-        <p className="eyebrow">Before we score it</p>
-        <h1 className="display-lower mt-4 text-[2rem]">{library ? library.name : ideaText}</h1>
+      <div className="max-w-[38rem]">
+        <p className="eyebrow">Sprint Calibration</p>
+        <h1 className="display-lower mt-4 text-[2.25rem] font-serif">{library ? library.name : ideaText}</h1>
         {library && (
-          <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-[1rem] leading-relaxed text-muted-foreground">
             {library.description}
           </p>
         )}
         <p className="mt-4 text-[0.875rem] text-muted-foreground">
-          Two things about you before we score it. Both change the score and both feed straight
-          into the plan, so answer them the way things actually are.
+          Calibrate your AI builder profile and velocity before generating the execution score and day-by-day sprint plan.
         </p>
 
+        {/* 1. Build & AI Stack */}
         <fieldset className="mt-8">
-          <legend className="eyebrow">How you build</legend>
-          <div className="mt-3 grid gap-2">
-            {EXPERIENCE_LEVELS.map((level) => (
+          <legend className="eyebrow">1. How you build & AI Stack</legend>
+          <div className="mt-3 grid gap-2.5">
+            {[
+              {
+                level: 'NO_CODE_AI' as ExperienceLevel,
+                title: 'AI & Visual Tools (v0, Lovable, Bolt, Cursor, Make)',
+                desc: 'You leverage modern generative tools to scaffold and ship without writing raw boilerplate by hand.',
+              },
+              {
+                level: 'BEGINNER' as ExperienceLevel,
+                title: 'Beginner Builder + AI Co-Pilot',
+                desc: 'You prompt AI for code, inspect the outputs, modify components, and use tutorials to get unstuck.',
+              },
+              {
+                level: 'INTERMEDIATE' as ExperienceLevel,
+                title: 'Full-Stack Builder with AI Workflow',
+                desc: 'You use Cursor / Claude Code to build full apps, integrate APIs, and ship production features rapidly.',
+              },
+              {
+                level: 'ADVANCED' as ExperienceLevel,
+                title: 'Senior Engineer / Architect with AI',
+                desc: 'You build production architectures, optimize performance, and automate end-to-end delivery.',
+              },
+            ].map(({ level, title, desc }) => (
               <button
                 key={level}
                 type="button"
                 aria-pressed={experience === level}
                 onClick={() => setExperience(level)}
                 className={cn(
-                  'rounded-xl border px-4 py-3 text-left transition-all duration-300 hover:-translate-y-px',
+                  'rounded-xl border p-4 text-left transition-all duration-300 hover:-translate-y-px',
                   experience === level
-                    ? 'border-transparent bg-gradient-to-br from-primary to-primary text-primary-foreground shadow-glow'
-                    : 'hover:bg-muted',
+                    ? 'border-primary/50 bg-primary/10 text-foreground shadow-glow'
+                    : 'border-border/70 hover:bg-muted/40 text-foreground',
                 )}
               >
-                <span className="block text-[0.9375rem]">{EXPERIENCE_LABEL[level]}</span>
+                <span className="block text-[0.9375rem] font-medium">{title}</span>
                 <span
                   className={cn(
-                    'mt-0.5 block text-[0.8125rem] leading-snug',
-                    experience === level ? 'text-primary-foreground/75' : 'text-muted-foreground',
+                    'mt-1 block text-[0.8125rem] leading-snug text-muted-foreground',
+                    experience === level && 'text-foreground/80',
                   )}
                 >
-                  {EXPERIENCE_HELP[level]}
+                  {desc}
                 </span>
               </button>
             ))}
           </div>
           <p className="mt-2 text-[0.75rem] text-muted-foreground">
-            Building with AI is its own route, not a lesser one. It changes which tools the plan
-            reaches for, not how much it asks of you. Judged against {skillLabel}.
+            Judged against {skillLabel}. The planner reaches for the AI tools that match your stack.
           </p>
         </fieldset>
 
-        <fieldset className="mt-7">
-          <legend className="eyebrow">Hours a day you can give it</legend>
-          <div className="mt-3 grid gap-2">
+        {/* 2. Target Velocity */}
+        <fieldset className="mt-8">
+          <legend className="eyebrow">2. Target Sprint Velocity</legend>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {[
-              { value: 2, label: '1-2 hours' },
-              { value: 4, label: '3-4 hours' },
-              { value: 6, label: '5+ hours' },
+              { days: 7, label: '7 Days', title: 'Rapid Smoke Test', desc: 'Working landing page, live form/Stripe, first user outreach.' },
+              { days: 14, label: '14 Days', title: 'Functional MVP', desc: 'Core product live, payment flow, initial distribution launch.' },
+              { days: 30, label: '30 Days', title: 'Full Product Launch', desc: 'Polished features, multi-channel marketing, active acquisition.' },
+            ].map((v) => (
+              <button
+                key={v.days}
+                type="button"
+                aria-pressed={targetDays === v.days}
+                onClick={() => setTargetDays(v.days)}
+                className={cn(
+                  'rounded-xl border p-4 text-left transition-all duration-300 hover:-translate-y-px flex flex-col justify-between',
+                  targetDays === v.days
+                    ? 'border-primary/50 bg-primary/10 text-foreground shadow-glow'
+                    : 'border-border/70 hover:bg-muted/40 text-foreground',
+                )}
+              >
+                <div>
+                  <span className="font-mono text-xs uppercase tracking-wider font-semibold text-primary">{v.label}</span>
+                  <span className="mt-1 block text-[0.9375rem] font-medium">{v.title}</span>
+                </div>
+                <span className="mt-2 block text-[0.75rem] text-muted-foreground leading-snug">{v.desc}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        {/* 3. Hours per day */}
+        <fieldset className="mt-8">
+          <legend className="eyebrow">3. Daily Time Investment</legend>
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
+            {[
+              { value: 2, label: '1-2 hours', desc: 'Focused part-time' },
+              { value: 4, label: '3-4 hours', desc: 'High momentum' },
+              { value: 6, label: '5+ hours', desc: 'Full immersion' },
             ].map((option) => (
               <button
                 key={option.value}
@@ -147,26 +205,33 @@ export function ScoreRunner({
                 aria-pressed={hours === option.value}
                 onClick={() => setHours(option.value)}
                 className={cn(
-                  'rounded-xl border px-4 py-3.5 text-left text-[0.9375rem] transition-all duration-300 hover:-translate-y-px',
+                  'rounded-xl border p-3.5 text-left transition-all duration-300 hover:-translate-y-px',
                   hours === option.value
-                    ? 'border-transparent bg-gradient-to-br from-primary to-primary text-primary-foreground shadow-glow'
-                    : 'hover:bg-muted',
+                    ? 'border-primary/50 bg-primary/10 text-foreground shadow-glow'
+                    : 'border-border/70 hover:bg-muted/40 text-foreground',
                 )}
               >
-                {option.label}
+                <span className="block text-[0.9375rem] font-medium">{option.label}</span>
+                <span className="block text-[0.75rem] text-muted-foreground mt-0.5">{option.desc}</span>
               </button>
             ))}
           </div>
         </fieldset>
 
         <Button
-          className="mt-8"
+          className="mt-10 w-full sm:w-auto"
+          size="lg"
           disabled={!experience || hours === null}
           onClick={() =>
-            run({ experienceLevel: experience!, dailyHours: hours! })
+            run({
+              experienceLevel: experience!,
+              dailyHours: hours!,
+              targetDays,
+              dailyMinutes: hours! * 60,
+            })
           }
         >
-          Score it
+          Score Idea & Build AI Sprint Plan
         </Button>
       </div>
     );

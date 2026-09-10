@@ -134,12 +134,12 @@ export function ScoreView({
       )}
 
       {/* ---- CTA ---------------------------------------------------------- */}
-      <section className="mt-14">
-        <p className="max-w-[42rem] text-[1.0625rem] leading-relaxed">
-          Your idea scored <span className="tabular-nums">{total}</span>/50.{' '}
+      <section className="mt-14 rounded-2xl border border-primary/20 bg-primary/[0.04] p-6 sm:p-8">
+        <p className="max-w-[42rem] text-[1.125rem] leading-relaxed font-serif">
+          Idea Score: <span className="tabular-nums font-semibold text-primary">{total}</span>/50.{' '}
           {verdict === 'poor'
-            ? 'The numbers say pick something else. If you build it anyway, the plan will be built around the weak spots.'
-            : 'Ready for a day-by-day plan with proof required on every day?'}
+            ? 'This idea faces significant friction, but with the right AI scaffolding and targeted outreach, the plan will isolate and solve the biggest unknowns first.'
+            : 'Your builder profile and AI stack are primed. Ready to generate your turnkey day-by-day sprint plan?'}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -154,7 +154,7 @@ export function ScoreView({
               router.push(dest);
             }}
           >
-            {starting ? 'One moment' : 'Start my sprint'}
+            {starting ? 'Generating Plan...' : 'Generate My AI Sprint Plan'}
           </Button>
           <Button variant="quiet" onClick={() => router.push('/ideas')}>
             Pick a different idea
