@@ -21,6 +21,8 @@ import { cn } from '@/lib/utils';
 
 const SKILL_OPTIONS = [
   'coding',
+  'AI prompts & tools',
+  'no-code',
   'writing',
   'design',
   'marketing',
@@ -31,7 +33,6 @@ const SKILL_OPTIONS = [
   'research',
   'photography',
   'audio',
-  'no-code',
 ];
 
 const HOURS = [

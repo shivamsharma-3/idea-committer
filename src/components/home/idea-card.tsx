@@ -1,13 +1,14 @@
 'use client';
 
 import * as React from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Sparkles, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   CATEGORY_LABEL,
   COST_LABEL,
   DIFFICULTY_LABEL,
   TTFD_LABEL,
+  getAiBuildProfile,
 } from '@/lib/ideas';
 import type { Difficulty, IdeaCategory, TimeToFirstDollar, UpfrontCost } from '@prisma/client';
 import { MAX_SPRINT_DAYS, MIN_SPRINT_DAYS } from '@/lib/phases';
@@ -56,6 +57,7 @@ export function IdeaCard({
   const attempts = idea.attemptCount ?? 0;
   const quits = idea.quitCount ?? 0;
   const hasQuitData = attempts >= 3;
+  const aiProfile = getAiBuildProfile(idea.category, idea.requiredSkills);
 
   return (
     <article className="card-rich flex h-full flex-col p-5">
@@ -67,12 +69,37 @@ export function IdeaCard({
         <span className="rounded-full bg-muted px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
           {DIFFICULTY_LABEL[idea.difficulty]}
         </span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 font-mono text-[0.625rem] font-medium text-primary">
+          <Zap className="size-3" />
+          {aiProfile.stack}
+        </span>
       </div>
 
       <h3 className="display-lower tilt-lift mt-3 text-[1.1875rem]">{idea.name}</h3>
       <p className="mt-1.5 text-[0.875rem] leading-relaxed text-muted-foreground">
         {idea.description}
       </p>
+
+      {/* AI Velocity Blueprint */}
+      <div className="mt-3.5 rounded-lg border border-primary/15 bg-primary/[0.03] p-3 text-[0.8125rem]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-foreground">
+            <Sparkles className="size-3 text-primary" />
+            AI Velocity Blueprint
+          </span>
+          <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[0.625rem] text-primary">
+            {aiProfile.timeToPrototype}
+          </span>
+        </div>
+        <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
+          {aiProfile.workflow}
+        </p>
+        {idea.firstStep && (
+          <p className="mt-2 border-t border-border/60 pt-1.5 font-mono text-[0.75rem] text-foreground/90">
+            <span className="font-semibold text-primary">Day 1 Kickstart:</span> {idea.firstStep}
+          </p>
+        )}
+      </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.8125rem]">
         <div>
@@ -237,7 +264,7 @@ export function IdeaCard({
 
       <div className="mt-5 pt-1">
         <Button onClick={() => onChoose(idea)} disabled={choosing} className="w-full" size="sm">
-          {choosing ? 'Scoring' : 'Choose this idea'}
+          {choosing ? 'Calibrating Sprint...' : 'Select & Calibrate Sprint →'}
         </Button>
       </div>
     </article>

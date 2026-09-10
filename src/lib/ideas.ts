@@ -214,6 +214,72 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   ADVANCED: 'Advanced',
 };
 
+export type AiBuildProfile = {
+  stack: string;
+  workflow: string;
+  timeToPrototype: string;
+  leverage: string;
+};
+
+export function getAiBuildProfile(category: IdeaCategory, skills: string[] = []): AiBuildProfile {
+  const skillText = skills.join(' ').toLowerCase();
+
+  if (category === 'SAAS' || skillText.includes('coding') || skillText.includes('full-stack')) {
+    return {
+      stack: 'Cursor + Next.js + Supabase',
+      workflow: 'AI scaffolds data models, auth, and CRUD API routes; deploy on Vercel.',
+      timeToPrototype: '24-48 hrs',
+      leverage: '85% AI Scaffolding',
+    };
+  }
+  if (category === 'TOOL') {
+    return {
+      stack: 'v0.dev + TypeScript + Tailwind',
+      workflow: 'Generate responsive interactive components with turnkey LLM/API integration.',
+      timeToPrototype: '12-24 hrs',
+      leverage: '90% AI UI Generation',
+    };
+  }
+  if (category === 'CONTENT') {
+    return {
+      stack: 'Claude 3.7 + Astro / Substack',
+      workflow: 'AI synthesizes deep niche research, drafts editorial outlines & newsletters.',
+      timeToPrototype: '6-12 hrs',
+      leverage: '75% AI Synthesis',
+    };
+  }
+  if (category === 'TEMPLATE') {
+    return {
+      stack: 'Figma AI / Notion + LemonSqueezy',
+      workflow: 'AI scaffolds high-converting operating templates with instant checkout.',
+      timeToPrototype: '1-2 days',
+      leverage: '80% AI Generation',
+    };
+  }
+  if (category === 'ECOMMERCE') {
+    return {
+      stack: 'Shopify + v0 + Klaviyo AI',
+      workflow: 'AI generates high-converting storefront copy, product catalogs & email flows.',
+      timeToPrototype: '2-3 days',
+      leverage: '70% AI Automation',
+    };
+  }
+  if (category === 'FREELANCE' || category === 'SERVICE') {
+    return {
+      stack: 'Claude + Make.com / n8n',
+      workflow: 'Automate client onboarding, data transformation & scheduled deliverables.',
+      timeToPrototype: '24 hrs',
+      leverage: '80% Automation',
+    };
+  }
+  return {
+    stack: 'Cursor + Modern Web Stack',
+    workflow: 'AI-assisted rapid prototype with turnkey deployment and automated testing.',
+    timeToPrototype: '1-2 days',
+    leverage: '80% AI Scaffolding',
+  };
+}
+
 /**
  * Time to first revenue, and what it is NOT.
  *
