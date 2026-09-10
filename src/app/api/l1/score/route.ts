@@ -177,6 +177,7 @@ export const POST = handler(async (req) => {
     interpretation: result.interpretation,
     warnings: result.warnings,
     commitment,
+    source: result.source,
     degraded: result.source === 'heuristic',
   });
 });

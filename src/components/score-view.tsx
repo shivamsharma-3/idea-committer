@@ -13,6 +13,7 @@ import {
   band,
   type Dimension,
   type Scores,
+  type ScoreSource,
 } from '@/lib/scoring';
 
 export type ScoreWarning = { dimension: Dimension; concern: string; suggestion: string };
@@ -31,6 +32,7 @@ export function ScoreView({
   interpretation,
   warnings,
   degraded,
+  source,
   ideaLabel,
 }: {
   scoreId?: string;
@@ -39,6 +41,7 @@ export function ScoreView({
   interpretation: string;
   warnings: ScoreWarning[];
   degraded?: boolean;
+  source?: ScoreSource;
   ideaLabel: string;
 }) {
   const router = useRouter();
@@ -70,11 +73,15 @@ export function ScoreView({
             {interpretation}
           </p>
 
-          {degraded && (
+          {source === 'partial' ? (
+            <p className="mt-4 text-[0.8125rem] text-muted-foreground/80">
+              Clarity, market, and speed scored with the model; fit and risk estimated from rules.
+            </p>
+          ) : source === 'heuristic' || (degraded && !source) ? (
             <p className="mt-4 text-[0.8125rem] text-muted-foreground/80">
               Scored without the model, so this is a rough read.
             </p>
-          )}
+          ) : null}
         </div>
       </div>
 

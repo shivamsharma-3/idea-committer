@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ScoreView, type ScoreWarning } from './score-view';
 import { Button } from '@/components/ui/button';
 import { getSessionId } from '@/lib/session-id';
-import type { Scores } from '@/lib/scoring';
+import type { Scores, ScoreSource } from '@/lib/scoring';
 import {
   EXPERIENCE_HELP,
   EXPERIENCE_LABEL,
@@ -22,6 +22,7 @@ type Result = {
   total: number;
   interpretation: string;
   warnings: ScoreWarning[];
+  source?: ScoreSource;
   degraded: boolean;
 };
 
@@ -211,6 +212,7 @@ export function ScoreRunner({
       total={result.total}
       interpretation={result.interpretation}
       warnings={result.warnings}
+      source={result.source}
       degraded={result.degraded}
       ideaLabel={library?.name ?? ideaText}
     />

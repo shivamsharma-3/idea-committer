@@ -273,12 +273,14 @@ export type ScoreContext = {
   attemptCount?: number;
 };
 
+export type ScoreSource = 'model' | 'heuristic' | 'partial';
+
 export type ScoreResult = {
   scores: Scores;
   total: number;
   interpretation: string;
   warnings: Array<{ dimension: Dimension; concern: string; suggestion: string }>;
-  source: 'model' | 'heuristic';
+  source: ScoreSource;
   /** Raw model hints for the commitment score. Null when it did not answer. */
   biggestUnknown: string | null;
   firstMove: string | null;
@@ -587,12 +589,23 @@ export async function scoreIdea(ctx: ScoreContext): Promise<ScoreResult> {
       fit: fallback.scores.fit,
       risk: fallback.scores.risk,
     };
+    const total = totalOf(scores);
+    const weakest = DIMENSIONS.reduce((worst, key) => (scores[key] < scores[worst] ? key : worst));
+
     return {
       scores,
-      total: totalOf(scores),
-      interpretation: fallback.interpretation,
-      warnings: fallback.warnings.filter((w) => scores[w.dimension] < WARN_THRESHOLD),
-      source: 'heuristic',
+      total,
+      interpretation:
+        `Idea dimensions scored with the model; fit and completion risk estimated from rules. ` +
+        `${bandSentence(total)} The weakest dimension is ${DIMENSION_LABELS[weakest].toLowerCase()} ` +
+        `at ${scores[weakest]}/10, which is where this is most likely to come apart. ` +
+        `The plan will be built around that either way.`,
+      warnings: DIMENSIONS.filter((key) => scores[key] < WARN_THRESHOLD).map((key) => ({
+        dimension: key,
+        concern: `${DIMENSION_LABELS[key]} scored ${scores[key]}/10.`,
+        suggestion: HEURISTIC_SUGGESTIONS[key],
+      })),
+      source: 'partial',
       biggestUnknown: null,
       firstMove: null,
     };
