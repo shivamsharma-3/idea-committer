@@ -212,6 +212,7 @@ ${acquisitionRules(targetDays)}
   * NEVER write titles that depend on external people responding, approving, or providing qualitative feedback between days (BANNED: "Incorporate feedback from Day N", "Review author/reader comments", "Wait for responses", "Follow up with leads who replied"). Strangers and beta users do not reply on schedule, and assuming feedback arrives turns the day into a blocker.
   * If revision or refinement is needed, make it self-review, testing, or rubric evaluation (e.g. "Edit chapter draft against narrative pacing checklist", not "Incorporate author feedback").
   * Do NOT put cross-day relative references in titles like "from Day 3" or "from yesterday". Each title must stand on its own deliverable.
+- NEVER name specific proprietary tools, software products, or AI brands in titles (e.g. DO NOT write "with Jasper AI", "in Webflow", "using Mailchimp"). State the concrete action and object ("Generate landing page copy and hero section", "Design responsive landing page", "Set up email capture automation"). Tool selection happens during expansion based on the builder's profile and budget.
 
 Return JSON: {totalDays, rationale, titles:[...]}`;
 }
@@ -300,7 +301,7 @@ const EXPAND_SYSTEM = `${BASE_CONTRACT}
 You expand outline titles into full, executable tasks. You are given the whole outline for context and a window of titles to write. Write ONLY the window, in order, one object per title.
 
 EVERY TASK NEEDS
-- taskTitle: keep the given title, lightly tidied. Remove any stray relative day references or dangling feedback clauses (e.g. change "Add 500-word continuation, incorporate feedback from Day 3" to "Add 500-word continuation and revise draft").
+- taskTitle: keep the given title, lightly tidied. Remove any stray relative day references or dangling feedback clauses (e.g. change "Add 500-word continuation, incorporate feedback from Day 3" to "Add 500-word continuation and revise draft"). CRITICAL: The title must name the EXACT same tool as the taskDescription and toolFree/toolPaid. If the outline title named a tool (e.g. Jasper AI) that differs from the tool prescribed in the steps (e.g. Copy.ai or ChatGPT), update the title to use the prescribed tool or drop the tool name entirely. Never let the title contradict the instructions.
 - taskDescription: ULTRA-SPECIFIC, TURNKEY STEP-BY-STEP INSTRUCTIONS. The user must be able to follow every single step mechanically without guessing or wondering what to do.
   MANDATORY RULES FOR taskDescription:
   1. EXACT PROMPTS IN QUOTES: If the task uses AI (ChatGPT, Claude, etc.) or involves copywriting, DO NOT say "prompt the AI to generate a headline" or "write landing page copy". You MUST write out the literal, ready-to-run prompt inside quotes: e.g., 'Go to chatgpt.com and enter: "Act as a direct-response copywriter for [Product]. Write a 10-word headline and 3 bullet points targeting [Audience] focusing on [Core Benefit]."'
@@ -446,6 +447,46 @@ function toGenerated(
   ) {
     taskDescription +=
       '\n\nNote: If no external feedback has arrived yet, proceed by self-auditing your work against the deliverable requirements and revise accordingly.';
+  }
+
+  // Tool consistency check: ensure taskTitle does not advertise a different tool
+  // than the one prescribed in toolFree / toolPaid / taskDescription.
+  const endToolMatch = taskTitle.match(/\s+(?:with|using|via)\s+([A-Za-z0-9.]+(?:\s+[A-Za-z0-9.]+)?)\s*$/i);
+  if (endToolMatch) {
+    const candidateTool = endToolMatch[1].trim();
+    const inDesc = taskDescription.toLowerCase().includes(candidateTool.toLowerCase());
+    const inTools =
+      Boolean(raw.toolFree && raw.toolFree.toLowerCase().includes(candidateTool.toLowerCase())) ||
+      Boolean(raw.toolPaid && raw.toolPaid.toLowerCase().includes(candidateTool.toLowerCase()));
+
+    if (!inDesc && !inTools) {
+      if (raw.toolFree && !/^(code|editor|manual|none|browser)$/i.test(raw.toolFree.trim())) {
+        taskTitle = taskTitle.slice(0, endToolMatch.index) + ` with ${raw.toolFree.trim()}`;
+      } else {
+        taskTitle = taskTitle.slice(0, endToolMatch.index).trim();
+      }
+    }
+  }
+
+  const startToolMatch = taskTitle.match(/^Use\s+([A-Za-z0-9.]+(?:\s+[A-Za-z0-9.]+)?)\s+to\s+/i);
+  if (startToolMatch) {
+    const candidateTool = startToolMatch[1].trim();
+    const inDesc = taskDescription.toLowerCase().includes(candidateTool.toLowerCase());
+    const inTools =
+      Boolean(raw.toolFree && raw.toolFree.toLowerCase().includes(candidateTool.toLowerCase())) ||
+      Boolean(raw.toolPaid && raw.toolPaid.toLowerCase().includes(candidateTool.toLowerCase()));
+
+    if (!inDesc && !inTools) {
+      if (raw.toolFree && !/^(code|editor|manual|none|browser)$/i.test(raw.toolFree.trim())) {
+        taskTitle = taskTitle.replace(
+          /^Use\s+[A-Za-z0-9.]+(?:\s+[A-Za-z0-9.]+)?\s+to\s+/i,
+          `Use ${raw.toolFree.trim()} to `,
+        );
+      } else {
+        taskTitle = taskTitle.replace(/^Use\s+[A-Za-z0-9.]+(?:\s+[A-Za-z0-9.]+)?\s+to\s+/i, '');
+        taskTitle = taskTitle.charAt(0).toUpperCase() + taskTitle.slice(1);
+      }
+    }
   }
 
   return {
