@@ -141,7 +141,7 @@ function describeInput(input: PlanInput): string {
             ]
           : []),
       ]
-    : ['BUILDER PROFILE: not stated. Assume a typical solo builder.'];
+    : ['BUILDER PROFILE: not stated. Assumes a modern builder using AI-augmented workflows.'];
 
   return [
     `IDEA: ${input.ideaText}`,
@@ -152,7 +152,7 @@ function describeInput(input: PlanInput): string {
     `SKILLS: ${input.skills.length ? input.skills.join(', ') : 'not stated'}`,
     ...builder,
     input.dailyMinutes
-      ? `TIME AVAILABLE: ${input.dailyMinutes} minutes a day. THIS IS A CEILING ON EVERY SINGLE DAY, not an average. But do not deliver trivial busywork: calibrate the substantive volume of work so someone with ${input.dailyMinutes} minutes does meaningful building, not a 15-minute clerical exercise.`
+      ? `TIME AVAILABLE: ${input.dailyMinutes} minutes a day. THIS IS A CEILING ON EVERY SINGLE DAY, not an average. Every day must deliver meaningful, visible progress without padding or clerical busywork.`
       : `HOURS PER DAY: ${input.dailyHours ?? 'not stated'}. Calibrate the scope of daily work to match this time investment.`,
     `BUDGET: ${input.budget ?? 'not stated'}`,
     `PACE: ${input.pace} - ${PACE_GUIDE[input.pace]}`,
@@ -160,7 +160,7 @@ function describeInput(input: PlanInput): string {
     input.firstMove
       ? `BIGGEST UNKNOWN, from their commitment score: ${input.firstMove}\nDay 1 must attack this. Everything else is worth less until it is smaller.`
       : '',
-    'INSTRUCTION SPECIFICITY REQUIREMENT: The builder needs concrete, turnkey guidance. Every taskDescription must be completely specific and self-contained: give exact AI prompts in quotes, exact copy templates, exact button/menu click paths, and exact commands. Zero generic hand-waving. BUT DO NOT PRE-DECIDE OR TRANSCRIBE THE CORE INTELLECTUAL CONTENT FOR THEM: provide the framework, rubric, or research prompts so the user does the real thinking, rather than typing a finished list handed to them.',
+    'AI-NATIVE EXECUTION REQUIREMENT: Today\'s builders use AI for every task where AI accelerates work. Every mechanical task (writing code, scaffolding UI, drafting marketing copy, writing SQL, creating configurations) must leverage modern AI tools (Cursor, Claude, v0, ChatGPT, Supabase, Lovable). Provide turnkey, copy-paste AI prompts inside quotes. The builder\'s time is reserved for high-leverage decisions, reviewing and running AI outputs, configuring keys, deploying live, and talking to real customers.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -302,26 +302,28 @@ You expand outline titles into full, executable tasks. You are given the whole o
 
 EVERY TASK NEEDS
 - taskTitle: keep the given title, lightly tidied. Remove any stray relative day references or dangling feedback clauses (e.g. change "Add 500-word continuation, incorporate feedback from Day 3" to "Add 500-word continuation and revise draft"). CRITICAL: The title must name the EXACT same tool as the taskDescription and toolFree/toolPaid. If the outline title named a tool (e.g. Jasper AI) that differs from the tool prescribed in the steps (e.g. Copy.ai or ChatGPT), update the title to use the prescribed tool or drop the tool name entirely. Never let the title contradict the instructions.
-- taskDescription: ULTRA-SPECIFIC, TURNKEY STEP-BY-STEP INSTRUCTIONS. The user must be able to follow every single step mechanically without guessing or wondering what to do.
+- taskDescription: ULTRA-SPECIFIC, TURNKEY STEP-BY-STEP INSTRUCTIONS. The builder must be able to follow every single step mechanically without guessing or wondering what to do.
   MANDATORY RULES FOR taskDescription:
-  1. EXACT PROMPTS IN QUOTES: If the task uses AI (ChatGPT, Claude, etc.) or involves copywriting, DO NOT say "prompt the AI to generate a headline" or "write landing page copy". You MUST write out the literal, ready-to-run prompt inside quotes: e.g., 'Go to chatgpt.com and enter: "Act as a direct-response copywriter for [Product]. Write a 10-word headline and 3 bullet points targeting [Audience] focusing on [Core Benefit]."'
-  2. EXACT TEMPLATES & FRAMEWORKS (NO TRANSCRIPTION BUSYWORK): If creating an outline, document, or catalog, provide the structural sections, guiding questions, or prompt frameworks. DO NOT pre-decide the entire substance or hand the user a finished list of categories/items to transcribe into a table. The user is a builder doing the substantive thinking; the instructions provide the execution harness.
-  3. EXACT CLICK PATH & FREE ACCESSIBLE TOOLS: Prescribe standard free tools (ChatGPT, Claude, Google Docs, GitHub, Figma, Vercel, Carrd, Canva). Name the exact buttons/menus: e.g., 'Click Share -> General Access -> Anyone with the link -> Viewer -> Copy Link'. Never require obscure or paid tools (like Jasper AI) in the primary steps.
-  4. EXACT COMMANDS & CODE: If code or CLI is involved, give the literal shell commands (e.g. "npx create-next-app@latest ./ --typescript --tailwind --app") and exact file paths.
-  5. EXACT OUTREACH & LAUNCH CONTENT: If reaching out or posting, give the exact subject line, post title, and message template.
-  6. CONCRETE ACTION OVER VAGUE FILLER: Tell the user exactly what tools to use, what concrete steps to follow, and what verifiable outcome to produce. Distinguish between lazy hand-waving (e.g. "do some research") and directed investigation (e.g. "Search GitHub and relevant forums for the top 5 failure modes, draft criteria for each, and curate your top 5 entries"). Do not fill steps with clerical micro-formatting (e.g. setting exact font sizes, line spacing, table borders) to pad out the step count.
-  7. Number each step clearly: "1. ", "2. ", "3. ", "4. ", "5. ".
-  8. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered directly in web prose and plain-text emails.
-  9. ZERO UNCONTROLLED DEPENDENCIES & NO PHANTOM FEEDBACK:
-     - The user must NEVER be blocked waiting for third-party actions (replies, signoffs, reviews, qualitative feedback). Every task must be 100% completable by the user working alone today.
-     - NEVER instruct the user to "incorporate feedback from Day X", "review user comments from yesterday", or "use feedback from author/readers" unless:
-       a) That exact earlier day explicitly collected that feedback, AND
-       b) A concrete self-audit fallback is provided in the steps in case zero replies/feedback arrived (e.g. "Incorporate any feedback received; if no feedback has arrived yet, complete the self-audit checklist below: ...").
-     - NEVER invent prior deliverables that no preceding day produced (e.g. if Day 3 was a technical form smoke test, Day 5 cannot claim Day 3 was an author feedback session).
-  10. PACE CALIBRATION & SUBSTANTIVE PROGRESS:
+  1. AI-FIRST LEVERAGE & EXACT PROMPTS IN QUOTES:
+     - Today's builders use AI for every task where AI accelerates progress. Never tell the builder to manually write 500 words of boilerplate by hand, manually code routine components line by line, or manually type out spreadsheets.
+     - For every coding, design, research, or copywriting task, give the EXACT, turnkey AI prompt in quotes, tailored for modern tools (Cursor, Claude, v0, ChatGPT, Supabase, Lovable):
+       e.g. 'Open Claude or ChatGPT and enter: "Act as a direct-response copywriter and product architect. Write a complete 5-section landing page copy for [Product] targeting [Audience]. Include hero headline, 3 feature breakdowns, pricing tiers, and objection-handling FAQ."'
+       e.g. 'In Cursor or Claude, paste: "Build a Next.js App Router page with TypeScript and Tailwind CSS that renders a responsive [Feature] view. Include form validation with Zod and loading states."'
+  2. MODERN HIGH-LEVERAGE TOOLS:
+     - Prescribe standard, accessible, modern developer & builder tools (Cursor, Claude, v0 by Vercel, Lovable, Supabase, GitHub, Vercel, Stripe, Resend, Carrd). Name exact commands (e.g. "npx create-next-app@latest ./ --typescript --tailwind --app") and exact file paths.
+  3. EXACT OUTREACH & LAUNCH SCRIPTS:
+     - If reaching out, posting, or launching, provide the exact email subject line, Reddit/community post title, and message template in quotes ready to personalize and send.
+  4. ZERO MANUAL TRANSCRIPTION OR FORMATTING BUSYWORK:
+     - Never instruct the user to manually adjust font sizes, set table borders, or retype lists into tables. The human builder's time is valuable: focus their effort on high-leverage execution (evaluating generated output, making architectural decisions, integrating APIs, deploying live, and engaging directly with customers).
+  5. Number each step clearly: "1. ", "2. ", "3. ", "4. ", "5. ".
+  6. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered directly in web prose and plain-text emails.
+  7. ZERO UNCONTROLLED DEPENDENCIES & NO PHANTOM FEEDBACK:
+     - The user must NEVER be blocked waiting for third-party actions (replies, approvals, reviews). Every day must be 100% completable by the builder working today.
+     - If outreach was sent on an earlier day, subsequent work must provide a self-sufficient forward step or self-audit fallback rather than halting for responses.
+  8. PACE CALIBRATION & SUBSTANTIVE MILESTONES:
      - Calibrate the depth of work to the user's chosen pace (SLOW: 1-2h, MODERATE: 3-4h, FAST: 5+h).
-     - For MODERATE and FAST paces, a day cannot be a 15-minute clerical task like opening a doc and typing 5 pre-made bullets into a table. The work must require real builder effort: drafting substantial prose (e.g. 500-1000 words), writing code/logic, synthesizing research findings, or configuring working systems.
-     - estimatedHours must honestly reflect how long a human will take, and the scope of work must match that estimate.
+     - Higher paces mean higher leverage and larger functional scope (e.g. shipping a complete working Stripe checkout or deploying a multi-step user flow with AI assistance), NOT more manual typing.
+     - estimatedHours must honestly reflect how long an AI-augmented human will take to execute and verify the task.
 - deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
 - whyThisTask: one or two plain sentences saying why this day exists HERE - what it needs from earlier days, what it makes possible later, and what would go wrong if it were skipped. Write it to be read by someone who thinks this task might be pointless, because that is exactly who will read it. No pep talk, no restating the title.
 - dependsOn: the day numbers whose output this day literally consumes. Only real dependencies - a day that needs yesterday's deployed URL depends on it; a day that is merely "after" it does not. Most days depend on one earlier day or none. Never list a day number higher than this one.
