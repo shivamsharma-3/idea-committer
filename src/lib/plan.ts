@@ -152,15 +152,15 @@ function describeInput(input: PlanInput): string {
     `SKILLS: ${input.skills.length ? input.skills.join(', ') : 'not stated'}`,
     ...builder,
     input.dailyMinutes
-      ? `TIME AVAILABLE: ${input.dailyMinutes} minutes a day. THIS IS A CEILING ON EVERY SINGLE DAY, not an average. A day that needs longer than this is a day they will not finish, and one of those is enough to end the sprint. If the work does not fit, cut the scope - never the honesty of the estimate.`
-      : `HOURS PER DAY: ${input.dailyHours ?? 'not stated'}`,
+      ? `TIME AVAILABLE: ${input.dailyMinutes} minutes a day. THIS IS A CEILING ON EVERY SINGLE DAY, not an average. But do not deliver trivial busywork: calibrate the substantive volume of work so someone with ${input.dailyMinutes} minutes does meaningful building, not a 15-minute clerical exercise.`
+      : `HOURS PER DAY: ${input.dailyHours ?? 'not stated'}. Calibrate the scope of daily work to match this time investment.`,
     `BUDGET: ${input.budget ?? 'not stated'}`,
     `PACE: ${input.pace} - ${PACE_GUIDE[input.pace]}`,
     input.targetDays ? `DEADLINE THEY CHOSE: ${input.targetDays} days.` : '',
     input.firstMove
       ? `BIGGEST UNKNOWN, from their commitment score: ${input.firstMove}\nDay 1 must attack this. Everything else is worth less until it is smaller.`
       : '',
-    'INSTRUCTION SPECIFICITY REQUIREMENT: The builder needs concrete, turnkey guidance. Every taskDescription must be completely specific and self-contained: give exact AI prompts in quotes, exact copy templates, exact button/menu click paths, and exact commands. Zero generic hand-waving.',
+    'INSTRUCTION SPECIFICITY REQUIREMENT: The builder needs concrete, turnkey guidance. Every taskDescription must be completely specific and self-contained: give exact AI prompts in quotes, exact copy templates, exact button/menu click paths, and exact commands. Zero generic hand-waving. BUT DO NOT PRE-DECIDE OR TRANSCRIBE THE CORE INTELLECTUAL CONTENT FOR THEM: provide the framework, rubric, or research prompts so the user does the real thinking, rather than typing a finished list handed to them.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -305,11 +305,11 @@ EVERY TASK NEEDS
 - taskDescription: ULTRA-SPECIFIC, TURNKEY STEP-BY-STEP INSTRUCTIONS. The user must be able to follow every single step mechanically without guessing or wondering what to do.
   MANDATORY RULES FOR taskDescription:
   1. EXACT PROMPTS IN QUOTES: If the task uses AI (ChatGPT, Claude, etc.) or involves copywriting, DO NOT say "prompt the AI to generate a headline" or "write landing page copy". You MUST write out the literal, ready-to-run prompt inside quotes: e.g., 'Go to chatgpt.com and enter: "Act as a direct-response copywriter for [Product]. Write a 10-word headline and 3 bullet points targeting [Audience] focusing on [Core Benefit]."'
-  2. EXACT TEMPLATES & INPUTS: If creating an outline, email, form, survey, or document, provide the exact sections, questions, or subject lines to include. E.g., 'In docs.new, create a doc titled "Landing Page Copy - Day 1" with sections: 1) Headline 2) Sub-headline 3) Hero Bullets.'
+  2. EXACT TEMPLATES & FRAMEWORKS (NO TRANSCRIPTION BUSYWORK): If creating an outline, document, or catalog, provide the structural sections, guiding questions, or prompt frameworks. DO NOT pre-decide the entire substance or hand the user a finished list of categories/items to transcribe into a table. The user is a builder doing the substantive thinking; the instructions provide the execution harness.
   3. EXACT CLICK PATH & FREE ACCESSIBLE TOOLS: Prescribe standard free tools (ChatGPT, Claude, Google Docs, GitHub, Figma, Vercel, Carrd, Canva). Name the exact buttons/menus: e.g., 'Click Share -> General Access -> Anyone with the link -> Viewer -> Copy Link'. Never require obscure or paid tools (like Jasper AI) in the primary steps.
   4. EXACT COMMANDS & CODE: If code or CLI is involved, give the literal shell commands (e.g. "npx create-next-app@latest ./ --typescript --tailwind --app") and exact file paths.
   5. EXACT OUTREACH & LAUNCH CONTENT: If reaching out or posting, give the exact subject line, post title, and message template.
-  6. ZERO VAGUE PLACEHOLDERS: NEVER use lazy filler phrases: "Review and edit for clarity", "Tweak as needed", "Add appropriate details", "Do some research", "Prompt the AI to do X". Every step must tell the user EXACTLY what to type, click, or verify.
+  6. CONCRETE ACTION OVER VAGUE FILLER: Tell the user exactly what tools to use, what concrete steps to follow, and what verifiable outcome to produce. Distinguish between lazy hand-waving (e.g. "do some research") and directed investigation (e.g. "Search GitHub and relevant forums for the top 5 failure modes, draft criteria for each, and curate your top 5 entries"). Do not fill steps with clerical micro-formatting (e.g. setting exact font sizes, line spacing, table borders) to pad out the step count.
   7. Number each step clearly: "1. ", "2. ", "3. ", "4. ", "5. ".
   8. PLAIN TEXT ONLY - no markdown, no asterisks for emphasis, no backticks, no headings. It is rendered directly in web prose and plain-text emails.
   9. ZERO UNCONTROLLED DEPENDENCIES & NO PHANTOM FEEDBACK:
@@ -318,6 +318,10 @@ EVERY TASK NEEDS
        a) That exact earlier day explicitly collected that feedback, AND
        b) A concrete self-audit fallback is provided in the steps in case zero replies/feedback arrived (e.g. "Incorporate any feedback received; if no feedback has arrived yet, complete the self-audit checklist below: ...").
      - NEVER invent prior deliverables that no preceding day produced (e.g. if Day 3 was a technical form smoke test, Day 5 cannot claim Day 3 was an author feedback session).
+  10. PACE CALIBRATION & SUBSTANTIVE PROGRESS:
+     - Calibrate the depth of work to the user's chosen pace (SLOW: 1-2h, MODERATE: 3-4h, FAST: 5+h).
+     - For MODERATE and FAST paces, a day cannot be a 15-minute clerical task like opening a doc and typing 5 pre-made bullets into a table. The work must require real builder effort: drafting substantial prose (e.g. 500-1000 words), writing code/logic, synthesizing research findings, or configuring working systems.
+     - estimatedHours must honestly reflect how long a human will take, and the scope of work must match that estimate.
 - deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
 - whyThisTask: one or two plain sentences saying why this day exists HERE - what it needs from earlier days, what it makes possible later, and what would go wrong if it were skipped. Write it to be read by someone who thinks this task might be pointless, because that is exactly who will read it. No pep talk, no restating the title.
 - dependsOn: the day numbers whose output this day literally consumes. Only real dependencies - a day that needs yesterday's deployed URL depends on it; a day that is merely "after" it does not. Most days depend on one earlier day or none. Never list a day number higher than this one.
