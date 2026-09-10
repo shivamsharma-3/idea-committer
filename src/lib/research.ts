@@ -53,7 +53,7 @@ async function pace(): Promise<void> {
   if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-const MIN_PUBLISHED = 3;
+const MIN_PUBLISHED = 2;
 const MAX_PUBLISHED = 5;
 /**
  * 14, not 9. Roughly three quarters of candidates are cut by the quality gate,
@@ -85,12 +85,12 @@ type Candidate = z.infer<typeof candidateSchema>;
 
 const SURVEY_SYSTEM = `${BASE_CONTRACT}
 
-You are proposing candidate businesses for a library used by solo builders who commit to finishing one of them in 14 to 45 days.
+You are proposing candidate businesses for a library, aimed at reaching first revenue in 14 to 45 days.
 
 Propose ${CANDIDATES} candidates. For each:
 - name: what it is, under 12 words.
 - premise: what gets built and what it does, 1-2 sentences.
-- niche: the specific group it is for. The test: could you name three actual businesses or people in it, and say where they gather online? If not, it is too broad. A whole industry is too broad; a role within one region is about right.
+- niche: the specific group it is for. The test: could you name three actual businesses or people in it, and say where they gather online? If not, it is too broad. A whole industry is too broad. Specificity should come from a workflow, tool combination, or buying trigger — not from bolting on a single country. Prefer niches that generalize globally. If a candidate only works in one country, that must be because of a real regulatory or structural reason — not just because narrowing by geography was the easiest way to sound specific.
 - buyer: who actually pays, and out of which budget.
 - signal: the observable reason to believe demand exists. When a candidate came from the EVIDENCE below, quote the relevant phrase. Otherwise describe the recurring pattern. Do NOT invent revenue figures or company names.
 - sourceUrl: if this candidate came from a numbered evidence item, copy that item's URL exactly. If it did not, use an empty string. Never write a URL that is not in the evidence.
@@ -104,7 +104,7 @@ Rules:
 - Copy URLs, never compose them. An invented URL is worse than none.
 - At least half of the candidates must carry a sourceUrl from the evidence. A
   run where nothing traces back to an observation has ignored the evidence.
-- Every candidate must be buildable solo, from nothing, by someone with ordinary skills.
+- Every candidate must be buildable from scratch within the 14-45 day timeline.
 - Vary the niches hard. Do not give nine SaaS tools. Include services, content, templates and physical-adjacent options.
 - Avoid anything requiring a marketplace with two sides, regulatory approval, inventory, or a network effect to be useful on day one.
 - Prefer boring, specific and unglamorous over novel.
@@ -129,6 +129,7 @@ const verdictSchema = z.object({
   reachable: score,
   buildable: score,
   nicheSpecificity: score,
+  marketCeiling: score,
   signalQuality: score,
   duplicateOf: z.string().max(120).nullish(),
   difficulty: looseEnum(Difficulty, Difficulty.INTERMEDIATE, DIFFICULTY_SYNONYMS).nullish(),
@@ -151,6 +152,7 @@ const FLOOR = {
   reachable: 6,
   buildable: 6,
   nicheSpecificity: 6,
+  marketCeiling: 5,
   signalQuality: 5,
 } as const;
 
@@ -173,13 +175,18 @@ const HARD_FLOOR = {
   reachable: 5,
   buildable: 5,
   nicheSpecificity: 4,
+  marketCeiling: 4,
   signalQuality: 4,
 } as const;
 
-/** Sum of the four axes. Used only to rank, never to pass or fail. */
+/** Sum of the five axes. Used only to rank, never to pass or fail. */
 function totalScore(verdict: Verdict): number {
   return (
-    verdict.reachable + verdict.buildable + verdict.nicheSpecificity + verdict.signalQuality
+    verdict.reachable +
+    verdict.buildable +
+    verdict.nicheSpecificity +
+    verdict.signalQuality +
+    verdict.marketCeiling
   );
 }
 
@@ -213,24 +220,25 @@ function applyGate(verdict: Verdict): { keep: boolean; reason: string } {
 
 const CRITIQUE_SYSTEM = `${BASE_CONTRACT}
 
-You are the sceptic. Each candidate below is a proposed business for a solo builder with a 14-45 day deadline, ordinary skills, and a budget between nothing and two hundred dollars.
+You are the sceptic. Each candidate below is a proposed business with a 14-45 day deadline and a budget between nothing and two hundred dollars.
 
-Do NOT decide whether to keep anything. Score each candidate on four axes, 1-10, where 1 is fatal and 10 is unarguable. Something else applies the thresholds.
+Do NOT decide whether to keep anything. Score each candidate on five axes, 1-10, where 1 is fatal and 10 is unarguable. Something else applies the thresholds.
 
-- reachable: can a first PAYING customer realistically be reached inside 45 days by one person starting from nothing? Score 1-3 if it needs inventory, licensing, a second side of a marketplace, or a network before it is useful at all.
-- buildable: can one ordinary person actually build the thing in that window, to a standard someone would pay for?
-- nicheSpecificity: how specific is the buyer? "Freelancers", "students" and "small businesses" score 1-2. "Independent driving instructors in the UK" scores 8-10.
-- signalQuality: is the demand evidence an observable behaviour - a recurring complaint, a manual workaround people already do, an adjacent tool that does not fit - or is it generic ambition? Generic ambition scores 1-3.
-  Each candidate says where its signal came from. "source: <url>" means the proposer was reading an actual public post when they wrote it, and that URL is checked against the evidence we collected before anything is published - it is provenance, not a claim. Judge those on how well the observation supports THIS product, starting from 5 rather than from suspicion.
-  "source: none" means the proposer reasoned it out unaided. That is allowed, but the signal is then an assertion nobody has checked, so it should not clear 4 unless the behaviour described is one you independently recognise as commonplace.
+- reachable: can a first PAYING customer realistically be reached inside 45 days starting from nothing? Score 1-3 if it needs inventory, licensing, a second side of a marketplace, or a network before it is useful at all.
+- buildable: can the product actually be built in that window, to a standard someone would pay for?
+- nicheSpecificity: how specific is the buyer? "Freelancers", "students" and "small businesses" score 1-2. A buyer defined by a concrete workflow, tool stack, or buying trigger (e.g. "Shopify merchants handling manual B2B wholesale orders" or "B2B SaaS customer success teams managing churn reviews") scores 8-10. A candidate that is specific ONLY because of a country or region qualifier (e.g. "electricians in Ireland" or "plumbers in Ohio" with no unique local workflow) must score 4-5, not 8-10.
+- marketCeiling: how constrained is the addressable market? Score 1-3 if the buyer group is capped by both a narrow trade AND a single country with no natural expansion path. Score 7-10 if the buyer group spans multiple countries or the workflow transfers globally with minimal changes.
+- signalQuality: is the demand evidence backed by real, verified commercial behaviour? Score 1-3 for generic ambition, plausible speculation, or a single one-off comment with no evidence that anyone pays for a solution. To clear the floor (5+), the evidence must show an existing paid solution, a repeated complaint from multiple distinct people or threads, or an active workaround people already pay money or serious time for. Score 7-10 for direct, unmistakable proof of active commercial spending.
+  Each candidate says where its signal came from. "source: <url>" means the proposer cited an actual public post from our collected evidence. Judge whether that observation genuinely corroborates paid demand for THIS product.
+  "source: none" means the proposer reasoned it out unaided. The signal is an unverified assertion, so it must NOT score above 4 unless the commercial spending pattern is an independently undeniable, established industry reality.
 
 Also flag \`duplicateOf\` with the name of an earlier candidate if this is a thin reskin of one, otherwise null.
 
 Score honestly and use the full range. Most proposals genuinely are mediocre on at least one axis, and marking everything 7+ makes the whole exercise worthless.
 
-Also give: difficulty for an ordinary builder, realistic days to a first sale, realistic upfront cost in USD.
+Also give: difficulty, realistic days to a first sale, realistic upfront cost in USD.
 
-Return JSON: {verdicts:[{name, reason, reachable, buildable, nicheSpecificity, signalQuality, duplicateOf, difficulty, daysToFirstSale, upfrontCostUsd}]}`;
+Return JSON: {verdicts:[{name, reason, reachable, buildable, nicheSpecificity, marketCeiling, signalQuality, duplicateOf, difficulty, daysToFirstSale, upfrontCostUsd}]}`;
 
 // ---------------------------------------------------------------------------
 // Pass 3: write-up
@@ -335,6 +343,54 @@ function similar(a: string, b: string): number {
 }
 
 const DUPLICATE_THRESHOLD = 0.7;
+
+/** Countries, jurisdictions, and US states for detecting geographic locking. */
+const GEO_LOCATIONS =
+  /\b(uk|united kingdom|britain|england|scotland|wales|northern ireland|germany|deutschland|france|spain|italy|australia|new zealand|nz|canada|united states|usa?|ireland|netherlands|holland|sweden|norway|finland|denmark|switzerland|austria|belgium|portugal|poland|singapore|india|japan|brazil|mexico|south africa|uae|dubai|israel|philippines|indonesia|malaysia|nigeria|kenya|chile|argentina|colombia|california|texas|florida|new york|pennsylvania|illinois|ohio|georgia|north carolina|michigan|new jersey|virginia|washington|arizona|tennessee|massachusetts|indiana|missouri|maryland|wisconsin|colorado|minnesota|south carolina|alabama|louisiana|kentucky|oregon|oklahoma|connecticut|utah|iowa|nevada|arkansas|kansas|mississippi)\b/i;
+
+/**
+ * Extracts a normalized archetype (business type + trade domain + geographic lock).
+ * Used to prevent the library from repeatedly clustering around single-trade,
+ * single-country compliance templates.
+ */
+function extractArchetype(item: {
+  name: string;
+  niche?: string | null;
+  premise?: string | null;
+  description?: string | null;
+}): string {
+  const text = `${item.name} ${item.niche ?? ''} ${item.premise ?? ''} ${item.description ?? ''}`.toLowerCase();
+
+  let bType = 'other';
+  if (/\b(template|pack|paperwork|invoice|compliance|contract|signage|checklist|spreadsheet|waiver|form)(s|es)?\b/.test(text)) {
+    bType = 'template_compliance';
+  } else if (/\b(software|tool|app|dashboard|platform|automation|crm|portal|scheduler|tracker|calculator)(s|es)?\b/.test(text)) {
+    bType = 'software_tool';
+  } else if (/\b(service|audit|review|agency|consulting|concierge)(s|es)?\b/.test(text)) {
+    bType = 'service';
+  } else if (/\b(directory|job board|newsletter|guide|course|community)(s|es)?\b/.test(text)) {
+    bType = 'content';
+  }
+
+  let domain = 'general';
+  if (/\b(installer|solar|renovator|plumber|electrician|roofing|hvac|construction|mechanic|contractor|tradesperson|landscaping|cleaning|trade)(s|es)?\b/.test(text)) {
+    domain = 'trades_field_service';
+  } else if (/\b(instructor|driving instructor|tutor|trainer|teacher|coach)(s|es)?\b/.test(text)) {
+    domain = 'instruction_coaching';
+  } else if (/\b(accounting|accountant|bookkeeper|legal|lawyer|attorney|notary|tax)(s|es)?\b/.test(text)) {
+    domain = 'professional_services';
+  } else if (/\b(designer|developer|video editor|copywriter|photographer|agency)(s|es)?\b/.test(text)) {
+    domain = 'creative_tech';
+  } else if (/\b(shopify|amazon|ecommerce|e-commerce|retail|store owner|merchant)(s|es)?\b/.test(text)) {
+    domain = 'ecommerce';
+  } else if (/\b(landlord|property manager|real estate|realtor|tenant)(s|es)?\b/.test(text)) {
+    domain = 'real_estate';
+  }
+
+  const isGeoLocked = GEO_LOCATIONS.test(text);
+
+  return `${bType}:${domain}:${isGeoLocked ? 'geo_locked' : 'global'}`;
+}
 
 /** Human-readable origin, e.g. "news.ycombinator.com". */
 function sourceLabel(url: string): string {
@@ -519,18 +575,38 @@ export async function runDailyResearch(): Promise<ResearchResult> {
    *
    * The survey reliably re-proposes things already in the library - it was
    * handed its own previous winners as an avoid-list and proposed them anyway,
-   * verbatim, on three consecutive days. Filtering here rather than after the
-   * critique means those never consume review tokens, and the sceptic spends
-   * its whole budget on candidates that could actually be published.
+   * verbatim, on three consecutive days.   * filtering here rather than after the critique means those never consume
+   * review tokens, and the sceptic spends its whole budget on candidates that
+   * could actually be published.
+   *
+   * Also enforce archetype diversity: if 2+ of the last 15 published ideas
+   * share the same archetype (e.g. single-trade geo-locked template), reject
+   * further candidates matching that archetype.
    */
-  const priorDuplicates = survey.filter((candidate: Candidate) =>
-    existing.some((idea) => similar(candidate.name, idea.name) >= DUPLICATE_THRESHOLD),
-  ).length;
+  const recent15 = existing.slice(0, 15);
+  const archetypeCounts = new Map<string, number>();
+  for (const idea of recent15) {
+    const arch = extractArchetype(idea);
+    archetypeCounts.set(arch, (archetypeCounts.get(arch) ?? 0) + 1);
+  }
 
-  const novel = survey.filter(
-    (candidate: Candidate) =>
-      !existing.some((idea) => similar(candidate.name, idea.name) >= DUPLICATE_THRESHOLD),
-  );
+  let priorDuplicates = 0;
+  const novel: Candidate[] = [];
+
+  for (const candidate of survey) {
+    if (existing.some((idea) => similar(candidate.name, idea.name) >= DUPLICATE_THRESHOLD)) {
+      priorDuplicates += 1;
+      continue;
+    }
+
+    const arch = extractArchetype(candidate);
+    if ((archetypeCounts.get(arch) ?? 0) >= 2) {
+      console.log(`[research] cut candidate '${candidate.name}': archetype '${arch}' is saturated in recent library (2+ in last 15)`);
+      priorDuplicates += 1;
+      continue;
+    }
+    novel.push(candidate);
+  }
 
   if (novel.length === 0) {
     return {
@@ -570,7 +646,7 @@ export async function runDailyResearch(): Promise<ResearchResult> {
             `${i + 1}. ${c.name}\n   premise: ${c.premise}\n   niche: ${c.niche}\n   buyer: ${c.buyer}\n   signal: ${c.signal}\n   source: ${c.sourceUrl?.trim() || 'none'}\n   pricing: ${c.priceModel}`,
         )
         .join('\n\n'),
-      maxTokens: 4_800,
+      maxTokens: 4_200,
       temperature: 0.2,
       timeoutMs: 90_000,
     },
@@ -617,6 +693,9 @@ export async function runDailyResearch(): Promise<ResearchResult> {
       const key = normalise(runner.verdict.name);
       keptNames.add(key);
       promoted.add(key);
+      console.warn(
+        `[research] PROMOTION WARNING: candidate '${runner.verdict.name}' fell below preferred FLOOR but was promoted under HARD_FLOOR (total score: ${totalScore(runner.verdict)}) to guarantee minimum ${MIN_PUBLISHED} published ideas. Pipeline quality gate strained.`,
+      );
     }
   }
 
