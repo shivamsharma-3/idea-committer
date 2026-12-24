@@ -1,4 +1,4 @@
-import { Phase } from '@prisma/client';
+import type { Phase } from '@prisma/client';
 
 /**
  * The graduated-brutality curve, in one place.
@@ -8,10 +8,10 @@ import { Phase } from '@prisma/client';
  */
 
 export const PHASE_ORDER: Phase[] = [
-  Phase.HONEYMOON,
-  Phase.BUILDING,
-  Phase.GRIND,
-  Phase.FINISH_LINE,
+  'HONEYMOON',
+  'BUILDING',
+  'GRIND',
+  'FINISH_LINE',
 ];
 
 export const PHASE_LABEL: Record<Phase, string> = {
@@ -43,10 +43,10 @@ export const PHASE_PURPOSE: Record<Phase, string> = {
 
 /** Cumulative upper bound of each phase, as a fraction of total tasks. */
 const PHASE_BOUNDS: Array<{ phase: Phase; upTo: number }> = [
-  { phase: Phase.HONEYMOON, upTo: 0.1 },
-  { phase: Phase.BUILDING, upTo: 0.3 },
-  { phase: Phase.GRIND, upTo: 0.75 },
-  { phase: Phase.FINISH_LINE, upTo: 1 },
+  { phase: 'HONEYMOON', upTo: 0.1 },
+  { phase: 'BUILDING', upTo: 0.3 },
+  { phase: 'GRIND', upTo: 0.75 },
+  { phase: 'FINISH_LINE', upTo: 1 },
 ];
 
 /**
@@ -87,7 +87,7 @@ export function phaseCounts(total: number): Record<Phase, number> {
   // Rounding plus the per-phase floor can overshoot or undershoot. Settle the
   // difference against the Grind, which is the phase meant to absorb it.
   const drift = total - PHASE_ORDER.reduce((sum, phase) => sum + counts[phase], 0);
-  counts[Phase.GRIND] = Math.max(1, counts[Phase.GRIND] + drift);
+  counts['GRIND'] = Math.max(1, counts['GRIND'] + drift);
 
   // If the Grind alone could not absorb it, trim from the back until it fits.
   let over = PHASE_ORDER.reduce((sum, phase) => sum + counts[phase], 0) - total;
@@ -106,7 +106,7 @@ export function phaseCounts(total: number): Record<Phase, number> {
  * Guarantees at least one task per phase whenever there are enough days.
  */
 export function phaseForIndex(index: number, total: number): Phase {
-  if (total <= 0) return Phase.HONEYMOON;
+  if (total <= 0) return 'HONEYMOON';
 
   const counts = phaseCounts(total);
   let cursor = 0;
@@ -114,7 +114,7 @@ export function phaseForIndex(index: number, total: number): Phase {
     cursor += counts[phase];
     if (index < cursor) return phase;
   }
-  return Phase.FINISH_LINE;
+  return 'FINISH_LINE';
 }
 
 /** Task index ranges per phase, used to render the timeline. */
@@ -196,7 +196,7 @@ export function rulesFor(phase: Phase): PhaseRules {
 
 /** Phase 4's quit label carries the day count, so it is built per sprint. */
 export function quitLabelFor(phase: Phase, daysRemaining: number): string {
-  if (phase === Phase.FINISH_LINE) {
+  if (phase === 'FINISH_LINE') {
     return `I want to quit (${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'} left. Seriously?)`;
   }
   return RULES[phase].quitLabel;
@@ -284,23 +284,23 @@ export const SERIOUSNESS: Record<'EXPLORING' | 'WANT_IT' | 'COMMITTED', Seriousn
   EXPLORING: {
     label: 'Just exploring',
     blurb:
-      'A short run to find out whether this is real. Nothing is published, and stopping costs you nothing.',
+      'Try the idea privately. Quit at any time without a cooldown.',
     defaultDays: 7,
     defaultIntensity: 'PRIVATE',
     bindsToBan: false,
   },
   WANT_IT: {
-    label: 'I really want this done',
+    label: 'I want a deadline',
     blurb:
-      'A full plan with proof on every day. You can stop, and stopping has a cost you can see in advance.',
+      'Follow a daily plan with private check-ins by default.',
     defaultDays: 14,
     defaultIntensity: 'PRIVATE',
     bindsToBan: true,
   },
   COMMITTED: {
-    label: "I'm committing to finishing it",
+    label: 'I want accountability',
     blurb:
-      'The whole mechanism. Someone else can watch, the last quarter is acquisition only, and quitting goes on the record.',
+      'Start with a partner in mind. You can invite them during setup.',
     defaultDays: 30,
     defaultIntensity: 'ACCOUNTABLE',
     bindsToBan: true,

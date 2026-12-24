@@ -49,21 +49,18 @@ export type Window = {
 };
 
 export function windowFor(range: Range, now = new Date()): Window {
-  switch (range) {
-    case '24h':
-      return { range, since: new Date(now.getTime() - 24 * 3_600_000), grain: 'hour', buckets: 24 };
-    case '7d':
-      return { range, since: new Date(now.getTime() - 6 * 86_400_000), grain: 'day', buckets: 7 };
-    case '30d':
-      return { range, since: new Date(now.getTime() - 29 * 86_400_000), grain: 'day', buckets: 30 };
-    case '90d':
-      return { range, since: new Date(now.getTime() - 89 * 86_400_000), grain: 'day', buckets: 90 };
-    case 'all':
-    default:
-      // A year of daily buckets is the practical ceiling for one plot. Older
-      // rows still count toward the totals; they just do not each get a pixel.
-      return { range, since: null, grain: 'day', buckets: 365 };
-  }
+  // PageVisit is recorded in UTC hours, so include the current partial
+  // bucket and start at the beginning of the earliest visible bucket.
+  const hourly = range === '24h';
+  const step = hourly ? 3_600_000 : 86_400_000;
+  const buckets = { '24h': 24, '7d': 7, '30d': 30, '90d': 90, all: 365 }[range];
+  const start = (Math.floor(now.getTime() / step) - buckets + 1) * step;
+  return {
+    range,
+    since: range === 'all' ? null : new Date(start),
+    grain: hourly ? 'hour' : 'day',
+    buckets,
+  };
 }
 
 /** The bucket key an instant falls in. Hour keys keep the day prefix. */
@@ -85,9 +82,15 @@ export function bucketSkeleton(win: Window, now = new Date()): string[] {
 export function formatBucket(key: string, grain: 'hour' | 'day'): string {
   if (grain === 'hour') {
     const date = new Date(`${key}:00:00Z`);
-    return date.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric' });
+    return date.toLocaleString('en-GB', {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+    });
   }
-  return new Date(`${key}T00:00:00Z`).toLocaleDateString(undefined, {
+  return new Date(`${key}T00:00:00Z`).toLocaleDateString('en-GB', {
+    timeZone: 'UTC',
     day: 'numeric',
     month: 'short',
   });

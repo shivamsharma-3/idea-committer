@@ -44,7 +44,7 @@ export function Tilt({
 
   const handleMove = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!enabled) return;
+      if (!enabled || event.pointerType === 'touch') return;
       const root = rootRef.current;
       if (!root) return;
 
@@ -83,6 +83,7 @@ export function Tilt({
       ref={rootRef}
       onPointerMove={handleMove}
       onPointerLeave={handleLeave}
+      onPointerCancel={handleLeave}
       className={cn('tilt-root', className)}
     >
       <div className="tilt-body h-full">{children}</div>

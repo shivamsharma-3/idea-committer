@@ -69,10 +69,11 @@ export async function consumeMagicLink(token: string): Promise<MagicLinkResult> 
   if (record.expiresAt.getTime() < Date.now()) return { ok: false, reason: 'expired' };
   if (record.user.bannedAt) return { ok: false, reason: 'banned' };
 
-  await prisma.magicLinkToken.update({
-    where: { id: record.id },
+  const claim = await prisma.magicLinkToken.updateMany({
+    where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
     data: { usedAt: new Date() },
   });
+  if (!claim.count) return { ok: false, reason: 'used' };
   await prisma.user.update({
     where: { id: record.userId },
     data: { lastActiveAt: new Date() },
@@ -133,6 +134,13 @@ export async function requireUser(): Promise<User> {
   const user = await getCurrentUser();
   if (!user) throw new UnauthorizedError();
   return user;
+}
+
+/** An expired sprint cooldown must not lock the account until a cron job runs. */
+export function cooldownUntil(user: Pick<User, 'banStatus' | 'banLiftDate'>): Date | null {
+  return user.banStatus === 'BANNED' && user.banLiftDate && user.banLiftDate.getTime() > Date.now()
+    ? user.banLiftDate
+    : null;
 }
 
 export class UnauthorizedError extends Error {

@@ -34,8 +34,9 @@ export async function rateLimit(
       resetAt: windowEnd,
     };
   } catch {
-    // Never let the limiter take the product down. Log-and-allow.
-    return { ok: true, remaining: limit, resetAt: windowEnd };
+    // Authentication must not continue when its attempt counter is unavailable.
+    const sensitive = key.startsWith('admin_login:') || key.startsWith('l2_register:');
+    return { ok: !sensitive, remaining: sensitive ? 0 : limit, resetAt: windowEnd };
   }
 }
 

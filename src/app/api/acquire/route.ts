@@ -20,6 +20,7 @@ const schema = z.object({
   stage: z.nativeEnum(CampaignStage),
   userCount: z.number().int().min(0).max(10_000_000).default(0),
   idealUsers: z.string().trim().min(3).max(800),
+  replaceId: z.string().uuid().optional(),
   archiveExisting: z.boolean().optional().default(false),
 });
 
@@ -62,17 +63,10 @@ export const POST = handler(async (req) => {
   const running = await prisma.campaign.findFirst({
     where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
   });
-  if (running) {
-    if (input.archiveExisting) {
-      await prisma.campaign.update({
-        where: { id: running.id },
-        data: { status: CampaignStatus.ABANDONED },
-      });
-    } else {
-      return fail(409, 'campaign_running', 'You already have a campaign open.', {
-        campaignId: running.id,
-      });
-    }
+  if (running && (!input.archiveExisting || input.replaceId !== running.id)) {
+    return fail(409, 'campaign_running', 'You already have a campaign open.', {
+      campaignId: running.id,
+    });
   }
 
   /*
@@ -81,37 +75,53 @@ export const POST = handler(async (req) => {
    * the time somebody sits looking at a spinner after answering eight
    * questions.
    */
-  const [verdict, positioning] = await Promise.all([
-    diagnose(input),
-    writePositioning(input),
-  ]);
+  const [verdict, positioning] = await Promise.all([diagnose(input), writePositioning(input)]);
 
   const scores = scoreChannels(input);
   const { primary, backup } = recommend(scores);
 
-  const { archiveExisting, ...campaignData } = input;
+  const campaignData = input;
 
-  const campaign = await prisma.campaign.create({
-    data: {
-      userId: user.id,
-      product: campaignData.product,
-      audience: campaignData.audience,
-      problem: campaignData.problem,
-      alternative: campaignData.alternative,
-      pricing: campaignData.pricing,
-      stage: campaignData.stage,
-      userCount: campaignData.userCount,
-      idealUsers: campaignData.idealUsers,
-      diagnosis: verdict.diagnosis,
-      biggestRisk: verdict.biggestRisk,
-      firstGoal: verdict.firstGoal,
-      positioning: (positioning ?? {}) as unknown as Prisma.InputJsonValue,
-      primaryChannel: primary?.channel ?? null,
-      backupChannel: backup?.channel ?? null,
-      channelScores: scores as unknown as Prisma.InputJsonValue,
-      status: CampaignStatus.DRAFT,
+  // Replace a campaign only once the new diagnosis is ready. Roll back both changes together.
+  const campaign = await prisma.$transaction(
+    async (tx) => {
+      const open = {
+        userId: user.id,
+        status: { in: [CampaignStatus.ACTIVE, CampaignStatus.DRAFT] },
+      };
+      if (running) {
+        const archived = await tx.campaign.updateMany({
+          where: { ...open, id: running.id },
+          data: { status: CampaignStatus.ABANDONED },
+        });
+        if (!archived.count) return null;
+      } else if (await tx.campaign.findFirst({ where: open, select: { id: true } })) return null;
+      return tx.campaign.create({
+        data: {
+          userId: user.id,
+          product: campaignData.product,
+          audience: campaignData.audience,
+          problem: campaignData.problem,
+          alternative: campaignData.alternative,
+          pricing: campaignData.pricing,
+          stage: campaignData.stage,
+          userCount: campaignData.userCount,
+          idealUsers: campaignData.idealUsers,
+          diagnosis: verdict.diagnosis,
+          biggestRisk: verdict.biggestRisk,
+          firstGoal: verdict.firstGoal,
+          positioning: (positioning ?? {}) as unknown as Prisma.InputJsonValue,
+          primaryChannel: primary?.channel ?? null,
+          backupChannel: backup?.channel ?? null,
+          channelScores: scores as unknown as Prisma.InputJsonValue,
+          status: CampaignStatus.DRAFT,
+        },
+      });
     },
-  });
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+  if (!campaign)
+    return fail(409, 'changed', 'Your campaign changed. Refresh before starting over.');
 
   await track('idea_committed', {
     userId: user.id,

@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import { Budget } from '@prisma/client';
+import { Budget, UpfrontCost } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
+import { hmac } from '@/lib/crypto';
 import { generateIdeas } from '@/lib/ideas';
 import { isLlmConfigured } from '@/lib/openai';
+import { simulatedPreview } from '@/lib/staging-policy.mjs';
 import { track } from '@/lib/analytics';
 
 export const runtime = 'nodejs';
@@ -29,6 +31,13 @@ const schema = z.object({
  * Generation is expensive and abusable, so it is limited harder than scoring:
  * five per session per hour, ten per IP.
  */
+const costs: Record<Budget, UpfrontCost[]> = {
+  ZERO: ['FREE'],
+  UNDER_50: ['FREE', 'UNDER_50'],
+  UNDER_200: ['FREE', 'UNDER_50', 'UNDER_200'],
+  OVER_200: Object.values(UpfrontCost),
+};
+
 export const POST = handler(async (req) => {
   const limited = await enforceRateLimit(req, 'idea_generate_ip', 10, 3600);
   if (limited) return limited;
@@ -37,18 +46,69 @@ export const POST = handler(async (req) => {
   if (!parsed.ok) return parsed.response;
   const input = parsed.data;
 
-  if (!isLlmConfigured()) {
-    return fail(
-      503,
-      'llm_unavailable',
-      'Idea generation needs the model, and it is not configured here. The idea library still works.',
-    );
+  const allowed = costs[input.budget];
+  async function libraryMatches() {
+    // Offline suggestions remain traceable to an actual library entry.
+    const rows = await prisma.ideaLibrary.findMany({
+      where: { isActive: true, upfrontCost: { in: allowed }, name: { notIn: input.avoid } },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: 250,
+    });
+    if (!rows.length)
+      return fail(
+        422,
+        'no_matches',
+        'No more ideas fit this budget. Change your answers or browse the library.',
+      );
+    const interests = [
+      ...input.skills,
+      input.enjoys,
+      input.problemFocus ?? '',
+      input.refinement ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((x) => x.length > 2);
+    const ranked = rows
+      .map((row) => {
+        const skills = row.requiredSkills.filter((skill) =>
+          input.skills.some((s) => s.toLowerCase() === skill.toLowerCase()),
+        );
+        const text = [row.name, row.description, ...row.requiredSkills].join(' ').toLowerCase();
+        const matches = interests.filter((term) => text.includes(term));
+        const free = input.budget === 'ZERO' && row.upfrontCost === 'FREE';
+        const beginner = input.dailyHours <= 1 && row.difficulty === 'BEGINNER';
+        return {
+          row,
+          score: matches.length + skills.length * 4 + Number(free) * 3 + Number(beginner),
+          whyThisFits: skills.length
+            ? 'Uses your skills in ' + skills.join(', ') + '.'
+            : free
+              ? 'You can start without an upfront budget.'
+              : beginner
+                ? 'A beginner project for short daily sessions.'
+                : 'Explore this idea and adjust the scope to your schedule.',
+        };
+      })
+      .sort((a, b) => b.score - a.score);
+    return ok({
+      ideas: ranked.slice(0, 3).map(({ row, whyThisFits }) => ({ ...row, whyThisFits })),
+      source: 'library',
+    });
   }
 
-  const sessionLimit = await enforceRateLimit(req, `idea_generate_session:${input.sessionId}`, 5, 3600);
+  if (simulatedPreview(process.env) || !isLlmConfigured()) return libraryMatches();
+
+  const sessionLimit = await enforceRateLimit(
+    req,
+    `idea_generate_session:${hmac(input.sessionId)}`,
+    5,
+    3600,
+  );
   if (sessionLimit) return sessionLimit;
 
-  const ideas = await generateIdeas(
+  const generated = await generateIdeas(
     {
       skills: input.skills,
       dailyHours: input.dailyHours,
@@ -59,13 +119,9 @@ export const POST = handler(async (req) => {
     { avoid: input.avoid, refinement: input.refinement },
   );
 
-  if (!ideas) {
-    return fail(
-      503,
-      'generation_failed',
-      'We could not generate ideas just now. Try again, or pick from the library.',
-    );
-  }
+  // The model can suggest an unaffordable tool even with a budget in the prompt.
+  const ideas = generated?.filter((idea) => allowed.includes(idea.upfrontCost));
+  if (!ideas || ideas.length < 2) return libraryMatches();
 
   const user = await getCurrentUser();
 

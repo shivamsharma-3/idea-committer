@@ -1,7 +1,3 @@
-'use client';
-
-import * as React from 'react';
-
 /**
  * The hero's 3D layer.
  *
@@ -58,221 +54,104 @@ function buildLattice(): Vec3[] {
   return points;
 }
 
-export function HeroField({
-  className,
-  /**
-   * Multiplies the line and node alpha. The lattice was originally drawn to
-   * sit far behind a full-width hero; inside the smaller CTA panel it needs
-   * more weight to read at all.
-   */
-  intensity = 1,
-}: {
-  className?: string;
-  intensity?: number;
-}) {
-  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+export function createField(context: CanvasRenderingContext2D) {
+  const nodes = buildLattice();
 
-  React.useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  // Precompute the link list once. Which pairs are close enough never
+  // changes; only where they land on screen does.
+  const links: Array<[number, number]> = [];
+  for (let i = 0; i < nodes.length; i += 1) {
+    for (let j = i + 1; j < nodes.length; j += 1) {
+      const dx = nodes[i]!.x - nodes[j]!.x;
+      const dy = nodes[i]!.y - nodes[j]!.y;
+      const dz = nodes[i]!.z - nodes[j]!.z;
+      if (dx * dx + dy * dy + dz * dz < LINK_DISTANCE * LINK_DISTANCE) {
+        links.push([i, j]);
+      }
+    }
+  }
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const context = canvas.getContext('2d', { alpha: true });
-    if (!context) return;
+  const projected = nodes.map(() => ({ x: 0, y: 0, scale: 0, depth: 0 }));
+  return function draw(time: number, mx: number, my: number, dark: boolean) {
+    const yaw = time * 0.062 + mx * 0.32;
+    const pitch = -0.18 + my * 0.2;
+    const cx = 0,
+      cy = 0,
+      scale = 222;
+    const inkColor = dark ? '38 18% 92%' : '30 8% 12%';
+    const sageColor = dark ? '166 24% 64%' : '166 24% 30%';
+    const intensity = 0.28;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const cosX = Math.cos(pitch);
+    const sinX = Math.sin(pitch);
 
-    const nodes = buildLattice();
-
-    // Precompute the link list once. Which pairs are close enough never
-    // changes; only where they land on screen does.
-    const links: Array<[number, number]> = [];
     for (let i = 0; i < nodes.length; i += 1) {
-      for (let j = i + 1; j < nodes.length; j += 1) {
-        const dx = nodes[i]!.x - nodes[j]!.x;
-        const dy = nodes[i]!.y - nodes[j]!.y;
-        const dz = nodes[i]!.z - nodes[j]!.z;
-        if (dx * dx + dy * dy + dz * dz < LINK_DISTANCE * LINK_DISTANCE) {
-          links.push([i, j]);
-        }
-      }
+      const node = nodes[i]!;
+
+      // Yaw about Y, then pitch about X.
+      const x1 = node.x * cosY - node.z * sinY;
+      const z1 = node.x * sinY + node.z * cosY;
+      const y2 = node.y * cosX - z1 * sinX;
+      const z2 = node.y * sinX + z1 * cosX;
+
+      // Real perspective divide. This is what makes near links thicken and
+      // far ones thin, which is the entire depth cue.
+      const perspective = FOCAL / (FOCAL + z2);
+
+      const target = projected[i]!;
+      target.x = cx + x1 * perspective * scale;
+      target.y = cy + y2 * perspective * scale;
+      target.scale = perspective;
+      target.depth = z2;
     }
 
-    let width = 0;
-    let height = 0;
-    let dpr = 1;
+    // Links first, far to near.
+    const order = links
+      .map((link, index) => ({
+        index,
+        z: (projected[link[0]]!.depth + projected[link[1]]!.depth) / 2,
+      }))
+      .sort((a, b) => b.z - a.z);
 
-    function resize() {
-      const rect = canvas!.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = rect.width || canvas!.clientWidth;
-      height = rect.height || canvas!.clientHeight;
-      // A zero-size mount would set the backing store to 0 and never recover,
-      // since ResizeObserver has nothing left to report a change against.
-      if (!width || !height) return;
-      canvas!.width = Math.floor(width * dpr);
-      canvas!.height = Math.floor(height * dpr);
-      context!.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const { index } of order) {
+      const [a, b] = links[index]!;
+      const pa = projected[a]!;
+      const pb = projected[b]!;
+      const nearness = (pa.scale + pb.scale) / 2;
+
+      // Depth fade. Anything behind the origin is barely there.
+      const alpha = Math.max(0, (nearness - 0.62) * 0.5) * intensity;
+      if (alpha < 0.004) continue;
+
+      context.strokeStyle = `hsl(${inkColor} / ${alpha.toFixed(3)})`;
+      context.lineWidth = Math.max(0.4, nearness * 0.9);
+      context.beginPath();
+      context.moveTo(pa.x, pa.y);
+      context.lineTo(pb.x, pb.y);
+      context.stroke();
     }
 
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
+    // Then the nodes, so they sit on top of their own links.
+    const nodeOrder = projected
+      .map((p, index) => ({ index, z: p.depth }))
+      .sort((a, b) => b.z - a.z);
 
-    // Pointer parallax, smoothed. Raw pointer values make the scene twitch.
-    const pointer = { x: 0, y: 0 };
-    const eased = { x: 0, y: 0 };
+    for (const { index } of nodeOrder) {
+      const p = projected[index]!;
+      const alpha = Math.max(0, (p.scale - 0.6) * 0.85) * intensity;
+      if (alpha < 0.01) continue;
 
-    function onPointerMove(event: PointerEvent) {
-      pointer.x = (event.clientX / window.innerWidth - 0.5) * 2;
-      pointer.y = (event.clientY / window.innerHeight - 0.5) * 2;
+      // A few nodes carry the accent colour, so the scene is not monochrome
+      // but is also not a rainbow.
+      const accent = index % 9 === 0;
+      context.fillStyle = accent
+        ? `hsl(${sageColor} / ${Math.min(1, alpha * 1.5).toFixed(3)})`
+        : `hsl(${inkColor} / ${alpha.toFixed(3)})`;
+
+      context.beginPath();
+      context.arc(p.x, p.y, Math.max(0.6, p.scale * (accent ? 2.4 : 1.5)), 0, Math.PI * 2);
+      context.fill();
     }
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-
-    // Only paint while actually on screen and in a visible tab.
-    let onScreen = true;
-    const visibility = new IntersectionObserver(
-      ([entry]) => {
-        onScreen = entry?.isIntersecting ?? true;
-      },
-      { threshold: 0 },
-    );
-    visibility.observe(canvas);
-
-    const ink = () =>
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--foreground')
-        .trim() || '30 8% 12%';
-    const sage = () =>
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--primary')
-        .trim() || '166 24% 30%';
-
-    let frame = 0;
-    let angle = 0;
-    let last = performance.now();
-
-    const projected = nodes.map(() => ({ x: 0, y: 0, scale: 0, depth: 0 }));
-
-    function draw(now: number) {
-      frame = requestAnimationFrame(draw);
-
-      const delta = Math.min(now - last, 48);
-      last = now;
-
-      if (!onScreen || document.hidden || !width || !height) return;
-
-      // A very slow yaw. Fast enough to notice on a second look, slow enough
-      // that it never competes with the headline next to it.
-      if (!reduced.matches) angle += delta * 0.000062;
-
-      eased.x += (pointer.x - eased.x) * 0.045;
-      eased.y += (pointer.y - eased.y) * 0.045;
-
-      const yaw = angle + eased.x * 0.32;
-      const pitch = -0.18 + eased.y * 0.2;
-
-      const cosY = Math.cos(yaw);
-      const sinY = Math.sin(yaw);
-      const cosX = Math.cos(pitch);
-      const sinX = Math.sin(pitch);
-
-      const cx = width * 0.5;
-      const cy = height * 0.5;
-      const scale = Math.min(width, height) * 0.42;
-
-      for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i]!;
-
-        // Yaw about Y, then pitch about X.
-        const x1 = node.x * cosY - node.z * sinY;
-        const z1 = node.x * sinY + node.z * cosY;
-        const y2 = node.y * cosX - z1 * sinX;
-        const z2 = node.y * sinX + z1 * cosX;
-
-        // Real perspective divide. This is what makes near links thicken and
-        // far ones thin, which is the entire depth cue.
-        const perspective = FOCAL / (FOCAL + z2);
-
-        const target = projected[i]!;
-        target.x = cx + x1 * perspective * scale;
-        target.y = cy + y2 * perspective * scale;
-        target.scale = perspective;
-        target.depth = z2;
-      }
-
-      context!.clearRect(0, 0, width, height);
-
-      const inkColor = ink();
-      const sageColor = sage();
-
-      // Links first, far to near.
-      const order = links
-        .map((link, index) => ({
-          index,
-          z: (projected[link[0]]!.depth + projected[link[1]]!.depth) / 2,
-        }))
-        .sort((a, b) => b.z - a.z);
-
-      for (const { index } of order) {
-        const [a, b] = links[index]!;
-        const pa = projected[a]!;
-        const pb = projected[b]!;
-        const nearness = (pa.scale + pb.scale) / 2;
-
-        // Depth fade. Anything behind the origin is barely there.
-        const alpha = Math.max(0, (nearness - 0.62) * 0.5) * intensity;
-        if (alpha < 0.004) continue;
-
-        context!.strokeStyle = `hsl(${inkColor} / ${alpha.toFixed(3)})`;
-        context!.lineWidth = Math.max(0.4, nearness * 0.9);
-        context!.beginPath();
-        context!.moveTo(pa.x, pa.y);
-        context!.lineTo(pb.x, pb.y);
-        context!.stroke();
-      }
-
-      // Then the nodes, so they sit on top of their own links.
-      const nodeOrder = projected
-        .map((p, index) => ({ index, z: p.depth }))
-        .sort((a, b) => b.z - a.z);
-
-      for (const { index } of nodeOrder) {
-        const p = projected[index]!;
-        const alpha = Math.max(0, (p.scale - 0.6) * 0.85) * intensity;
-        if (alpha < 0.01) continue;
-
-        // A few nodes carry the accent colour, so the scene is not monochrome
-        // but is also not a rainbow.
-        const accent = index % 9 === 0;
-        context!.fillStyle = accent
-          ? `hsl(${sageColor} / ${Math.min(1, alpha * 1.5).toFixed(3)})`
-          : `hsl(${inkColor} / ${alpha.toFixed(3)})`;
-
-        context!.beginPath();
-        context!.arc(p.x, p.y, Math.max(0.6, p.scale * (accent ? 2.4 : 1.5)), 0, Math.PI * 2);
-        context!.fill();
-      }
-    }
-
-    // Painted once synchronously rather than waiting on the first animation
-    // frame, so the lattice is on screen at first paint instead of appearing
-    // a frame or two later. draw() schedules the next frame itself, so this
-    // also starts the loop.
-    draw(performance.now());
-
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      visibility.disconnect();
-      window.removeEventListener('pointermove', onPointerMove);
-    };
-  }, [intensity]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden
-      className={className}
-      style={{ display: 'block', width: '100%', height: '100%' }}
-    />
-  );
+  };
 }

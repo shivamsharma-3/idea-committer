@@ -1,3 +1,5 @@
+import type { Scope } from './subscriptions';
+import { estimate } from '../task-display';
 import { env } from '../env';
 import { signPayload } from '../crypto';
 import { stripMarkdown } from '../prose';
@@ -21,27 +23,28 @@ export type EmailContent = {
   text: string;
 };
 
-export function unsubscribeUrl(userId: string, scope: 'checkins' | 'marketing'): string {
-  const token = signPayload({ uid: userId, scope, iat: Date.now() });
+export function unsubscribeUrl(userId: string, scope: Scope): string {
+  const token = signPayload({ uid: userId, scope });
   // Points at the API route, not the page: RFC 8058 one-click unsubscribe
   // POSTs to this URL, and a page cannot handle a POST.
   return `${env.appUrl}/api/unsubscribe?token=${encodeURIComponent(token)}`;
 }
 
 const BODY_STYLE =
-  'margin:0;padding:32px 16px;background:#faf8f5;color:#1c1917;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;';
+  'margin:0;padding:32px 16px;background:#faf8f5;color:#1c1917;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;';
 const CARD_STYLE =
-  'max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e7e2da;border-radius:12px;padding:32px;';
+  'max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e7e2da;border-radius:14px;padding:28px;overflow-wrap:anywhere;';
 const MUTED = 'color:#6b6259;font-size:13px;line-height:1.5;';
 const BUTTON_STYLE =
   'display:inline-block;background:#27453b;color:#faf8f5;text-decoration:none;padding:11px 20px;border-radius:8px;font-size:15px;font-weight:500;';
 
 function layout(inner: string, footer: string): string {
-  return `<!doctype html><html><body style="${BODY_STYLE}">
+  return `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="${BODY_STYLE}">
 <div style="${CARD_STYLE}">
+<div style="font:600 20px Georgia,serif;letter-spacing:-.5px;color:#27453b;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid #e7e2da;">Off Paper</div>
 ${inner}
 </div>
-<div style="max-width:560px;margin:20px auto 0;${MUTED}">
+<div style="max-width:560px;margin:20px auto 0;text-align:center;${MUTED}">
 ${footer}
 </div>
 </body></html>`;
@@ -79,7 +82,9 @@ export function magicLinkEmail(
    * only knew about one of them.
    */
   const config = AUTH_INTENT[intent];
-  const lead = isNew ? config.newLead : 'Here is your sign-in link. It works once and expires in an hour.';
+  const lead = isNew
+    ? config.newLead
+    : 'Here is your sign-in link. It works once and expires in an hour.';
 
   return {
     subject: isNew ? config.newSubject : 'Your sign-in link',
@@ -102,46 +107,33 @@ export function sprintLaunchedEmail(args: {
   dashboardUrl: string;
   userId: string;
 }): EmailContent {
+  const body = `Your sprint is running.\n\n${args.commitment}\n\nYour first scheduled check-in opens ${args.firstCheckinLabel}. You can start as soon as the plan is ready.`;
   return {
     subject: 'Your sprint is running',
     html: layout(
-      `<p style="margin:0 0 16px;">Your sprint is running.</p>
-<p style="margin:0 0 16px;padding:14px 16px;background:#f5f2ec;border-radius:8px;">${escapeHtml(
-        args.commitment,
-      )}</p>
-<p style="margin:0 0 16px;">Your first check-in arrives ${escapeHtml(args.firstCheckinLabel)}. It carries the whole task, so you will know what today asks without opening anything.</p>
-<p style="margin:0 0 8px;"><a href="${args.dashboardUrl}" style="${BUTTON_STYLE}">Open dashboard</a></p>`,
-      `You can stop the check-in emails at any time: <a href="${unsubscribeUrl(
-        args.userId,
-        'checkins',
-      )}">pause this sprint</a>.`,
+      `${paragraphs(body)}<a href="${args.dashboardUrl}" style="${BUTTON_STYLE}">Open dashboard</a>`,
+      `<a href="${env.appUrl}/notifications">Manage email reminders</a>`,
     ),
-    text: `Your sprint is running.\n\n${args.commitment}\n\nYour first check-in arrives ${args.firstCheckinLabel}. It carries the whole task.
-
-${args.dashboardUrl}`,
+    text: `${body}\n\n${args.dashboardUrl}\n\nManage reminders: ${env.appUrl}/notifications`,
   };
 }
 
-// ---------------------------------------------------------------------------
-// Daily check-in
-// ---------------------------------------------------------------------------
+function reminderFooter(userId: string, scope: 'daily' | 'recovery') {
+  const link = unsubscribeUrl(userId, scope);
+  const settings = `${env.appUrl}/notifications`;
+  const label = scope === 'daily' ? 'Stop daily task emails' : 'Stop recovery and review emails';
+  return {
+    html: `<a style="color:#345c50;" href="${settings}">Manage reminders</a> &nbsp; · &nbsp; <a style="color:#345c50;" href="${link}">${label}</a>`,
+    text: `Manage reminders: ${settings}\n${label}: ${link}`,
+  };
+}
 
-/**
- * The daily task email.
- *
- * It carries the whole task, not a nudge to go and read one. For most people
- * on most days this email IS the product: anything that requires opening a tab
- * before you can even know what today asks of you loses exactly the people
- * this is built for.
- *
- * `totalDays` is a parameter because plans run 14-45 days. Hardcoding 30 told
- * a 21-day sprint it was on "day 21 of 30", which reads as failure on the day
- * someone actually finished.
- */
 export function dailyTaskEmail(args: {
   dayNumber: number;
   totalDays: number;
   phaseLabel: string;
+  deadline: string | null;
+  recovery: boolean;
   taskTitle: string;
   taskDescription: string;
   deliverable: string;
@@ -152,70 +144,64 @@ export function dailyTaskEmail(args: {
   userId: string;
 }): EmailContent {
   const counter = `Day ${args.dayNumber} of ${args.totalDays}`;
-  const hours = `${args.estimatedHours} ${args.estimatedHours === 1 ? 'hour' : 'hours'}`;
-  const toolName = args.tool ? escapeHtml(args.tool) : null;
-  const toolLine =
-    toolName === null
-      ? ''
-      : `<p style="${MUTED}margin:0 0 20px;">Suggested tool: ${
-          args.toolUrl ? `<a href="${args.toolUrl}">${toolName}</a>` : toolName
-        }</p>`;
-
+  const footer = reminderFooter(args.userId, args.recovery ? 'recovery' : 'daily');
+  const lead = args.recovery
+    ? 'Start with ten minutes on this task. If something is in the way, use “I’m stuck” on the task page.'
+    : args.dayNumber === args.totalDays
+      ? 'Last task. Submit your proof to finish the day.'
+      : '';
+  const timing = `About ${estimate(args.estimatedHours)}${args.deadline ? ' · Submit by ' + args.deadline : ''}`;
+  const description = stripMarkdown(args.taskDescription);
+  const proof = stripMarkdown(args.deliverable);
+  const tool = args.tool ? escapeHtml(args.tool) : '';
+  const toolUrl =
+    args.toolUrl && /^https?:\/\//i.test(args.toolUrl) ? escapeHtml(args.toolUrl) : null;
   return {
-    subject: `${counter} · ${args.taskTitle}`,
+    subject: args.recovery
+      ? `A small step back into day ${args.dayNumber}`
+      : `${counter} · ${args.taskTitle}`,
     html: layout(
-      `<p style="${MUTED}margin:0 0 20px;">${counter} · ${escapeHtml(args.phaseLabel)}</p>
-<p style="margin:0 0 14px;font-size:19px;line-height:1.4;font-weight:600;">${escapeHtml(
-        args.taskTitle,
-      )}</p>
-${paragraphs(stripMarkdown(args.taskDescription))}
-<p style="margin:0 0 20px;padding:14px 16px;background:#f5f2ec;border-radius:8px;"><strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.07em;color:#6b6259;">Done looks like</strong><br>${escapeHtml(
-        stripMarkdown(args.deliverable),
-      )}</p>
-<p style="${MUTED}margin:0 0 20px;">About ${hours}.</p>
-${toolLine}
-<p style="margin:0;"><a href="${args.webUrl}" style="${BUTTON_STYLE}">Open today&rsquo;s task</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'checkins')}">Pause these emails</a>`,
+      `<p style="${MUTED}margin:0 0 12px;">${counter} · ${escapeHtml(args.phaseLabel)}</p>
+<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">${escapeHtml(args.taskTitle)}</h1>
+<p style="${MUTED}margin:0 0 20px;">${escapeHtml(timing)}</p>
+${lead ? paragraphs(lead) : ''}
+${paragraphs(description)}
+<p style="margin:0 0 20px;padding:14px 16px;background:#f5f2ec;border-radius:8px;"><strong>Done looks like</strong><br>${escapeHtml(proof)}</p>
+${tool ? `<p style="${MUTED}">Suggested tool · ${toolUrl ? `<a href="${toolUrl}">${tool}</a>` : tool}</p>` : ''}
+<a href="${args.webUrl}" style="${BUTTON_STYLE}">Open day ${args.dayNumber}</a>`,
+      footer.html,
     ),
     text: [
       `${counter} · ${args.taskTitle}`,
-      '',
-      args.taskDescription,
-      '',
-      `Done looks like: ${args.deliverable}`,
-      `About ${hours}.`,
-      ...(args.tool ? [`Suggested tool: ${args.tool}`] : []),
-      '',
+      timing,
+      ...(lead ? [lead] : []),
+      description,
+      `Done looks like\n${proof}`,
+      ...(args.tool ? [`Suggested tool · ${args.tool}`] : []),
       args.webUrl,
-    ].join('\n'),
+      footer.text,
+    ].join('\n\n'),
   };
 }
 
-/**
- * Sent when a sprint goes to review after repeated misses. Deliberately not a
- * warning shot: the whole point of the review window is that it closes by
- * turning up, so the mail says how, and says it first.
- */
 export function reviewOpenedEmail(args: {
   missedDays: number;
-  hoursToRespond: number;
+  deadline: string;
   webUrl: string;
   userId: string;
 }): EmailContent {
-  const body = `Your sprint is open for review. ${args.missedDays} days have gone by without proof, and after ${args.hoursToRespond} hours with no reply it closes as incomplete.
+  const footer = reminderFooter(args.userId, 'recovery');
+  const body = `After ${args.missedDays} missed days, your sprint is open for review. Tell us what got in the way so you can adjust the remaining work.
 
-Submitting anything for the open day closes the review. So does telling us what happened: open your sprint and use "I'm stuck", which reaches the same place and does not get lost.
-
-Nothing has been decided yet.`;
-
+The review window ends ${args.deadline}. Your sprint is still running, so another missed day can end it sooner.`;
   return {
-    subject: 'Your sprint is open for review',
+    subject: 'Review your sprint and adjust the plan',
     html: layout(
       `${paragraphs(body)}
-<p style="margin:24px 0 0;"><a href="${args.webUrl}" style="${BUTTON_STYLE}">Open my sprint</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'checkins')}">Pause these emails</a>`,
+<a href="${args.webUrl}" style="${BUTTON_STYLE}">Review my plan</a>`,
+      footer.html,
     ),
-    text: `${body}\n\n${args.webUrl}`,
+    text: `${body}\n\n${args.webUrl}\n\n${footer.text}`,
   };
 }
 
@@ -242,8 +228,8 @@ export function quitConfirmedEmail(args: {
     : `<p style="margin:0 0 24px;">This one cannot be undone.</p>`;
 
   const wallLine = args.onWall
-    ? 'Your sprint was public, so it is now on the wall. You can ask us to anonymise that entry at any time.'
-    : 'Your sprint was private, so nothing has been published anywhere.';
+    ? 'Your sprint is on the Wall. You can remove your entry from Accountability on the dashboard.'
+    : 'There is no published Wall entry right now. Review your visibility from the dashboard.';
 
   /*
    * Said plainly either way. The lockout is the main thing quitting costs and
@@ -264,7 +250,7 @@ export function quitConfirmedEmail(args: {
 ${undoBlock}
 <p style="margin:0 0 12px;">${lockoutLine}</p>
 <p style="${MUTED}margin:0;">${wallLine}</p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'marketing')}">Unsubscribe</a>`,
+      `<a href="${env.appUrl}/notifications">Manage reminders</a>`,
     ),
     text: [
       `Your sprint ended on day ${args.dayNumber} of ${args.totalDays}.`,
@@ -289,16 +275,14 @@ export function sprintFailedEmail(args: {
 }): EmailContent {
   const body = `Your sprint has closed. You finished ${args.completed} of ${args.total} days.
 
-That is ${args.completed} days of work that exists and did not before. It is yours whatever the status column says.
-
-You can start a new sprint whenever you want.`;
+Your summary keeps the work you submitted. Look for one step you could make smaller next time.`;
 
   return {
     subject: 'Your sprint has closed',
     html: layout(
       `${paragraphs(body)}
 <p style="margin:24px 0 0;"><a href="${args.webUrl}" style="${BUTTON_STYLE}">See what you did</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'marketing')}">Unsubscribe</a>`,
+      `<a href="${env.appUrl}/notifications">Manage reminders</a>`,
     ),
     text: `${body}\n\n${args.webUrl}`,
   };
@@ -324,14 +308,14 @@ This is what you committed to on day one:
 
 ${args.commitment}
 
-The summary has every day, every piece of proof you submitted, and a report you can download.`;
+Open your summary to review your proof and decide what to try next.`;
 
   return {
     subject: 'You finished your sprint',
     html: layout(
       `${paragraphs(body)}
 <p style="margin:24px 0 0;"><a href="${args.webUrl}" style="${BUTTON_STYLE}">Open my summary</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'marketing')}">Unsubscribe</a>`,
+      `<a href="${env.appUrl}/notifications">Manage reminders</a>`,
     ),
     text: `${body}\n\n${args.webUrl}`,
   };
@@ -349,80 +333,9 @@ export function coachReplyEmail(args: {
     html: layout(
       `${paragraphs(args.coachResponse)}
 <p style="${MUTED}margin:24px 0 0;"><a href="${args.webUrl}">See your sprint</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'checkins')}">Pause these emails</a>`,
+      `<a href="${env.appUrl}/notifications">Manage reminders</a>`,
     ),
     text: `${args.coachResponse}\n\n${args.webUrl}`,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Missed check-in sequence (PART 1). Warm, no shame, no countdown.
-// ---------------------------------------------------------------------------
-
-export type MissedStage = 'day2' | 'day3' | 'day5' | 'day7' | 'dormant';
-
-const MISSED_COPY: Record<MissedStage, { subject: string; body: string }> = {
-  day2: {
-    subject: 'We missed you today',
-    body: 'Hey, we missed you today. No judgment. Just checking in.\n\nYour sprint is exactly where you left it.',
-  },
-  day3: {
-    subject: 'Checking in',
-    body: 'It has been a few days. Want to talk about what is going on?\n\nOpen your sprint and use "I\'m stuck". Say as much or as little as you like, it goes to your coach and it does not cost you the day.',
-  },
-  day5: {
-    subject: 'Still here',
-    body: 'We are here whenever you are ready. Your sprint is still active.',
-  },
-  day7: {
-    subject: 'Your sprint is paused, not failed',
-    body: 'Your sprint is paused, not failed. Reply to restart whenever you want.\n\nNothing expires and nothing is lost.',
-  },
-  dormant: {
-    subject: 'Your sprint is resting',
-    body: 'Your sprint has gone quiet, so we have set it to dormant. That is a state, not a verdict.\n\nReply to any of our emails and it picks up from where it was.',
-  },
-};
-
-export function missedCheckinEmail(args: {
-  stage: MissedStage;
-  webUrl: string;
-  userId: string;
-}): EmailContent {
-  const copy = MISSED_COPY[args.stage];
-  return {
-    subject: copy.subject,
-    html: layout(
-      `${paragraphs(copy.body)}
-<p style="margin:24px 0 0;"><a href="${args.webUrl}" style="${BUTTON_STYLE}">Open your sprint</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'checkins')}">Pause these emails</a>`,
-    ),
-    text: `${copy.body}\n\n${args.webUrl}`,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Day 30
-// ---------------------------------------------------------------------------
-
-export function finalCheckinEmail(args: {
-  commitment: string;
-  totalDays: number;
-  webUrl: string;
-  userId: string;
-}): EmailContent {
-  return {
-    subject: `Day ${args.totalDays} of ${args.totalDays}`,
-    html: layout(
-      `<p style="${MUTED}margin:0 0 20px;">Day ${args.totalDays} of ${args.totalDays}</p>
-<p style="margin:0 0 20px;">This is the final check-in. Four questions, and they take about five minutes.</p>
-<p style="margin:0 0 20px;padding:14px 16px;background:#f5f2ec;border-radius:8px;${MUTED}">${escapeHtml(
-        args.commitment,
-      )}</p>
-<p style="margin:0;"><a href="${args.webUrl}" style="${BUTTON_STYLE}">Finish my sprint</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'checkins')}">Pause these emails</a>`,
-    ),
-    text: `Day ${args.totalDays} of ${args.totalDays}.\n\nThis is the final check-in. Four questions.\n\n${args.commitment}\n\n${args.webUrl}`,
   };
 }
 
@@ -432,7 +345,7 @@ export function summaryReadyEmail(args: { summaryUrl: string; userId: string }):
     html: layout(
       `<p style="margin:0 0 16px;">Your sprint is complete. The summary has your check-in history, what you wrote, and a report you can download.</p>
 <p style="margin:0;"><a href="${args.summaryUrl}" style="${BUTTON_STYLE}">View summary</a></p>`,
-      `<a href="${unsubscribeUrl(args.userId, 'marketing')}">Unsubscribe</a>`,
+      `<a href="${env.appUrl}/notifications">Manage reminders</a>`,
     ),
     text: `Your sprint is complete.\n\n${args.summaryUrl}`,
   };
@@ -472,7 +385,7 @@ Incident: ${escapeHtml(args.incidentId ?? 'not recorded')}<br>
 Categories: ${escapeHtml(args.categories.join(', ') || 'heuristic match')}</p>
 <p style="margin:0 0 12px;">The crisis response has already been sent and the sprint is paused. A human follow-up is due within 24 hours.</p>
 <p style="margin:0;"><a href="${url}">Open the safety queue</a></p>`,
-      'Automated alert from Idea Committer.',
+      'Automated alert from Off Paper.',
     ),
     text: `A check-in triggered the self-harm protocol.\nUser: ${args.userId}\nSprint: ${
       args.sprintId ?? 'n/a'
@@ -506,24 +419,19 @@ ${paragraphs(args.reason)}
  */
 export function partnerInviteEmail(args: {
   sprinterName: string;
-  commitment: string;
   totalDays: number;
   viewUrl: string;
 }): EmailContent {
-  const lead = `${args.sprinterName} has started a ${args.totalDays}-day sprint and asked you to watch it.`;
-
+  const lead = `${args.sprinterName} invited you to follow their ${args.totalDays}-day sprint.`;
+  const note =
+    'This private link shows progress counts and sprint status. Keep it to yourself. You can decline from the page.';
   return {
-    subject: `${args.sprinterName} asked you to hold them to something`,
+    subject: 'A sprint invitation from ' + args.sprinterName,
     html: layout(
-      `<p style="margin:0 0 16px;">${escapeHtml(lead)}</p>
-<p style="margin:0 0 16px;padding:14px 16px;background:#f5f2ec;border-radius:8px;">${escapeHtml(
-        args.commitment,
-      )}</p>
-<p style="margin:0 0 16px;">Your link shows which day they are on, how much is done, and how many days they missed. You will not see the plan, their proof, or anything they write.</p>
-<p style="margin:0 0 8px;"><a href="${args.viewUrl}" style="${BUTTON_STYLE}">See how it is going</a></p>`,
-      'You will not be emailed again unless they finish or stop. There is nothing to sign up for, and you cannot be contacted through us.',
+      `<p>${escapeHtml(lead)}</p><p>${note}</p><p><a href="${args.viewUrl}" style="${BUTTON_STYLE}">View invitation</a></p>`,
+      'You do not need an account.',
     ),
-    text: `${lead}\n\n${args.commitment}\n\nYour link shows which day they are on, how much is done, and how many days they missed. You will not see the plan or their proof.\n\n${args.viewUrl}`,
+    text: lead + '\n\n' + note + '\n\n' + args.viewUrl,
   };
 }
 

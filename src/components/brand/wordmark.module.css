@@ -1,0 +1,154 @@
+.logo[data-phase='idle'] [mask] {
+  mask: none;
+}
+
+@media print, (prefers-reduced-motion: reduce) {
+  .logo [mask] {
+    mask: none;
+  }
+}
+
+.glint {
+  opacity: 0;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .logo[data-phase='intro'] :is(.oval, .first, .second) {
+    stroke-dasharray: 1 1;
+    animation: draw 460ms cubic-bezier(0.33, 0.05, 0.27, 1) backwards;
+  }
+
+  .logo[data-phase='intro'] .first {
+    animation-delay: 185ms;
+    animation-duration: 355ms;
+  }
+
+  .logo[data-phase='intro'] .second {
+    animation-delay: 295ms;
+    animation-duration: 365ms;
+  }
+
+  .logo[data-phase='intro'] .paper path {
+    animation: settle 420ms cubic-bezier(0.2, 0.72, 0.22, 1) backwards;
+    animation-delay: calc(305ms + var(--offset, 0ms));
+  }
+
+  .paper path:nth-child(2) {
+    --offset: 45ms;
+  }
+  .paper path:nth-child(3) {
+    --offset: 90ms;
+  }
+  .paper path:nth-child(4) {
+    --offset: 135ms;
+  }
+  .paper path:nth-child(5) {
+    --offset: 180ms;
+  }
+
+  /* Keep the highlight just behind the pen, on the same clock as the mask. */
+  .logo {
+    --signature: 670ms cubic-bezier(0.38, 0.03, 0.26, 1) 540ms;
+  }
+
+  .logo:not([data-phase='idle']) .link {
+    stroke-dasharray: 1 1;
+    stroke-linecap: round;
+    animation: sign var(--signature) backwards;
+  }
+
+  .logo:not([data-phase='idle']) .glint {
+    animation: catch-light var(--signature);
+  }
+
+  /* Only the clipped reflection moves. Leave 6.3 seconds of stillness between passes. */
+  .logo[data-phase='idle']:not([data-offscreen]) .glint {
+    animation: sheen 7.5s linear 4.5s infinite;
+  }
+
+  /* Fade the finished crossbar before re-inking it. The letters stay still. */
+  .logo[data-phase='replay'] {
+    --signature: 670ms cubic-bezier(0.38, 0.03, 0.26, 1) 150ms;
+  }
+
+  .logo[data-phase='replay'] .link {
+    animation:
+      fade 150ms ease-in,
+      sign var(--signature);
+  }
+}
+
+@keyframes sheen {
+  0% {
+    transform: translateX(-65px);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.35, 0.12, 0.48, 0.96);
+  }
+  4% {
+    opacity: 0.9;
+  }
+  12% {
+    opacity: 0.78;
+  }
+  16%,
+  100% {
+    transform: translateX(215px);
+    opacity: 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes sign {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes catch-light {
+  from {
+    transform: translateX(-45px);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 0.52;
+  }
+  to {
+    transform: translateX(245px);
+    opacity: 0;
+  }
+}

@@ -7,8 +7,9 @@ import { getCurrentUser } from '@/lib/auth';
 import { PHASE_LABEL, PHASE_PURPOSE, phaseForIndex } from '@/lib/phases';
 import { COST_LABEL, DIFFICULTY_LABEL, TTFD_LABEL, CATEGORY_LABEL } from '@/lib/ideas';
 import { cn } from '@/lib/utils';
+import { estimate, taskLabel } from '@/lib/task-display';
 import { stripMarkdown } from '@/lib/prose';
-import { readDraft } from '@/lib/sprint';
+import { readDraft, taskDeadline } from '@/lib/sprint';
 import { PlanProgress } from '@/components/plan-progress';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,7 +18,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Cpu,
   ExternalLink,
   FileCheck2,
   Flag,
@@ -25,7 +25,6 @@ import {
   Layers,
   Lock,
   Sparkles,
-  Target,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +36,14 @@ export const metadata: Metadata = {
 
 const PHASE_CONFIG: Record<
   Phase,
-  { label: string; icon: typeof Sparkles; badge: string; border: string; bg: string; subtitle: string }
+  {
+    label: string;
+    icon: typeof Sparkles;
+    badge: string;
+    border: string;
+    bg: string;
+    subtitle: string;
+  }
 > = {
   HONEYMOON: {
     label: 'Honeymoon',
@@ -114,6 +120,7 @@ export default async function PlanPage() {
       taskTitle: true,
       deliverable: true,
       estimatedHours: true,
+      dueAt: true,
       status: true,
       dependsOn: true,
     },
@@ -158,9 +165,21 @@ export default async function PlanPage() {
   });
 
   const written = tasks.length;
-  const complete = written >= total;
+  const complete = written >= total && sprint.currentDay > 0;
+  const current =
+    complete && sprint.status === SprintStatus.ACTIVE
+      ? tasks.find((task) => ['UNLOCKED', 'IN_PROGRESS', 'DISPUTED'].includes(task.status))
+      : null;
+  const lastTask = tasks.at(-1);
+  const finish =
+    complete && lastTask && sprint.status === SprintStatus.ACTIVE
+      ? taskDeadline(sprint, lastTask)
+      : null;
   const totalHours = tasks.reduce((sum, task) => sum + task.estimatedHours, 0);
   const idea = sprint.idea;
+  const project = idea?.name || sprint.ideaText || sprint.commitment;
+  const shortTitle = project.length <= 96;
+  const heading = shortTitle ? project : 'Your sprint plan';
 
   const groups: Array<{ phase: Phase; days: PlanDay[] }> = [];
   for (const day of days) {
@@ -193,10 +212,10 @@ export default async function PlanPage() {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-mono font-medium text-primary">
               <Sparkles className="size-3.5" />
-              Complete Sprint Plan
+              Sprint plan
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-3 py-1 text-xs font-mono text-muted-foreground">
-              {sprint.totalDuration} Days Total
+              {sprint.totalDuration} days
             </span>
           </div>
 
@@ -208,16 +227,30 @@ export default async function PlanPage() {
           </Button>
         </div>
 
-        <h1 className="mt-4 text-[clamp(2rem,4.5vw,3rem)] font-serif font-normal tracking-tight text-foreground leading-[1.15]">
-          {idea?.name ?? sprint.ideaText ?? 'Your sprint'}
+        <h1 className="mt-4 break-words text-[clamp(2rem,4.5vw,3rem)] font-serif font-normal tracking-tight text-foreground leading-[1.15]">
+          {heading}
         </h1>
 
-        {idea?.description && (
-          <p className="mt-3 text-[1.0625rem] leading-relaxed text-muted-foreground max-w-3xl">
-            {idea.description}
-          </p>
+        {(idea?.description || !shortTitle || sprint.commitment !== project) && (
+          <details className="mt-3 max-w-3xl text-sm">
+            <summary className="cursor-pointer py-2 font-medium text-primary">
+              Your commitment
+            </summary>
+            <p className="break-words leading-relaxed text-muted-foreground">
+              {sprint.ideaText || sprint.commitment}
+            </p>
+          </details>
         )}
-
+        {current && (
+          <div className="mt-5">
+            <Button asChild className="w-full gap-2 sm:w-auto" size="lg">
+              <Link href={`/sprint/day/${current.dayNumber}`}>
+                Open today’s task
+                <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          </div>
+        )}
         {!complete && (
           <div className="mt-6 max-w-2xl">
             <PlanProgress done={written} total={total} />
@@ -229,33 +262,19 @@ export default async function PlanPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-10 xl:gap-12 items-start">
         {/* ================= LEFT MAIN COLUMN ================= */}
         <div className="lg:col-span-7 xl:col-span-8 space-y-10 min-w-0">
-          {/* ---- What counts as finished --------------------------------- */}
-          <div className="rounded-2xl border border-primary/25 bg-primary/[0.03] p-6 sm:p-7 shadow-sm relative overflow-hidden">
-            <div className="flex items-center gap-2 text-primary font-mono text-xs uppercase tracking-wider font-semibold">
-              <Target className="size-4" />
-              What counts as finished
-            </div>
-            <p className="mt-3 text-lg sm:text-xl font-serif text-foreground leading-relaxed">
-              {sprint.commitment}
-            </p>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Defined when the sprint started. Settled only when verified by tangible deliverable proof.
-            </p>
-          </div>
-
           {/* ---- Every day, start to finish --------------------------------- */}
           <section className="rounded-2xl border border-border/70 bg-card p-6 sm:p-7 shadow-sm">
             <div className="flex items-center gap-2 text-muted-foreground font-mono text-xs uppercase tracking-wider">
               <Calendar className="size-3.5 text-primary" />
-              Daily Execution Sequence
+              Schedule
             </div>
             <h2 className="mt-2 text-2xl font-serif font-normal tracking-tight text-foreground">
-              Every day, start to finish.
+              Your daily tasks
             </h2>
             <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
               {complete
-                ? 'Nothing here is hidden from you. Days unlock one at a time so you cannot work ahead and burn out, but you can always inspect exactly what is coming.'
-                : 'Every day already has its title and its place in the sprint. The ones still being written are filling in as you read, and they appear here the moment they land.'}
+                ? 'Tasks open one at a time at your scheduled check-in.'
+                : 'Your outline is ready. Instructions appear as each task is written.'}
             </p>
 
             <div className="mt-8 space-y-8">
@@ -284,7 +303,7 @@ export default async function PlanPage() {
                         )}
                       </div>
                       <span className="font-mono text-xs text-muted-foreground">
-                        DAYS {first}–{last} · {group.days.length} days
+                        {first === last ? `Day ${first}` : `Days ${first}–${last}`}
                       </span>
                     </div>
 
@@ -292,9 +311,7 @@ export default async function PlanPage() {
                       {group.days.map((day) => {
                         const task = day.task;
                         const reachable = task !== null && task.status !== TaskStatus.LOCKED;
-                        const done =
-                          task?.status === TaskStatus.COMPLETED ||
-                          task?.status === TaskStatus.OVERRIDDEN;
+                        const done = task?.status === TaskStatus.COMPLETED;
 
                         const row = (
                           <div className="flex items-baseline gap-3.5 py-3.5 px-2 rounded-lg transition-colors">
@@ -308,7 +325,7 @@ export default async function PlanPage() {
                               {String(day.dayNumber).padStart(2, '0')}
                             </span>
 
-                            <span className="min-w-0 flex-1">
+                            <span className="min-w-0 flex-1 break-words">
                               <span
                                 className={cn(
                                   'block text-[0.9375rem] font-medium leading-snug',
@@ -320,12 +337,23 @@ export default async function PlanPage() {
                                 {stripMarkdown(day.title)}
                               </span>
 
+                              {task && (
+                                <span className="mt-1 block text-xs font-medium text-primary">
+                                  {sprint.status === SprintStatus.PAUSED &&
+                                  ['IN_PROGRESS', 'DISPUTED', 'UNLOCKED'].includes(task.status)
+                                    ? 'Paused'
+                                    : taskLabel[task.status]}
+                                </span>
+                              )}
                               {task ? (
                                 <span className="mt-1 block text-[0.8125rem] text-muted-foreground leading-relaxed">
                                   {stripMarkdown(task.deliverable)}
                                   {task.dependsOn.length > 0 && (
-                                    <span className="ml-2 inline-block whitespace-nowrap font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground/80 bg-muted/60 px-1.5 py-0.5 rounded">
-                                      needs {task.dependsOn.map((d) => String(d).padStart(2, '0')).join(', ')}
+                                    <span className="ml-2 inline-block whitespace-nowrap font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
+                                      needs{' '}
+                                      {task.dependsOn
+                                        .map((d) => String(d).padStart(2, '0'))
+                                        .join(', ')}
                                     </span>
                                   )}
                                 </span>
@@ -340,14 +368,12 @@ export default async function PlanPage() {
                             </span>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              {done && (
-                                <CheckCircle2 className="size-3.5 text-primary shrink-0" />
-                              )}
+                              {done && <CheckCircle2 className="size-3.5 text-primary shrink-0" />}
                               <span className="font-mono text-xs text-muted-foreground">
-                                {task ? `${task.estimatedHours}h` : '-'}
+                                {task ? estimate(task.estimatedHours) : '-'}
                               </span>
                               {reachable && (
-                                <ArrowRight className="size-3 text-muted-foreground/60 shrink-0" />
+                                <ArrowRight className="size-3 text-muted-foreground shrink-0" />
                               )}
                             </div>
                           </div>
@@ -408,10 +434,14 @@ export default async function PlanPage() {
 
               {idea.attemptCount > 0 && (
                 <p className="mt-3 text-[0.9375rem] text-muted-foreground">
-                  <span className="tabular-nums font-semibold text-foreground">{idea.attemptCount}</span>{' '}
+                  <span className="tabular-nums font-semibold text-foreground">
+                    {idea.attemptCount}
+                  </span>{' '}
                   {idea.attemptCount === 1 ? 'person has' : 'people have'} started this.{' '}
-                  <span className="tabular-nums font-semibold text-foreground">{idea.quitCount}</span> stopped
-                  before the end.
+                  <span className="tabular-nums font-semibold text-foreground">
+                    {idea.quitCount}
+                  </span>{' '}
+                  stopped before the end.
                 </p>
               )}
 
@@ -438,13 +468,13 @@ export default async function PlanPage() {
 
         {/* ================= RIGHT STICKY SIDEBAR ================= */}
         <aside className="lg:col-span-5 xl:col-span-4 space-y-6 lg:sticky lg:top-20">
-          {/* Card 1: Sprint Blueprint Specifications */}
+          {/* Card 1: At a glance Specifications */}
           <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm">
             <div className="flex items-center justify-between gap-2 pb-4 border-b border-border/70">
               <div className="flex items-center gap-2">
                 <FileCheck2 className="size-4 text-primary" />
                 <h2 className="font-mono text-xs uppercase tracking-wider font-semibold text-foreground">
-                  Sprint Blueprint
+                  At a glance
                 </h2>
               </div>
               <span className="font-mono text-xs text-muted-foreground">
@@ -452,38 +482,35 @@ export default async function PlanPage() {
               </span>
             </div>
 
-            <div className="mt-5">
-              <Button asChild className="w-full gap-2 font-mono text-xs font-semibold shadow-sm" size="lg">
-                <Link href="/dashboard">
-                  Back to Today&apos;s Task
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-            </div>
-
             {/* Spec facts grid */}
             <div className="mt-6 grid grid-cols-2 gap-2.5 text-left">
-              <SpecItem
-                icon={Calendar}
-                label="Duration"
-                value={`${sprint.totalDuration} days`}
-              />
+              <SpecItem icon={Calendar} label="Duration" value={`${sprint.totalDuration} days`} />
               <SpecItem
                 icon={Clock}
-                label="Pace"
-                value={PACE_LABEL[sprint.plan.pace] ?? sprint.plan.pace}
+                label={sprint.dailyMinutes ? 'Daily budget' : 'Pace'}
+                value={
+                  sprint.dailyMinutes
+                    ? `${sprint.dailyMinutes} min`
+                    : (PACE_LABEL[sprint.plan.pace] ?? sprint.plan.pace)
+                }
               />
               <SpecItem
                 icon={Clock}
                 label="Total Effort"
-                value={complete ? `~${Math.round(totalHours)}h` : `~${Math.round(totalHours)}h so far`}
+                value={
+                  complete ? `~${Math.round(totalHours)}h` : `~${Math.round(totalHours)}h so far`
+                }
               />
               <SpecItem
                 icon={Calendar}
                 label="Target Finish"
                 value={
-                  sprint.endDate
-                    ? sprint.endDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+                  finish
+                    ? finish.toLocaleDateString('en-US', {
+                        day: 'numeric',
+                        month: 'short',
+                        timeZone: sprint.timezone,
+                      })
                     : '-'
                 }
               />
@@ -533,7 +560,7 @@ export default async function PlanPage() {
                       key={phase}
                       style={{ width: `${widthPercent}%` }}
                       className={cn('h-full', colorClass)}
-                      title={`${PHASE_LABEL[phase]}: ${count} days`}
+                      title={`${PHASE_LABEL[phase]} · ${count} ${count === 1 ? 'day' : 'days'}`}
                     />
                   );
                 })}
@@ -553,34 +580,10 @@ export default async function PlanPage() {
                     )}
                   >
                     <span>{PHASE_LABEL[phase]}</span>
-                    <span>{first}-{last}</span>
+                    <span>{first === last ? first : `${first}–${last}`}</span>
                   </a>
                 ))}
               </div>
-            </div>
-          </div>
-
-          {/* Card 2: The Commitment Architect */}
-          <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm">
-            <div className="flex items-center gap-2 text-foreground font-mono text-xs uppercase tracking-wider font-semibold pb-3 border-b border-border/70">
-              <Cpu className="size-4 text-primary" />
-              The Commitment Architect
-            </div>
-
-            <div className="mt-4 space-y-3 text-[0.875rem] leading-relaxed text-muted-foreground">
-              <p>
-                Given your idea, your deadline, and the daily time you committed to, the architect
-                works out what the finished thing actually is, what must exist before what, and where
-                each day&apos;s work stops.
-              </p>
-              <p>
-                For every day it writes what done looks like and what proof would settle it — which
-                is why days are verified by proof rather than vague opinion.
-              </p>
-              <p className="pt-2 border-t border-border/60 text-xs font-mono text-foreground/80">
-                It does not abandon the plan. If you stall, it analyzes what happened, measures real
-                hours spent, and dynamically rebuilds the days that remain.
-              </p>
             </div>
           </div>
         </aside>
@@ -609,7 +612,9 @@ function SpecItem({
     <div className="rounded-xl border border-border/60 bg-muted/25 p-3">
       <div className="flex items-center gap-1.5 text-muted-foreground">
         {Icon && <Icon className="size-3 opacity-70" />}
-        <span className="font-mono text-[0.6875rem] uppercase tracking-wider truncate">{label}</span>
+        <span className="font-mono text-[0.6875rem] uppercase tracking-wider truncate">
+          {label}
+        </span>
       </div>
       <p className="mt-1 text-[0.875rem] font-medium text-foreground truncate" title={value}>
         {value}
@@ -617,4 +622,3 @@ function SpecItem({
     </div>
   );
 }
-

@@ -1,19 +1,35 @@
 'use client';
 
 import * as React from 'react';
-import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { getSessionId } from '@/lib/session-id';
-import { AUTH_INTENT, type AuthIntent } from '@/lib/auth-intent';
+import type { AuthIntent } from '@/lib/auth-intent';
 
-export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string; intent?: AuthIntent }) {
+export function RegisterForm({
+  scoreId,
+  returnPath,
+  intent = 'sprint',
+}: {
+  scoreId?: string;
+  returnPath?: string;
+  intent?: AuthIntent;
+}) {
   const [email, setEmail] = React.useState('');
   const [consent, setConsent] = React.useState(false);
   const [status, setStatus] = React.useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [error, setError] = React.useState<string | null>(null);
+
+  const confirmation = React.useRef<HTMLHeadingElement>(null);
+  const emailField = React.useRef<HTMLInputElement>(null);
+  const previous = React.useRef(status);
+  React.useEffect(() => {
+    if (status === 'sent') confirmation.current?.focus();
+    if (status === 'idle' && previous.current === 'sent') emailField.current?.focus();
+    previous.current = status;
+  }, [status]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -31,6 +47,7 @@ export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string;
           consentToCheckins: true,
           sessionId: getSessionId(),
           scoreId,
+          returnPath,
           intent,
         }),
       });
@@ -50,15 +67,20 @@ export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string;
 
   if (status === 'sent') {
     return (
-      <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-        <h2 className="display text-[1.5rem]">Check your email</h2>
+      <div role="status" className="motion-safe:animate-fade-up">
+        <h2 ref={confirmation} tabIndex={-1} className="display text-[1.5rem]">
+          Check your email
+        </h2>
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
-          We sent a link to <span className="text-foreground">{email.trim()}</span>. It works once
-          and expires in an hour.
+          We sent a link to <span className="break-all text-foreground">{email.trim()}</span>. It
+          works once and expires in an hour.
         </p>
         <p className="mt-4 text-[0.875rem] leading-relaxed text-muted-foreground">
-          Nothing has been created yet. Opening the link is what starts your account, and there is
-          no password to set.
+          {intent === 'returning'
+            ? 'Open the link to continue.'
+            : intent === 'sprint'
+              ? 'Open the link to review your sprint settings.'
+              : 'Open the link to continue to your product questions.'}
         </p>
         <button
           type="button"
@@ -67,7 +89,7 @@ export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string;
         >
           Use a different address
         </button>
-      </motion.div>
+      </div>
     );
   }
 
@@ -75,9 +97,10 @@ export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string;
     <form onSubmit={submit} className="space-y-5">
       <div>
         <Label htmlFor="email" className="mb-2 block">
-          {AUTH_INTENT[intent].fieldLabel}
+          Email address
         </Label>
         <Input
+          ref={emailField}
           id="email"
           type="email"
           inputMode="email"
@@ -93,6 +116,7 @@ export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string;
       <div className="flex items-start gap-3">
         <Checkbox
           id="consent"
+          required
           checked={consent}
           onCheckedChange={(value) => setConsent(value === true)}
           className="mt-0.5"
@@ -101,13 +125,20 @@ export function RegisterForm({ scoreId, intent = 'sprint' }: { scoreId?: string;
           htmlFor="consent"
           className="text-[0.875rem] font-normal leading-relaxed text-muted-foreground"
         >
-          {intent === 'sprint'
-            ? 'I agree to receive daily check-in reminders. One email a day at a time I choose, and I can stop them from any of them.'
-            : 'I agree to receive emails about this. You can stop them from any of them.'}
+          {intent === 'returning'
+            ? 'Email me a one-time sign-in link.'
+            : intent === 'sprint'
+              ? 'I agree to receive daily task and recovery emails. I can unsubscribe at any time.'
+              : 'I agree to receive emails about my plan for finding users. I can unsubscribe at any time.'}
         </Label>
       </div>
 
-      <Button type="submit" size="lg" disabled={!email.trim() || !consent || status === 'sending'}>
+      <Button
+        type="submit"
+        className="w-full"
+        size="lg"
+        disabled={!email.trim() || !consent || status === 'sending'}
+      >
         {status === 'sending' ? 'Sending…' : 'Send my link'}
       </Button>
 

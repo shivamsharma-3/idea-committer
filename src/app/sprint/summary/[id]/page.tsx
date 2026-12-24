@@ -1,3 +1,4 @@
+import { closedByQuit } from '@/lib/accountability';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -39,7 +40,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
 
   const user = await getCurrentUser();
-  if (!user) redirect('/register');
+  if (!user) redirect(`/register?intent=returning&to=/sprint/summary/${encodeURIComponent(id)}`);
 
   const sprint = await prisma.sprint.findFirst({
     where: { id, userId: user.id },
@@ -54,7 +55,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
 
   const completed = tasks.filter((t) => t.status === TaskStatus.COMPLETED);
   const skipped = tasks.filter((t) => t.status === TaskStatus.OVERRIDDEN);
-  const missed = tasks.filter((t) => t.status === TaskStatus.MISSED);
+  const missed = tasks.filter((t) => t.status === TaskStatus.MISSED && !closedByQuit(t, sprint));
   const hours = completed.reduce((sum, t) => sum + t.estimatedHours, 0);
 
   // The artefacts: everything they pointed at as proof that still resolves as
@@ -68,6 +69,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
     }))
     .filter((a) => isHttpUrl(a.url));
 
+  const ended = sprint.completedAt ?? sprint.quitAt;
   const outcome = OUTCOME[sprint.status] ?? OUTCOME.default;
   const live = sprint.status === SprintStatus.ACTIVE || sprint.status === SprintStatus.PAUSED;
 
@@ -79,10 +81,16 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
         {outcome.body(completed.length, tasks.length)}
       </p>
 
+      {sprint.status === SprintStatus.COMPLETED && (
+        <Button className="mt-5" asChild>
+          <Link href="/get-users">Find users</Link>
+        </Button>
+      )}
+
       {/* ---- What you committed to -------------------------------------- */}
       <div className="mt-8 border-l-2 border-primary bg-muted/40 p-4">
         <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
-          What you committed to on day one
+          Your commitment
         </p>
         <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{sprint.commitment}</p>
       </div>
@@ -90,26 +98,31 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
       {/* ---- The numbers, all of them ------------------------------------ */}
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
         <Stat label="Days proved" value={completed.length} tone="good" />
-        <Stat label="Days missed" value={missed.length} tone={missed.length > 0 ? 'bad' : 'plain'} />
+        <Stat
+          label="Days missed"
+          value={missed.length}
+          tone={missed.length > 0 ? 'bad' : 'plain'}
+        />
         <Stat label="Days skipped" value={skipped.length} />
-        <Stat label="Hours of work" value={Math.round(hours)} />
+        <Stat label="Estimated hours" value={Number(hours.toFixed(2))} />
       </dl>
 
-      {sprint.startDate && (
-        <p className="stat mt-5 text-[0.75rem] text-muted-foreground">
-          {sprint.startDate.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}
-          {' · '}
-          {(sprint.completedAt ?? sprint.quitAt ?? sprint.endDate ?? new Date()).toLocaleDateString(
-            undefined,
-            { day: 'numeric', month: 'long', year: 'numeric' },
-          )}
+      {ended && (
+        <p className="stat mt-5 text-[0.8125rem] text-muted-foreground">
+          {sprint.status === SprintStatus.COMPLETED ? 'Completed' : 'Ended'}{' '}
+          {ended.toLocaleDateString('en-US', {
+            timeZone: sprint.timezone,
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
         </p>
       )}
 
       {/* ---- What exists now --------------------------------------------- */}
-      <section className="mt-12">
-        <h2 className="display text-[1.375rem]">What exists now that did not before.</h2>
-        {artefacts.length > 0 ? (
+      {artefacts.length > 0 && (
+        <section className="mt-10">
+          <h2 className="display text-[1.375rem]">Links you submitted</h2>
           <ul className="mt-5 divide-y border-y">
             {artefacts.map((artefact) => (
               <li key={artefact.day} className="flex items-baseline gap-4 py-3">
@@ -117,7 +130,9 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
                   {String(artefact.day).padStart(2, '0')}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[0.9375rem] leading-snug">{stripMarkdown(artefact.title)}</span>
+                  <span className="block text-[0.9375rem] leading-snug">
+                    {stripMarkdown(artefact.title)}
+                  </span>
                   <a
                     href={artefact.url}
                     target="_blank"
@@ -130,24 +145,19 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="mt-3 max-w-[52ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Nothing you proved was a link, so there is no list to build here. The written proof
-            for each day is below.
-          </p>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* ---- Day by day --------------------------------------------------- */}
       <section className="mt-12">
-        <h2 className="display text-[1.375rem]">Day by day.</h2>
+        <h2 className="display text-[1.375rem]">Daily record</h2>
         <p className="mt-3 max-w-[52ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Every day, as it actually went. Nothing is hidden and nothing is rounded up.
+          Expand a day to see your proof and feedback.
         </p>
 
         <ol className="mt-6 divide-y border-y">
           {tasks.map((task) => {
-            const state = STATE[task.status];
+            const state = closedByQuit(task, sprint) ? STATE.LOCKED : STATE[task.status];
             const proof = (task.proofStorageUrl ?? task.proofContent ?? '').trim();
 
             return (
@@ -164,27 +174,34 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
                       </span>
                     </div>
 
-                    {proof && (
-                      <p className="mt-1.5 break-words text-[0.8125rem] leading-relaxed text-muted-foreground">
-                        {isHttpUrl(proof) ? (
-                          <a
-                            href={proof}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            className="underline underline-offset-4 hover:text-foreground"
-                          >
-                            {proof}
-                          </a>
-                        ) : (
-                          truncate(proof, 320)
+                    {(proof || task.proofReviewNote) && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer py-1 text-sm font-medium text-primary">
+                          View details<span className="sr-only"> for day {task.dayNumber}</span>
+                        </summary>
+                        {proof && (
+                          <p className="mt-1.5 break-words text-[0.8125rem] leading-relaxed text-muted-foreground">
+                            {isHttpUrl(proof) ? (
+                              <a
+                                href={proof}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className="underline underline-offset-4 hover:text-foreground"
+                              >
+                                {proof}
+                              </a>
+                            ) : (
+                              <span className="whitespace-pre-wrap">{proof}</span>
+                            )}
+                          </p>
                         )}
-                      </p>
-                    )}
 
-                    {task.proofReviewNote && (
-                      <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
-                        {task.proofReviewNote}
-                      </p>
+                        {task.proofReviewNote && (
+                          <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
+                            {task.proofReviewNote}
+                          </p>
+                        )}
+                      </details>
                     )}
                   </div>
                 </div>
@@ -213,8 +230,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
           </Button>
         </div>
         <p className="mt-4 max-w-[52ch] text-[0.8125rem] leading-relaxed text-muted-foreground">
-          The export is every sprint you have run, with every task, every piece of proof and every
-          review note. It is yours whether or not you keep using this.
+          Your export includes all sprints, tasks, proof and review notes.
         </p>
       </section>
     </div>
@@ -228,8 +244,7 @@ const OUTCOME: Record<
   [SprintStatus.COMPLETED]: {
     eyebrow: 'Finished',
     title: 'You finished it.',
-    body: (done, total) =>
-      `All ${total} days proved. That is the whole thing, done, which is the part almost nobody gets to.`,
+    body: (done, total) => `You submitted proof for all ${total} days.`,
   },
   [SprintStatus.INCOMPLETE]: {
     eyebrow: 'Reached the end',
@@ -263,7 +278,7 @@ const STATE: Record<TaskStatus, { label: string; className: string }> = {
   UNLOCKED: { label: 'OPEN', className: 'text-muted-foreground' },
   IN_PROGRESS: { label: 'OPEN', className: 'text-muted-foreground' },
   DISPUTED: { label: 'OPEN', className: 'text-muted-foreground' },
-  LOCKED: { label: 'NOT REACHED', className: 'text-muted-foreground/60' },
+  LOCKED: { label: 'NOT REACHED', className: 'text-muted-foreground' },
 };
 
 function Stat({
@@ -299,8 +314,4 @@ function isHttpUrl(value: string | null | undefined): boolean {
   } catch {
     return false;
   }
-}
-
-function truncate(value: string, max: number): string {
-  return value.length <= max ? value : `${value.slice(0, max).trimEnd()}…`;
 }

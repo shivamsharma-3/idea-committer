@@ -157,7 +157,10 @@ export function ExperimentPanel({
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="x-actual" className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+              <label
+                htmlFor="x-actual"
+                className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground"
+              >
                 What actually happened
               </label>
               <Input
@@ -170,7 +173,10 @@ export function ExperimentPanel({
               />
             </div>
             <div>
-              <label htmlFor="x-sample" className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+              <label
+                htmlFor="x-sample"
+                className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground"
+              >
                 Out of how many
               </label>
               <Input
@@ -189,7 +195,10 @@ export function ExperimentPanel({
           </div>
 
           <div className="mt-3">
-            <label htmlFor="x-next" className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+            <label
+              htmlFor="x-next"
+              className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground"
+            >
               What you will change because of it
             </label>
             <Textarea
@@ -222,7 +231,10 @@ export function ExperimentPanel({
           </p>
 
           <div className="mt-5">
-            <label htmlFor="x-hyp" className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+            <label
+              htmlFor="x-hyp"
+              className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground"
+            >
               What you think will happen
             </label>
             <Textarea
@@ -237,7 +249,10 @@ export function ExperimentPanel({
 
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_8rem]">
             <div>
-              <label htmlFor="x-metric" className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+              <label
+                htmlFor="x-metric"
+                className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground"
+              >
                 What you are counting
               </label>
               <Input
@@ -249,7 +264,10 @@ export function ExperimentPanel({
               />
             </div>
             <div>
-              <label htmlFor="x-target" className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
+              <label
+                htmlFor="x-target"
+                className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground"
+              >
                 Target
               </label>
               <Input
@@ -264,14 +282,13 @@ export function ExperimentPanel({
           </div>
 
           <p className="mt-4 max-w-[62ch] text-[0.8125rem] leading-relaxed text-muted-foreground">
-            Set the target now, before the week runs. That is the only version of a target that can
-            turn out to be wrong. One filled in afterwards always matches.
+            Choose the result that would make this change worth keeping.
           </p>
 
           <div className="mt-4">
             <Button onClick={start} disabled={busy || hypothesis.trim().length < 10}>
               <span className="cta-fill" aria-hidden />
-              <span data-label>Start the week</span>
+              <span data-label>Start experiment</span>
               <ArrowRight className="size-4" data-arrow />
             </Button>
           </div>

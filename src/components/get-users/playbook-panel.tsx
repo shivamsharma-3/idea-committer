@@ -62,7 +62,7 @@ export function PlaybookPanel({ primary }: { primary: ChannelId | null }) {
           >
             <span>{label}</span>
             {id === primary && (
-              <span className="rounded-full bg-primary/25 px-1.5 py-0.5 text-[0.5625rem] font-bold tracking-normal text-primary">
+              <span className="rounded-full bg-primary/10 px-2 py-1 text-[0.6875rem] font-semibold tracking-normal text-foreground">
                 Primary
               </span>
             )}
@@ -75,7 +75,7 @@ export function PlaybookPanel({ primary }: { primary: ChannelId | null }) {
 
         {/* The one item with an irreversible consequence. */}
         <div className="mt-5 rounded-lg border-l-4 border-amber-500/80 bg-amber-500/[0.07] px-5 py-4 dark:bg-amber-500/[0.05]">
-          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-400 inline-flex items-center gap-2">
+          <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ochre inline-flex items-center gap-2">
             <AlertTriangle className="size-4 shrink-0 text-amber-500" aria-hidden />
             What gets you banned
           </p>

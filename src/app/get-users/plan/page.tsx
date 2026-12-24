@@ -1,3 +1,5 @@
+import { resolveFunnel } from '@/lib/acquire/prospects';
+import { CampaignNav } from '@/components/get-users/campaign-nav';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CampaignStatus } from '@prisma/client';
@@ -43,7 +45,10 @@ export default async function CampaignPlanPage() {
   const campaign = await prisma.campaign.findFirst({
     where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
     orderBy: { createdAt: 'desc' },
-    include: { tasks: { orderBy: { dayNumber: 'asc' } } },
+    include: {
+      prospects: { select: { url: true, stage: true, contactedAt: true, repliedAt: true } },
+      tasks: { orderBy: { dayNumber: 'asc' } },
+    },
   });
 
   if (!campaign) {
@@ -54,16 +59,23 @@ export default async function CampaignPlanPage() {
           Nothing to plan yet.
         </h1>
         <p className="mt-4 max-w-[50ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          The week is written from your bottleneck and your channel, so it starts with the seven
-          questions rather than with a template.
+          Tell us what you’re building and who it helps to get a week of outreach tasks.
         </p>
         <Link href="/get-users?start=1" className="link mt-6 inline-block text-[0.9375rem]">
-          Answer them
+          Plan my week
         </Link>
       </Shell>
     );
   }
 
+  const { found, contacted, replied, conversations, trials, active, paying } = campaign;
+  const { funnel } = resolveFunnel(
+    { found, contacted, replied, conversations, trials, active, paying },
+    campaign.prospects,
+  );
+  const links = campaign.prospects.flatMap((row) =>
+    row.url && /^https?:\/\//i.test(row.url) && row.stage !== 'DEAD' ? [row.url] : [],
+  );
   const days: WeekDay[] = campaign.tasks.map((task) => ({
     id: task.id,
     dayNumber: task.dayNumber,
@@ -76,15 +88,25 @@ export default async function CampaignPlanPage() {
     checks: task.checks,
     estimatedHours: task.estimatedHours,
     status: task.status,
+    proofContent: task.proofContent,
+    proofReviewNote: task.proofReviewNote,
   }));
 
   return (
     <Shell>
-      <WeekView initial={days} firstGoal={campaign.firstGoal} />
+      <CampaignNav current="plan" />
+      <WeekView
+        key={campaign.id}
+        campaignId={campaign.id}
+        links={links}
+        funnel={funnel}
+        initial={days}
+        firstGoal={campaign.firstGoal}
+      />
     </Shell>
   );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-[48rem] px-6 py-14 sm:py-20">{children}</div>;
+  return <div className="mx-auto w-full max-w-measure px-5 pt-6 pb-16">{children}</div>;
 }

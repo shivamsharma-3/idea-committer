@@ -20,9 +20,13 @@ export function ThemeToggle() {
   }, []);
 
   function toggle() {
-    const next = !dark;
+    const next = !document.documentElement.classList.contains('dark');
     setDark(next);
-    document.documentElement.classList.toggle('dark', next);
+    // Apply the entire palette together so foreground colors never lag the surface.
+    const root = document.documentElement;
+    root.dataset.switchingTheme = '';
+    root.classList.toggle('dark', next);
+    requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.switchingTheme));
     try {
       localStorage.setItem('ic-theme', next ? 'dark' : 'light');
     } catch {
@@ -30,14 +34,14 @@ export function ThemeToggle() {
     }
   }
 
-  if (!mounted) return <div className="size-8" aria-hidden />;
+  if (!mounted) return <div className="size-11" aria-hidden />;
 
   return (
     <button
       type="button"
       onClick={toggle}
       aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-      className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
     </button>

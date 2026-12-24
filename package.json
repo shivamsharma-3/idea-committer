@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "check:staging": "node scripts/launch-check.mjs --staging",
+    "test:staging": "py -3.13 -B -X utf8 scripts/local-journey.py --private-staging",
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { PrivateScore } from '@/components/private-score';
 import { ScoreRunner } from '@/components/score-runner';
 
 export const dynamic = 'force-dynamic';
@@ -13,17 +13,14 @@ export const metadata: Metadata = {
 export default async function ScorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ idea?: string }>;
+  searchParams: Promise<{ idea?: string | string[] }>;
 }) {
   const { idea } = await searchParams;
-  const text = (idea ?? '').trim();
-
-  // Nothing to score. Send them back rather than showing an empty state.
-  if (text.length < 20) redirect('/');
+  const text = typeof idea === 'string' ? idea.trim() : '';
 
   return (
     <div className="mx-auto w-full max-w-[52rem] px-6 py-12 sm:py-16">
-      <ScoreRunner ideaText={text.slice(0, 500)} />
+      {text.length >= 20 ? <ScoreRunner ideaText={text.slice(0, 500)} /> : <PrivateScore />}
     </div>
   );
 }

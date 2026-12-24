@@ -9,7 +9,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { OptionCard } from '@/components/ui/option-card';
 import { Hourglass } from '@/components/ui/loader';
-import { cn } from '@/lib/utils';
 import { Readout, type AcquireResult } from './readout';
 
 /**
@@ -28,11 +27,23 @@ import { Readout, type AcquireResult } from './readout';
  */
 
 const STAGES: Array<{ value: CampaignStage; title: string; body: string }> = [
-  { value: CampaignStage.NOT_LAUNCHED, title: 'Nothing launched yet', body: 'It is not usable by anybody else.' },
-  { value: CampaignStage.NO_USERS, title: 'Launched, no users', body: 'It works and nobody has used it.' },
+  {
+    value: CampaignStage.NOT_LAUNCHED,
+    title: 'Nothing launched yet',
+    body: 'It is not usable by anybody else.',
+  },
+  {
+    value: CampaignStage.NO_USERS,
+    title: 'Launched, no users',
+    body: 'It works and nobody has used it.',
+  },
   { value: CampaignStage.SOME_USERS, title: 'Some users', body: 'A few people have tried it.' },
   { value: CampaignStage.PAYING, title: 'Paying customers', body: 'Somebody pays for it.' },
-  { value: CampaignStage.GROWING, title: 'Growing', body: 'More people arrive each week without you.' },
+  {
+    value: CampaignStage.GROWING,
+    title: 'Growing',
+    body: 'More people arrive each week without you.',
+  },
 ];
 
 const PRICING: Array<{ value: CampaignPricing; title: string; body: string }> = [
@@ -78,13 +89,14 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [campaignRunning, setCampaignRunning] = React.useState(false);
+  const [replaceId, setReplaceId] = React.useState<string>();
   const [result, setResult] = React.useState<AcquireResult | null>(null);
 
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   React.useEffect(() => {
     if (step === 0) return;
     headingRef.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   }, [step]);
 
   const set = (patch: Partial<Answers>) => setA((prev) => ({ ...prev, ...patch }));
@@ -95,7 +107,7 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
     a.problem.trim().length >= 10,
     a.alternative.trim().length >= 3,
     a.pricing !== null,
-    a.stage !== null,
+    a.stage !== null && /^\d+$/.test(a.userCount) && Number(a.userCount) <= 10000000,
     a.idealUsers.trim().length >= 3,
   ][step];
 
@@ -117,12 +129,14 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
           stage: a.stage,
           userCount: Number(a.userCount) || 0,
           idealUsers: a.idealUsers.trim(),
-          archiveExisting: opts?.archiveExisting ?? !!activeCampaign,
+          archiveExisting: opts?.archiveExisting ?? false,
+          replaceId: opts?.archiveExisting ? replaceId : undefined,
         }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
         if (response.status === 409 && body?.error === 'campaign_running') {
+          setReplaceId(body.fields?.campaignId);
           setCampaignRunning(true);
           return;
         }
@@ -137,6 +151,9 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
     }
   }
 
+  React.useEffect(() => {
+    if (result) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [result]);
   if (result) return <Readout result={result} answers={{ audience: a.audience }} />;
 
   if (busy) {
@@ -153,6 +170,7 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
   const heading = (text: string, hint: string) => (
     <>
       <h1
+        id="intake-question"
         ref={headingRef}
         tabIndex={-1}
         className="display text-[clamp(1.75rem,5vw,2.75rem)] leading-tight outline-none"
@@ -167,28 +185,17 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
 
   return (
     <div>
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em]">
+      <p className="eyebrow">
+        Get users · Step {step + 1} of {STEPS.length} · {STEPS[step]}
+      </p>
+      <div className="mt-4 flex gap-1.5" aria-hidden>
         {STEPS.map((label, index) => (
-          <li key={label} className="flex items-center gap-2">
-            <span
-              className={cn(
-                index === step
-                  ? 'text-foreground'
-                  : index < step
-                    ? 'text-primary'
-                    : 'text-muted-foreground/50',
-              )}
-            >
-              {label}
-            </span>
-            {index < STEPS.length - 1 && (
-              <span aria-hidden className="text-muted-foreground/30">
-                /
-              </span>
-            )}
-          </li>
+          <span
+            key={label}
+            className={'h-1.5 flex-1 rounded-full ' + (index <= step ? 'bg-primary' : 'bg-muted')}
+          />
         ))}
-      </ol>
+      </div>
 
       <div className="mt-8">
         {step === 0 && (
@@ -219,12 +226,16 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
                   </Link>
                 </div>
                 <p className="mt-3 border-t border-primary/15 pt-2.5 text-[0.75rem] text-muted-foreground">
-                  Or complete this intake below to archive your active campaign and start a new one.
+                  You’ll be asked to confirm before replacing this campaign.
                 </p>
               </div>
             )}
-            {heading('What did you build?', 'Plainly. What it is and what it does, not how it is positioned.')}
+            {heading(
+              'What did you build?',
+              'Describe what someone can do with it in one sentence.',
+            )}
             <Textarea
+              aria-labelledby="intake-question"
               value={a.product}
               onChange={(e) => set({ product: e.target.value })}
               rows={4}
@@ -240,9 +251,10 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
           <section>
             {heading(
               'Who is it for?',
-              'Be narrower than feels comfortable. "Freelancers" is a category, not a group. You cannot find a category.',
+              'Choose one group. Include their role and a situation where they need help.',
             )}
             <Textarea
+              aria-labelledby="intake-question"
               value={a.audience}
               onChange={(e) => set({ audience: e.target.value })}
               rows={3}
@@ -256,8 +268,12 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
 
         {step === 2 && (
           <section>
-            {heading('What problem does it solve?', 'In the words the person with the problem would use.')}
+            {heading(
+              'What problem does it solve?',
+              'In the words the person with the problem would use.',
+            )}
             <Textarea
+              aria-labelledby="intake-question"
               value={a.problem}
               onChange={(e) => set({ problem: e.target.value })}
               rows={4}
@@ -276,6 +292,7 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
               'The most useful answer here. Whatever they do today is your real competitor, and it is usually a spreadsheet or nothing at all.',
             )}
             <Textarea
+              aria-labelledby="intake-question"
               value={a.alternative}
               onChange={(e) => set({ alternative: e.target.value })}
               rows={3}
@@ -289,7 +306,10 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
 
         {step === 4 && (
           <section>
-            {heading('How much does it cost?', 'Whether anybody pays changes which channels can pay for themselves.')}
+            {heading(
+              'How much does it cost?',
+              'Whether anybody pays changes which channels can pay for themselves.',
+            )}
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {PRICING.map((option) => (
                 <OptionCard
@@ -306,7 +326,10 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
 
         {step === 5 && (
           <section>
-            {heading('Where are you right now?', 'This decides more than anything else here. Answer it honestly.')}
+            {heading(
+              'Where are you right now?',
+              'This decides more than anything else here. Answer it honestly.',
+            )}
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {STAGES.map((option) => (
                 <OptionCard
@@ -326,6 +349,8 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
                 id="userCount"
                 type="number"
                 min={0}
+                max={10000000}
+                step={1}
                 value={a.userCount}
                 onChange={(e) => set({ userCount: e.target.value })}
                 className="mt-2 w-32"
@@ -338,9 +363,10 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
           <section>
             {heading(
               'Who are your first ten ideal users?',
-              'Real people or real companies if you can name them. If you cannot name ten, that is the finding, and it is worth knowing now.',
+              'Describe the groups or places you would start with. Leave out private contact details.',
             )}
             <Textarea
+              aria-labelledby="intake-question"
               value={a.idealUsers}
               onChange={(e) => set({ idealUsers: e.target.value })}
               rows={5}
@@ -353,6 +379,14 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
         )}
       </div>
 
+      {[0, 1, 2, 3, 6].includes(step) && !canAdvance && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Enter at least {step === 0 || step === 2 ? 10 : 3} characters.
+        </p>
+      )}
+      {step === 5 && a.stage && !canAdvance && (
+        <p role="alert">Use a whole number from 0 to 10,000,000.</p>
+      )}
       {campaignRunning ? (
         <div className="mt-6 rounded-lg border border-amber-500/30 bg-amber-500/10 p-5 space-y-4">
           <div>
@@ -360,7 +394,8 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
               You already have an active campaign open
             </p>
             <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
-              Your account currently has an open acquisition campaign. You can view your current campaign dashboard or archive it to start this new campaign.
+              Starting over archives your existing campaign. Its plan, people and experiments will
+              leave your dashboard.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -392,22 +427,32 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
 
       <div className="mt-10 flex items-center justify-between gap-4">
         {step > 0 ? (
-          <Button variant="quiet" onClick={() => setStep((s) => s - 1)}>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setCampaignRunning(false);
+              setError(null);
+              setStep((s) => s - 1);
+            }}
+          >
             <ArrowLeft className="size-4" />
             Back
           </Button>
         ) : (
-          <Link href="/get-users" className="text-[0.875rem] text-muted-foreground hover:text-foreground">
+          <Link
+            href="/get-users"
+            className="text-[0.875rem] text-muted-foreground hover:text-foreground"
+          >
             Not yet
           </Link>
         )}
 
         <Button
-          disabled={!canAdvance}
+          disabled={!canAdvance || campaignRunning}
           onClick={() => (step === STEPS.length - 1 ? submit() : setStep((s) => s + 1))}
         >
           <span className="cta-fill" aria-hidden />
-          <span data-label>{step === STEPS.length - 1 ? 'Diagnose it' : 'Next'}</span>
+          <span data-label>{step === STEPS.length - 1 ? 'See my strategy' : 'Next'}</span>
           <ArrowRight className="size-4" data-arrow />
         </Button>
       </div>

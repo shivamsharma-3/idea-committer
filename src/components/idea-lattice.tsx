@@ -137,7 +137,7 @@ export function IdeaLattice({ className }: { className?: string }) {
     let width = 0;
     let height = 0;
     let frame = 0;
-    let visible = true;
+    let visible = false;
     let running = false;
     let start = performance.now();
 
@@ -168,7 +168,14 @@ export function IdeaLattice({ className }: { className?: string }) {
       };
     };
 
+    let lastPaint = 0;
     const draw = (now: number) => {
+      // This slow decorative rotation does not need a full display refresh rate.
+      if (running && now - lastPaint < 32) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      lastPaint = now;
       if (width === 0 || height === 0) return;
 
       const t = (now - start) / 1000;
@@ -388,7 +395,7 @@ export function IdeaLattice({ className }: { className?: string }) {
     };
 
     const play = () => {
-      if (running || reduced.matches || !visible || document.hidden) return;
+      if (!width || !height || running || reduced.matches || !visible || document.hidden) return;
       running = true;
       start = performance.now() - 6000;
       frame = requestAnimationFrame(draw);
@@ -401,6 +408,7 @@ export function IdeaLattice({ className }: { className?: string }) {
      * or opened in a background tab. Motion is conditional; presence is not.
      */
     const still = () => {
+      stop();
       resize();
       if (width === 0 || height === 0) return false;
       start = performance.now() - 6000;
@@ -437,14 +445,12 @@ export function IdeaLattice({ className }: { className?: string }) {
     );
 
     readPalette();
-    still();
-    play();
 
     // The theme toggle swaps a class and a data attribute on <html>; that is
     // the only thing that changes these values.
     const themeWatcher = new MutationObserver(() => {
       readPalette();
-      if (!running) still();
+      if (visible && !running) still();
     });
     themeWatcher.observe(document.documentElement, {
       attributes: true,

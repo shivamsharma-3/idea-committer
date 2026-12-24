@@ -1,518 +1,385 @@
 'use client';
 
-import * as React from 'react';
-import { Badge } from '@/components/ui/badge';
-import type { Metrics, PersonRow } from '@/lib/admin';
-import { Trend } from './trend';
-import { EventLog } from './event-log';
-import { VisitorAnalyticsView } from './visitor-analytics';
-import { PeopleView } from './people-view';
-import { ModerationQueue, type QueueItem } from './moderation-queue';
-import { RANGE_LABEL } from '@/lib/range';
-import { cn } from '@/lib/utils';
+import { useState, type ReactNode } from 'react';
+
 import {
-  LayoutDashboard,
-  Users,
-  Activity,
-  TrendingUp,
-  Target,
-  ShieldCheck,
-  ShieldAlert,
-  BarChart3,
-  ArrowRight,
-  UserCheck,
+  ArrowUpRight,
+  Eye,
+  UserPlus,
+  Flag,
+  CheckCircle2,
+  Download,
+  type LucideIcon,
 } from 'lucide-react';
+import { formatBucket } from '@/lib/range';
+import type { Overview, Series } from '@/lib/admin';
+import { Spark } from './trend';
 
-/* ─── helpers ─────────────────────────────────────────────────────────────── */
+const n = (num: number) => num.toLocaleString('en-US');
+const pct = (num: number | null) => (num === null ? '—' : Math.round(num * 100) + '%');
+const panel = 'min-w-0 rounded-2xl border bg-card p-5 sm:p-6';
+const indicators = [
+  ['views', 'Page views', Eye],
+  ['signups', 'New accounts', UserPlus],
+  ['sprints', 'Sprints launched', Flag],
+  ['deliverables', 'Tasks proved', CheckCircle2],
+] as const;
+type Metric = (typeof indicators)[number][0];
 
-function pct(value: number | null | undefined): string {
-  if (value === null || value === undefined || isNaN(Number(value))) return '–';
-  return `${Math.round(Number(value) * 100)}%`;
-}
-
-function num(value: number | null | undefined): string {
-  if (value === null || value === undefined || isNaN(Number(value))) return '0';
-  return Number(value).toLocaleString();
-}
-
-function ago(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  const seconds = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (seconds < 60) return `${Math.max(1, seconds)}s ago`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86_400)}d ago`;
-}
-
-/* ─── KPI card ─────────────────────────────────────────────────────────────── */
-
-function KPI({
-  label,
-  value,
-  sub,
-  accent,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  accent?: 'emerald' | 'blue' | 'violet' | 'amber';
-}) {
-  const dot: Record<string, string> = {
-    emerald: 'bg-emerald-500',
-    blue: 'bg-blue-500',
-    violet: 'bg-violet-500',
-    amber: 'bg-amber-500',
-  };
+function Chart({ data, grain, label }: { data: Series; grain: 'day' | 'hour'; label: string }) {
+  const [at, setAt] = useState(data.length - 1);
+  const max = Math.max(...data.map((d) => d.value), 0);
+  const top = Math.max(2, Math.ceil(max / 2) * 2);
+  const date = (i: number) => formatBucket(data[i]!.bucket, grain);
+  const tick = grain === 'day' ? date : (i: number) => data[i]!.bucket.slice(-2) + ':00';
+  const current = data[at]!;
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3.5 sm:p-5 transition-colors hover:border-border/80">
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        {accent && <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', dot[accent])} />}
-        <span className="truncate text-[0.625rem] sm:text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-          {label}
-        </span>
+    <div className={panel}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-semibold">{label}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {grain === 'hour' ? 'Hourly' : 'Daily'} · UTC
+            {data.length === 365 ? ' · Latest 365 days' : ''}
+          </p>
+        </div>
+        <output className="rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary">
+          {date(at)} · <strong>{n(current.value)}</strong>
+        </output>
       </div>
-      <p className="stat text-[1.5rem] leading-none tabular-nums sm:text-[2rem] font-bold mt-0.5">{value}</p>
-      {sub && <p className="truncate text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground mt-0.5">{sub}</p>}
+      {max === 0 ? (
+        <div className="grid h-52 place-items-center text-center text-sm text-muted-foreground">
+          No activity recorded for these dates.
+        </div>
+      ) : (
+        <div className="mt-7 flex gap-3 text-[11px] text-muted-foreground">
+          <div className="flex h-40 flex-col items-end justify-between tabular-nums">
+            {[top, top / 2, 0].map((v) => (
+              <span key={v}>{n(v)}</span>
+            ))}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="relative flex h-40 items-end justify-around border-y">
+              <div className="absolute inset-x-0 top-1/2 border-t border-dashed" />
+              {data.map((d, i) => (
+                <div
+                  key={d.bucket}
+                  className="flex h-full flex-1 items-end justify-center"
+                  aria-hidden
+                >
+                  <span
+                    className={
+                      'block w-[69%] max-w-12 rounded-t-[4px] ' +
+                      (at === i ? 'bg-primary' : 'bg-primary/40')
+                    }
+                    style={{ height: d.value ? 'max(2px,' + (d.value / top) * 100 + '%)' : 0 }}
+                  />
+                </div>
+              ))}
+              <input
+                aria-label={'Inspect ' + label}
+                aria-valuetext={date(at) + ' · ' + current.value}
+                type="range"
+                min={0}
+                max={data.length - 1}
+                value={at}
+                onChange={(e) => setAt(Number(e.target.value))}
+                onPointerMove={(e) => {
+                  if (e.pointerType !== 'mouse') return;
+                  const b = e.currentTarget.getBoundingClientRect();
+                  setAt(
+                    Math.max(
+                      0,
+                      Math.min(
+                        data.length - 1,
+                        Math.floor(((e.clientX - b.left) / b.width) * data.length),
+                      ),
+                    ),
+                  );
+                }}
+                className="absolute inset-0 h-full w-full cursor-crosshair opacity-0"
+              />
+              <span className="pointer-events-none absolute inset-0 rounded-md [input:focus-visible+&]:ring-2 [input:focus-visible+&]:ring-primary" />
+            </div>
+            <div className="mt-3 flex justify-between">
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i}>{tick(Math.round((i * (data.length - 1)) / 3))}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-/* ─── stat row item ────────────────────────────────────────────────────────── */
-
-function StatRow({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 py-2.5 border-b border-border/40 last:border-0">
-      <span className="text-[0.8125rem] sm:text-[0.875rem] text-muted-foreground">{label}</span>
-      <div className="text-right shrink-0">
-        <span className="stat font-mono text-[0.8125rem] sm:text-[0.875rem] font-semibold tabular-nums text-foreground">{value}</span>
-        {note && <span className="ml-2 text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground">{note}</span>}
-      </div>
-    </div>
-  );
-}
-
-/* ─── section card ─────────────────────────────────────────────────────────── */
-
-function Card({
+function Stats({
   title,
-  icon: Icon,
-  action,
+  rows,
   children,
-  className,
 }: {
   title: string;
-  icon?: React.ComponentType<{ className?: string }>;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
+  rows: [string, string | number][];
+  children?: ReactNode;
 }) {
   return (
-    <section className={cn('rounded-xl border border-border bg-card overflow-hidden', className)}>
-      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 sm:px-5 py-3 sm:py-3.5 bg-muted/10">
-        <div className="flex items-center gap-2 min-w-0">
-          {Icon && <Icon className="h-4 w-4 text-muted-foreground shrink-0" />}
-          <h2 className="truncate text-[0.8125rem] font-semibold text-foreground">{title}</h2>
-        </div>
-        {action && <div className="shrink-0">{action}</div>}
-      </div>
-      <div className="p-4 sm:p-5">{children}</div>
+    <section className={panel}>
+      <h3 className="font-semibold">{title}</h3>
+      {rows.length > 0 ? (
+        <dl className="mt-3 divide-y">
+          {rows.map(([key, val]) => (
+            <div key={key} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+              <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{key}</dt>
+              <dd className="shrink-0 font-semibold tabular-nums">
+                {typeof val === 'number' ? n(val) : val}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-5 text-sm text-muted-foreground">No records in this period.</p>
+      )}
+      {children}
     </section>
   );
 }
 
-/* ─── tab button ───────────────────────────────────────────────────────────── */
-
-function Tab({
-  active,
-  onClick,
-  icon: Icon,
-  label,
-  badge,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  badge?: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex shrink-0 items-center gap-1.5 sm:gap-2 rounded-lg px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[0.75rem] sm:text-[0.8125rem] font-medium transition-all',
-        active
-          ? 'bg-foreground text-background shadow-sm'
-          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
-      )}
-    >
-      <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-      <span>{label}</span>
-      {badge}
-    </button>
-  );
+function download(metrics: Overview) {
+  const s = metrics.series;
+  const csv = [
+    'utc_bucket,page_views,new_accounts,sprint_launches,tasks_proved,events',
+    ...s.views.map((point, i) =>
+      [
+        point.bucket,
+        point.value,
+        s.signups[i]!.value,
+        s.sprints[i]!.value,
+        s.deliverables[i]!.value,
+        s.events[i]!.value,
+      ].join(','),
+    ),
+  ].join('\r\n');
+  const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = 'activity-' + (metrics.range === 'all' ? '365d' : metrics.range) + '.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-/* ─── main component ───────────────────────────────────────────────────────── */
-
-export function MetricsView({
-  metrics,
-  people = [],
-  queue = [],
-}: {
-  metrics: Metrics;
-  people?: PersonRow[];
-  queue?: QueueItem[];
-}) {
-  const [activeTab, setActiveTab] = React.useState<'overview' | 'visitors' | 'events' | 'people' | 'queue'>('overview');
-
+export function MetricsView({ metrics: m }: { metrics: Overview }) {
+  const [metric, setMetric] = useState<Metric>('views');
   const {
-    range,
-    acquisition,
+    acquisition: a,
+    operations: o,
     series,
-    events,
-    visitors,
-    northStar,
-    funnel,
-    engagement,
-    quality,
-    retention,
+    range,
+    quality: q,
+    northStar: s,
+    engagement: e,
+    retention: r,
+    funnel: f,
     smokeTest,
-    intensity,
-  } = metrics || {};
-
-  const verdictTone =
-    smokeTest?.decision?.verdict === 'BUILD_L3'
-      ? 'accent'
-      : smokeTest?.decision?.verdict === 'DO_NOT_BUILD'
-        ? 'outline'
-        : 'neutral';
-
-  const liveVisitorsCount = visitors?.liveVisitors ?? 0;
-  const totalEventsCount = events?.total ?? 0;
-  const rangeLabel = RANGE_LABEL[range as keyof typeof RANGE_LABEL] ?? range;
-
+  } = m;
+  const totals = {
+    views: a.views,
+    signups: a.newUsers,
+    sprints: a.newSprints,
+    deliverables: o.proofs,
+  };
+  const cohort: [string, number][] = [
+    ['Created an account', a.newUsers],
+    ['Launched a sprint', o.activated],
+    ['Proved a task', o.firstProof],
+    ['Proved days 1 and 2', o.dayTwo],
+  ];
+  const badge = (Icon: LucideIcon) => <Icon className="size-4 shrink-0" aria-hidden />;
+  const links = [
+    ['Active sprints', o.active, 'people&filter=active'],
+    ['In sprint review', o.reviews, 'people&filter=review'],
+    ['Open safety cases', q.safetyOpen, 'queue'],
+    ['Flags & reports', q.flaggedPending + o.reports, 'queue'],
+  ] as const;
   return (
-    <div className="space-y-4">
-      {/* ── Tab Navigation Bar ────────────────────────────────────────────── */}
-      <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/40 p-1 scrollbar-none">
-        <Tab
-          active={activeTab === 'overview'}
-          onClick={() => setActiveTab('overview')}
-          icon={LayoutDashboard}
-          label="Overview"
-        />
-        <Tab
-          active={activeTab === 'visitors'}
-          onClick={() => setActiveTab('visitors')}
-          icon={Users}
-          label="Visitors"
-          badge={
-            liveVisitorsCount > 0 ? (
-              <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[0.5625rem] text-white font-semibold">
-                {liveVisitorsCount}
+    <div className="space-y-5">
+      <div role="group" aria-label="Choose chart" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {indicators.map(([key, title, Icon]) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={metric === key}
+            onClick={() => setMetric(key)}
+            className="group min-w-0 rounded-2xl border bg-card p-4 text-left transition-colors hover:border-primary/50 aria-pressed:border-primary aria-pressed:bg-primary/10 sm:p-5"
+          >
+            <span className="flex items-center gap-2 text-[.8125rem] font-medium text-muted-foreground group-aria-pressed:text-primary">
+              {badge(Icon)}
+              {title}
+            </span>
+            <span className="mt-4 flex flex-wrap items-end justify-between gap-2">
+              <span className="stat break-all text-3xl leading-none tabular-nums sm:text-4xl">
+                {n(totals[key])}
               </span>
-            ) : undefined
-          }
+              <Spark series={series[key]} className="hidden w-16 sm:block" />
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="grid items-stretch gap-4 lg:grid-cols-[1.7fr_1fr]">
+        <Chart
+          key={metric}
+          label={indicators.find(([key]) => metric === key)![1]}
+          data={series[metric]}
+          grain={series.grain}
         />
-        <Tab
-          active={activeTab === 'events'}
-          onClick={() => setActiveTab('events')}
-          icon={Activity}
-          label="Events"
-          badge={
-            totalEventsCount > 0 ? (
-              <span className="rounded bg-muted-foreground/20 px-1.5 py-0.2 font-mono text-[0.625rem]">
-                {totalEventsCount.toLocaleString()}
+        <section className={panel}>
+          <h3 className="font-semibold">New account progress</h3>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            Progress to date for accounts created in this period.
+          </p>
+          {a.newUsers ? (
+            cohort.map(([label, value]) => (
+              <div className="mt-4" key={label}>
+                <div className="flex items-center justify-between gap-2 text-[.8125rem]">
+                  <span>{label}</span>
+                  <span className="shrink-0 tabular-nums">
+                    <b>{n(value)}</b> · {pct(value / a.newUsers)}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: (value / a.newUsers) * 100 + '%' }}
+                  />
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="mt-8 text-sm text-muted-foreground">No new accounts in this period.</p>
+          )}
+        </section>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+        <p className="max-w-[66ch] leading-5">
+          Includes the current partial {series.grain}. Launches use recorded launch events.{' '}
+          {range === 'all' && 'Charts and CSV cover the latest 365 days. Totals cover all records.'}
+        </p>
+        <div className="flex items-center gap-5 text-primary">
+          <button
+            className="inline-flex min-h-9 items-center gap-1.5 font-medium"
+            onClick={() => download(m)}
+          >
+            <Download size={15} />
+            Download chart CSV
+          </button>
+          <a
+            href={'/api/admin/metrics?range=' + range}
+            target="_blank"
+            rel="noreferrer"
+            className="link"
+          >
+            Metrics JSON
+          </a>
+        </div>
+      </div>
+      <section className="rounded-2xl bg-[#23483f] p-5 text-[#fffbef] sm:p-6">
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-[#c6ded3]">
+          Right now
+        </h3>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {links.map(([label, value, to]) => (
+            <a
+              className="group rounded-lg py-1 hover:underline"
+              key={label}
+              href={'/admin?range=' + range + '&tab=' + to}
+            >
+              <span className="flex items-center gap-2 text-2xl font-medium tabular-nums">
+                {value} <ArrowUpRight className="size-4 opacity-70" />
               </span>
-            ) : undefined
-          }
+              <span className="text-[.8125rem]">{label}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Stats
+          title="Activity in period"
+          rows={[
+            ['Scoring sessions', a.scored],
+            ['Get Users campaigns', o.campaigns],
+            ['Prospects contacted', o.prospects],
+            ['Recorded events', m.eventCount],
+          ]}
         />
-        <Tab
-          active={activeTab === 'people'}
-          onClick={() => setActiveTab('people')}
-          icon={UserCheck}
-          label="People"
-          badge={
-            people.length > 0 ? (
-              <span className="rounded bg-muted-foreground/20 px-1.5 py-0.2 font-mono text-[0.625rem]">
-                {people.length}
-              </span>
-            ) : undefined
-          }
-        />
-        <Tab
-          active={activeTab === 'queue'}
-          onClick={() => setActiveTab('queue')}
-          icon={ShieldAlert}
-          label="Queue"
-          badge={
-            queue.length > 0 ? (
-              <span className="rounded bg-rose-500/20 text-rose-500 px-1.5 py-0.2 font-mono text-[0.625rem] font-bold">
-                {queue.length}
-              </span>
-            ) : undefined
-          }
+        <Stats
+          title="Reminder emails"
+          rows={[
+            ['Accepted by provider', o.mail.sent],
+            ['Failed', o.mail.failed],
+            ['Pending', o.mail.pending],
+            ['Local simulations', o.mail.simulated],
+          ]}
+        >
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">
+            Based on send records created in this period. Inbox delivery is unverified.
+          </p>
+        </Stats>
+        <Stats
+          title="Sprint outcomes · all time"
+          rows={[
+            ['Launched', s.sprintsLaunched],
+            ['Completed', s.sprintsFinished],
+            ['Completion rate', pct(s.completionRate)],
+            ['Paused', e.sprintsPaused],
+            ['Quit', e.sprintsQuit],
+            ['Failed or incomplete', e.sprintsFailed + e.sprintsIncomplete],
+          ]}
         />
       </div>
-
-      {/* ══ 1. VISITOR ANALYTICS TAB ════════════════════════════════════════ */}
-      {activeTab === 'visitors' && <VisitorAnalyticsView visitors={visitors} />}
-
-      {/* ══ 2. EVENT STREAM TAB ═════════════════════════════════════════════ */}
-      {activeTab === 'events' && (
-        <Card
-          title="Event Stream & Logs"
-          icon={Activity}
-          action={
-            <span className="font-mono text-[0.6875rem] text-muted-foreground">
-              {totalEventsCount.toLocaleString()} events recorded
-            </span>
-          }
-        >
-          <EventLog total={events.total} byName={events.byName} stream={events.stream} />
-        </Card>
-      )}
-
-      {/* ══ 3. PEOPLE DIRECTORY TAB ═════════════════════════════════════════ */}
-      {activeTab === 'people' && (
-        <Card
-          title="Registered Users & Sprints"
-          icon={UserCheck}
-          action={
-            <span className="font-mono text-[0.6875rem] text-muted-foreground">
-              {people.length} sign-ups total
-            </span>
-          }
-        >
-          <PeopleView people={people} />
-        </Card>
-      )}
-
-      {/* ══ 4. REVIEW QUEUE TAB ═════════════════════════════════════════════ */}
-      {activeTab === 'queue' && (
-        <Card
-          title="Moderation & Safety Review Queue"
-          icon={ShieldAlert}
-          action={
-            queue.length > 0 ? (
-              <span className="rounded bg-rose-500/15 px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-rose-500">
-                {queue.length} pending review
-              </span>
-            ) : (
-              <span className="font-mono text-[0.6875rem] text-muted-foreground">Queue clear</span>
-            )
-          }
-        >
-          <ModerationQueue items={queue} />
-        </Card>
-      )}
-
-      {/* ══ 5. OVERVIEW TAB ═════════════════════════════════════════════════ */}
-      {activeTab === 'overview' && (
-        <div className="space-y-4">
-          {/* ── KPI Strip ──────────────────────────────────────────────────── */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-4">
-            <KPI
-              label="Page views"
-              value={num(acquisition?.views)}
-              sub={`${rangeLabel}`}
-              accent="blue"
-            />
-            <KPI
-              label="Signed up"
-              value={num(acquisition?.newUsers)}
-              sub={`${pct(acquisition?.scoreToSignup)} of scorers`}
-              accent="emerald"
-            />
-            <KPI
-              label="Sprints launched"
-              value={num(acquisition?.newSprints)}
-              sub={`${pct(acquisition?.signupToLaunch)} of signups`}
-              accent="violet"
-            />
-            <KPI
-              label="All events"
-              value={num(events?.total)}
-              sub={`${rangeLabel}`}
-              accent="amber"
-            />
-          </div>
-
-          {/* ── Trend Charts ───────────────────────────────────────────────── */}
-          <Card title="Activity trends" icon={TrendingUp}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-              <Trend label="Page views" series={series.views} total={acquisition.views} range={range} grain={series.grain} />
-              <Trend label="Signed up" series={series.signups} total={acquisition.newUsers} range={range} grain={series.grain} />
-              <Trend label="Sprints" series={series.sprints} total={acquisition.newSprints} range={range} grain={series.grain} />
-              <Trend label="Deliverables" series={series.deliverables} total={series.deliverables.reduce((s: number, d: { value: number }) => s + d.value, 0)} range={range} grain={series.grain} />
-              <Trend label="All activity" series={series.events} total={events.total} range={range} grain={series.grain} />
-            </div>
-          </Card>
-
-          {/* ── Two column: Funnel + Traffic ──────────────────────────────── */}
-          <div className="grid gap-4 lg:grid-cols-2">
-            {/* Funnel */}
-            <Card title="Acquisition funnel" icon={Target}>
-              <StatRow label="Ideas scored" value={num(acquisition?.scored)} note={`${pct(acquisition?.viewToScore)} of views`} />
-              <StatRow label="Score → Signup" value={pct(acquisition?.scoreToSignup)} note={`${num(acquisition?.newUsers)} new`} />
-              <StatRow label="Signup → Launch" value={pct(acquisition?.signupToLaunch)} note={`${num(acquisition?.newSprints)} launched`} />
-              <StatRow label="Accounts, all time" value={num(acquisition?.registered)} note={`${num(acquisition?.launched)} ever launched`} />
-            </Card>
-
-            {/* Traffic sources + Top pages */}
-            <div className="space-y-4">
-              {(acquisition?.topSources?.length ?? 0) > 0 ? (
-                <Card title="Traffic sources" icon={BarChart3}>
-                  {acquisition.topSources.map((row: { name: string; count: number }) => (
-                    <div key={row.name} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0 text-[0.8125rem] sm:text-[0.875rem]">
-                      <span className="text-foreground truncate pr-2">{row.name}</span>
-                      <span className="stat shrink-0 font-mono tabular-nums text-muted-foreground">{num(row.count)}</span>
-                    </div>
-                  ))}
-                </Card>
-              ) : (
-                <Card title="Traffic sources" icon={BarChart3}>
-                  <p className="text-[0.8125rem] text-muted-foreground py-2 italic">Direct traffic only recorded so far.</p>
-                </Card>
-              )}
-
-              {(acquisition?.topPages?.length ?? 0) > 0 && (
-                <Card title="Top pages" icon={ArrowRight}>
-                  {acquisition.topPages.map((row: { name: string; count: number }) => (
-                    <div key={row.name} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0 text-[0.8125rem] sm:text-[0.875rem]">
-                      <span className="font-mono text-[0.75rem] sm:text-[0.8125rem] truncate pr-2">{row.name}</span>
-                      <span className="stat shrink-0 font-mono tabular-nums text-muted-foreground">{num(row.count)}</span>
-                    </div>
-                  ))}
-                </Card>
-              )}
-            </div>
-          </div>
-
-          {/* ── North Star ────────────────────────────────────────────────── */}
-          <Card title="North star · sprint completion">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex-1">
-                {northStar?.completionRate == null ? (
-                  <p className="text-[1.25rem] sm:text-[1.5rem] font-semibold leading-tight">No sprint finished yet.</p>
-                ) : (
-                  <p className="stat text-[2.5rem] sm:text-[3.25rem] leading-none tabular-nums font-bold">{pct(northStar.completionRate)}</p>
-                )}
-                <p className="mt-2 text-[0.8125rem] sm:text-[0.875rem] text-muted-foreground">
-                  {northStar?.completionRate == null
-                    ? `${num(northStar?.sprintsLaunched)} launched. Fills in after first completion.`
-                    : `of launched sprints completed (${num(northStar.sprintsFinished)} of ${num(northStar.sprintsLaunched)})`}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4 border-t border-border/40 pt-3 sm:border-0 sm:pt-0 sm:text-right">
-                <div>
-                  <p className="text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground">Left something real</p>
-                  <p className="stat mt-1 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">{num(northStar?.shipped)}</p>
-                </div>
-                <div>
-                  <p className="text-[0.6875rem] sm:text-[0.75rem] text-muted-foreground">Verified by program</p>
-                  <p className="stat mt-1 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">{pct(northStar?.verifiedShare)}</p>
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          {/* ── L3 Gate ───────────────────────────────────────────────────── */}
-          <Card
-            title="L3 gate"
-            action={<Badge tone={verdictTone}>{(smokeTest?.decision?.verdict ?? 'NOT_ENOUGH_DATA').replace(/_/g, ' ')}</Badge>}
-          >
-            <p className="text-[1.125rem] sm:text-[1.25rem] font-semibold leading-snug">{smokeTest?.decision?.headline ?? '—'}</p>
-            <p className="mt-1.5 max-w-prose text-[0.8125rem] sm:text-[0.875rem] leading-relaxed text-muted-foreground">
-              {smokeTest?.decision?.detail ?? ''}
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/50 pt-3 sm:grid-cols-4">
-              {([['Yes', smokeTest?.counts?.YES], ['Maybe', smokeTest?.counts?.MAYBE], ['No', smokeTest?.counts?.NO]] as [string, number | undefined][]).map(
-                ([l, v]) => (
-                  <div key={l}>
-                    <p className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{l}</p>
-                    <p className="stat mt-0.5 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">{num(v)}</p>
-                  </div>
-                )
-              )}
-              <div>
-                <p className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">Correlation</p>
-                <p className="stat mt-0.5 text-[1.25rem] sm:text-[1.5rem] font-bold tabular-nums">
-                  {typeof smokeTest?.correlation === 'number' ? smokeTest.correlation.toFixed(2) : '–'}
-                </p>
-              </div>
-            </div>
-          </Card>
-
-          {/* ── Stats Grid ────────────────────────────────────────────────── */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {/* Funnel all-time */}
-            <Card title="Funnel · all time" icon={Target}>
-              <StatRow label="Ideas scored" value={num(funnel?.ideasScored)} />
-              <StatRow label="L1 → L2" value={pct(funnel?.l1ToL2)} note={`${num(funnel?.scoresConverted)} converted`} />
-              <StatRow label="Accounts" value={num(funnel?.usersTotal)} />
-              <StatRow label="Setup finished" value={pct(funnel?.setupCompletion)} note={`${num(funnel?.sprintsCreated)} started wizard`} />
-            </Card>
-
-            {/* Engagement */}
-            <Card title="Engagement · all time" icon={TrendingUp}>
-              <StatRow label="Task completion" value={pct(engagement?.completionRate)} />
-              <StatRow label="Tasks done" value={num(engagement?.tasksCompleted)} note={`${num(engagement?.tasksMissed)} missed`} />
-              <StatRow label="Quit" value={num(engagement?.sprintsQuit)} note="chose to stop" />
-              <StatRow label="Failed" value={num(engagement?.sprintsFailed)} note={`${num(engagement?.sprintsIncomplete)} ran out`} />
-            </Card>
-
-            {/* Quality + Privacy */}
-            <Card title="Quality &amp; safety · all time" icon={ShieldCheck}>
-              <StatRow label="Proof approval" value={pct(quality?.approvalRate)} note={`${num(quality?.proofApproved)} ok · ${num(quality?.proofRejected)} rejected`} />
-              <StatRow label="Awaiting review" value={num(quality?.flaggedPending)} />
-              <StatRow label="Open safety cases" value={num(quality?.safetyOpen)} />
-              <StatRow label="Repeat sprinters" value={num(retention?.repeatSprinters)} />
-              <StatRow label="Active in 90d" value={num(retention?.activeLast90Days)} />
-              <StatRow label="Private · Cohort · Public" value={`${num(intensity?.PRIVATE)} · ${num(intensity?.COHORT)} · ${num(intensity?.PUBLIC)}`} />
-            </Card>
-          </div>
-
-          {/* ── Recent Activity Quick View ─────────────────────────────────── */}
-          {(events?.stream?.length ?? 0) > 0 && (
-            <Card
-              title="Recent Activity"
-              icon={Activity}
-              action={
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('events')}
-                  className="flex items-center gap-1 font-mono text-[0.6875rem] text-primary hover:underline"
-                >
-                  View full log <ArrowRight className="h-3 w-3" />
-                </button>
-              }
-            >
-              <ul className="space-y-1.5">
-                {events.stream.slice(0, 5).map((evt) => (
-                  <li key={evt.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/40 last:border-0 text-[0.75rem] sm:text-[0.8125rem]">
-                    <span className="font-mono text-foreground truncate">{evt.name}</span>
-                    <span className="stat shrink-0 font-mono text-[0.6875rem] text-muted-foreground">{ago(evt.createdAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-
-          <p className="text-[0.6875rem] text-muted-foreground/60 text-center py-2">
-            Generated {String(metrics.generatedAt)}. No comparison between individual users is computed anywhere, by design.
-          </p>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Stats title="Views by source" rows={a.topSources.map((x) => [x.name, x.count])} />
+        <Stats title="Top pages" rows={a.topPages.map((x) => [x.name, x.count])} />
+      </div>
+      <details className={panel}>
+        <summary className="cursor-pointer font-semibold">All-time product metrics</summary>
+        <div className="mt-5 grid gap-4 lg:grid-cols-3">
+          <Stats
+            title="Account activity"
+            rows={[
+              ['Registered accounts', f.usersTotal],
+              ['Idea scores', f.ideasScored],
+              ['Converted scores', f.scoresConverted],
+              ['Score conversion', pct(f.l1ToL2)],
+              ['Setup completion', pct(f.setupCompletion)],
+              ['Repeat sprinters', r.repeatSprinters],
+              ['Repeat share of sprinters', pct(r.repeatRate)],
+              ['Account activity · 90 days', r.activeLast90Days],
+            ]}
+          />
+          <Stats
+            title="Proof and support"
+            rows={[
+              ['Tasks proved', e.tasksCompleted],
+              ['Days missed', e.tasksMissed],
+              ['Skips approved', e.skipsGranted],
+              ['Stuck days', e.stuckDays],
+              ['Proof approval', pct(q.approvalRate)],
+              ['Verified share', pct(s.verifiedShare)],
+              ['Shipped outcomes', s.shipped],
+              ['Outcomes per finish', pct(s.outcomeRate)],
+            ]}
+          />
+          <Stats
+            title="Accountability modes"
+            rows={Object.entries(m.intensity).map(([mode, count]) => [mode.toLowerCase(), count])}
+          />
         </div>
-      )}
+        <p className="mt-6 text-sm font-semibold">
+          Paid plan survey · {smokeTest.total} responses · {pct(smokeTest.yesRate)} yes
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {smokeTest.decision.headline}. {smokeTest.decision.detail}
+        </p>
+      </details>
     </div>
   );
 }

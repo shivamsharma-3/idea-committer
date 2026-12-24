@@ -76,7 +76,10 @@ export function funnelFromProspects(rows: ProspectRow[]): Funnel {
  * rate, and demanding it is how the funnel goes unused. Whichever describes
  * more people is the one that gets read.
  */
-export function resolveFunnel(typed: Funnel, rows: ProspectRow[]): {
+export function resolveFunnel(
+  typed: Funnel,
+  rows: ProspectRow[],
+): {
   funnel: Funnel;
   source: 'prospects' | 'typed';
 } {
@@ -110,3 +113,16 @@ export const STAGE_ORDER: ProspectStage[] = [
   ...LADDER.map((step) => step.stage),
   ProspectStage.DEAD,
 ];
+
+/** A cue to review the thread, never permission to send. */
+export function awaitingReply(
+  row: { stage: ProspectStage; contactedAt: string | Date | null; repliedAt: string | Date | null },
+  now: number,
+) {
+  return (
+    row.stage === 'CONTACTED' &&
+    !row.repliedAt &&
+    !!row.contactedAt &&
+    now - new Date(row.contactedAt).getTime() >= 3 * 86400000
+  );
+}

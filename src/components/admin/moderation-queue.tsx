@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge';
 
 export type QueueItem = {
   id: string;
+  wall?: boolean;
+  proof?: boolean;
   kind: 'flag' | 'incident' | 'report';
   createdAt: string;
   title: string;
@@ -22,36 +24,64 @@ export type QueueItem = {
 export function ModerationQueue({ items }: { items: QueueItem[] }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [error, setError] = React.useState('');
+  const [done, setDone] = React.useState<string[]>([]);
+  const remaining = items.filter((item) => !done.includes(item.id));
   const [notes, setNotes] = React.useState<Record<string, string>>({});
 
   async function act(item: QueueItem, action: 'approve' | 'remove' | 'ban' | 'resolve') {
+    if (busy) return;
+    if (action !== 'resolve' || item.kind === 'incident') {
+      const question =
+        action === 'ban'
+          ? 'Remove this proof and restrict the author’s account?'
+          : action === 'approve'
+            ? 'Approve this item for display?'
+            : action === 'remove'
+              ? 'Remove this item?'
+              : 'Confirm that a person has followed up on this incident?';
+      if (!window.confirm(question)) return;
+    }
+    setError('');
     setBusy(item.id);
-    await fetch('/api/admin/flagged', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        kind: item.kind,
-        id: item.id,
-        action,
-        note: notes[item.id] ?? '',
-      }),
-    });
-    setBusy(null);
-    router.refresh();
+    try {
+      const response = await fetch('/api/admin/flagged', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: item.kind,
+          id: item.id,
+          action,
+          note: notes[item.id] ?? '',
+        }),
+      });
+      if (!response.ok) {
+        setError((await response.json()).message || 'Could not save the decision.');
+        return;
+      }
+      setDone((prev) => [...prev, item.id]);
+      router.refresh();
+    } catch {
+      setError('Could not confirm the decision. Refresh the queue.');
+    } finally {
+      setBusy(null);
+    }
   }
 
-  if (items.length === 0) {
+  if (remaining.length === 0) {
     return (
-      <p className="mt-4 text-[0.9375rem] text-muted-foreground">
-        Nothing waiting. Flagged content appears here within seconds of being written, and the
-        commitment in PART 8 is a decision within 24 hours.
-      </p>
+      <p className="mt-4 text-[0.9375rem] text-muted-foreground">No pending items in this batch.</p>
     );
   }
 
   return (
     <ul className="mt-4 space-y-4">
-      {items.map((item) => (
+      {error && (
+        <li role="alert" className="text-sm text-destructive">
+          {error}
+        </li>
+      )}
+      {remaining.map((item) => (
         <li key={item.id} className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={item.kind === 'incident' ? 'accent' : 'outline'}>{item.kind}</Badge>
@@ -61,12 +91,12 @@ export function ModerationQueue({ items }: { items: QueueItem[] }) {
               </Badge>
             ))}
             <span className="ml-auto text-[0.75rem] tabular-nums text-muted-foreground">
-              {item.createdAt ? new Date(item.createdAt).toLocaleString() : ''}
+              {item.createdAt ? item.createdAt.replace('T', ' ').slice(0, 16) + ' UTC' : ''}
             </span>
           </div>
 
-          <p className="mt-3 text-[0.875rem] font-medium">{item.title}</p>
-          <p className="mt-1.5 whitespace-pre-wrap text-[0.875rem] leading-relaxed text-muted-foreground">
+          <p className="mt-3 break-words text-[0.875rem] font-medium">{item.title}</p>
+          <p className="mt-1.5 whitespace-pre-wrap break-words text-[0.875rem] leading-relaxed text-muted-foreground">
             {item.body}
           </p>
 
@@ -74,10 +104,12 @@ export function ModerationQueue({ items }: { items: QueueItem[] }) {
             <input
               type="text"
               value={notes[item.id] ?? ''}
-              onChange={(event) =>
-                setNotes((prev) => ({ ...prev, [item.id]: event.target.value }))
+              onChange={(event) => setNotes((prev) => ({ ...prev, [item.id]: event.target.value }))}
+              aria-label="Review note"
+              maxLength={1000}
+              placeholder={
+                item.proof ? 'Reason sent to the author if removed' : 'Internal review note'
               }
-              placeholder="Reason sent to the author if removed"
               className="mt-3 h-9 w-full rounded-md border border-input bg-background px-3 text-[0.8125rem]"
             />
           )}
@@ -85,20 +117,54 @@ export function ModerationQueue({ items }: { items: QueueItem[] }) {
           <div className="mt-3 flex flex-wrap gap-2">
             {item.kind === 'flag' ? (
               <>
-                <Button size="sm" variant="outline" disabled={busy === item.id} onClick={() => act(item, 'approve')}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => act(item, 'approve')}
+                >
                   Approve
                 </Button>
-                <Button size="sm" variant="outline" disabled={busy === item.id} onClick={() => act(item, 'remove')}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => act(item, 'remove')}
+                >
                   Remove
                 </Button>
-                <Button size="sm" variant="quiet" disabled={busy === item.id} onClick={() => act(item, 'ban')}>
-                  Remove and ban
-                </Button>
+                {item.proof && (
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    disabled={!!busy}
+                    onClick={() => act(item, 'ban')}
+                  >
+                    Remove and restrict
+                  </Button>
+                )}
               </>
             ) : (
-              <Button size="sm" variant="outline" disabled={busy === item.id} onClick={() => act(item, 'resolve')}>
-                Mark handled
-              </Button>
+              <>
+                {item.wall && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!!busy}
+                    onClick={() => act(item, 'remove')}
+                  >
+                    Remove Wall entry
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => act(item, 'resolve')}
+                >
+                  Mark handled
+                </Button>
+              </>
             )}
           </div>
         </li>

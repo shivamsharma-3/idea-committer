@@ -34,85 +34,17 @@ import { EXPERIENCE_BRIEF, EXPERIENCE_LABEL, type ExperienceLevel } from './expe
  *    never the reader.
  */
 
-export const DIMENSIONS = ['clarity', 'fit', 'market', 'speed', 'risk'] as const;
-export type Dimension = (typeof DIMENSIONS)[number];
-export type Scores = Record<Dimension, number>;
-
-export const DIMENSION_LABELS: Record<Dimension, string> = {
-  clarity: 'Clarity',
-  fit: 'User-idea fit',
-  market: 'Market demand',
-  speed: 'Speed to value',
-  risk: 'Completion risk',
-};
-
-export const DIMENSION_HELP: Record<Dimension, string> = {
-  clarity: 'Can this be broken into daily tasks with deliverables someone else could check?',
-  fit: 'Is the work a stretch you can just about meet, rather than far above or far below you?',
-  market: 'Do people already pay for this kind of thing?',
-  speed: 'Can something usable exist inside the sprint window?',
-  risk: 'How likely is this to be finished rather than abandoned?',
-};
-
-/** Higher is better on every axis, including risk (10 = least likely to quit). */
-export const WARN_THRESHOLD = 4;
-
-// ---------------------------------------------------------------------------
-// The commitment score
-// ---------------------------------------------------------------------------
-
-/**
- * The five dimensions above answer "is this a good idea". These five answer
- * the only question that decides what day one should be: is THIS person going
- * to finish THIS thing, and what is the largest thing nobody knows yet?
- *
- * It is not a second opinion on the first score. It is a re-projection of it
- * onto axes that have a consequence, plus two facts the first score never had
- * access to - how much evidence actually exists, and what they said about
- * themselves in onboarding.
- *
- * Deliberately NOT a third model call. Groq's allowance is 200,000 tokens a
- * day for the whole product and one plan costs about 34,000; spending another
- * call to re-derive numbers already in hand would buy nothing. Two of these
- * axes are already scored, and the other three are facts about provenance and
- * self-report that code knows better than a model does. The model contributes
- * exactly one thing here, in forty tokens on a call already being made: which
- * unknown is biggest, and what would shrink it fastest.
- */
-export const COMMITMENT_DIMENSIONS = [
-  'demand',
-  'feasibility',
-  'time',
-  'evidence',
-  'motivation',
-] as const;
-export type CommitmentDimension = (typeof COMMITMENT_DIMENSIONS)[number];
-
-export const COMMITMENT_LABELS: Record<CommitmentDimension, string> = {
-  demand: 'Demand',
-  feasibility: 'Feasibility',
-  time: 'Time required',
-  evidence: 'Evidence',
-  motivation: 'Personal motivation',
-};
-
-export const COMMITMENT_HELP: Record<CommitmentDimension, string> = {
-  demand: 'Do people already pay for this kind of thing?',
-  feasibility: 'Can you build this with the skills and tools you actually have?',
-  time: 'Does the work fit the deadline and the hours you said you have?',
-  evidence: 'How much of this rests on something real rather than on an assumption?',
-  motivation: 'How much of yourself did you say you are putting in?',
-};
-
-export type CommitmentResult = {
-  scores: Record<CommitmentDimension, number>;
-  /** 0-100. Not a grade. The input to what the first deliverables should be. */
-  confidence: number;
-  /** The weakest axis. This is what the first days get pointed at. */
-  weakest: CommitmentDimension;
-  biggestUnknown: string;
-  firstMove: string;
-};
+import {
+  COMMITMENT_DIMENSIONS,
+  DIMENSIONS,
+  DIMENSION_LABELS,
+  WARN_THRESHOLD,
+  type CommitmentDimension,
+  type CommitmentResult,
+  type Dimension,
+  type Scores,
+} from './score-display';
+export * from './score-display';
 
 export type CommitmentContext = {
   /** Where the idea came from, which is what `evidence` is really about. */
@@ -229,7 +161,7 @@ export function commitmentScore(
     confidence: Math.round(weighted * 10),
     weakest,
     biggestUnknown: model?.biggestUnknown?.trim() || DEFAULT_UNKNOWN[weakest],
-    firstMove: model?.firstMove?.trim() || DEFAULT_FIRST_MOVE[weakest],
+    firstMove: model?.firstMove?.trim() || firstMoveFor(weakest, ctx.dailyMinutes),
   };
 }
 
@@ -244,25 +176,45 @@ const DEFAULT_UNKNOWN: Record<CommitmentDimension, string> = {
   demand: 'Whether anyone is already paying for something like this.',
   feasibility: 'Whether you can build the hardest part of this with the tools you have.',
   time: 'Whether this fits the deadline you chose, at the hours you have.',
-  evidence: 'Whether people actually want this. Nothing here rests on anything real yet.',
+  evidence: 'Whether the people you want to help already struggle with this problem.',
   motivation: 'Whether this is the thing you will still care about in two weeks.',
 };
 
 const DEFAULT_FIRST_MOVE: Record<CommitmentDimension, string> = {
   demand:
     'Find five products people already pay for that solve this, and write down what each of them charges.',
-  feasibility: 'Build the single hardest piece, badly, and get it running.',
-  time: 'Cut the scope to the smallest version that would still be worth having, and write it down.',
-  evidence: 'Talk to five people with this problem and write down what they said, in their words.',
-  motivation:
-    'Write down, in one paragraph, what has to be true in a month for this to have been worth it.',
+  feasibility: 'Make a working example of the hardest step. Record one successful run.',
+  time: 'Pick one result your first user needs. List what you need to build for it and what can wait.',
+  evidence:
+    'Find three examples of people describing this problem. Save the sources and note what they tried.',
+  motivation: 'Write one outcome that would make this week worthwhile and how you’ll measure it.',
 };
+
+function firstMoveFor(dimension: CommitmentDimension, minutes: number | null) {
+  if (!minutes || minutes >= 90) return DEFAULT_FIRST_MOVE[dimension];
+  switch (dimension) {
+    case 'evidence':
+      return 'Find one public post where someone describes this problem. Save the link and write down what they tried.';
+    case 'demand':
+      return 'Find one product that solves a similar problem. Save its pricing page and note who pays for it.';
+    case 'feasibility':
+      return 'Sketch the hardest step. Record a short walkthrough of how someone would use it.';
+    default:
+      return DEFAULT_FIRST_MOVE[dimension];
+  }
+}
 
 export type ScoreContext = {
   ideaText: string;
   idea?: Pick<
     IdeaLibrary,
-    'name' | 'description' | 'category' | 'difficulty' | 'source' | 'timeToFirstDollar' | 'upfrontCost'
+    | 'name'
+    | 'description'
+    | 'category'
+    | 'difficulty'
+    | 'source'
+    | 'timeToFirstDollar'
+    | 'upfrontCost'
   > | null;
   skills?: string[];
   dailyHours?: number | null;
@@ -495,7 +447,9 @@ function describePairing(ctx: ScoreContext, idea: z.infer<typeof ideaSchema>): s
 
   lines.push(
     `SKILLS: ${ctx.skills?.length ? ctx.skills.join(', ') : 'not asked'}`,
-    `HOURS PER DAY: ${ctx.dailyHours ?? 'not asked'}`,
+    ctx.dailyHours
+      ? `TIME AVAILABLE: ${Math.round(ctx.dailyHours * 60)} minutes per day. The firstMove and its proof must fit within this time.`
+      : 'HOURS PER DAY: not asked',
     `BUDGET: ${ctx.budget ?? 'not asked'}`,
   );
 
@@ -542,19 +496,21 @@ export async function scoreIdea(ctx: ScoreContext): Promise<ScoreResult> {
   const key = cacheKey(ctx);
   const cached = IDEA_CACHE.get(key);
 
-  const idea = cached ?? (await chatJson(
-    {
-      model: env.scoringModel,
-      system: IDEA_SYSTEM,
-      user: describeIdea(ctx),
-      maxTokens: 400,
-      // Zero. This is a rubric, not a creative task: the same idea scored
-      // twice must not come back a band apart, or the number means nothing.
-      temperature: 0,
-      timeoutMs: 20_000,
-    },
-    (value) => ideaSchema.safeParse(value).data ?? null,
-  ));
+  const idea =
+    cached ??
+    (await chatJson(
+      {
+        model: env.scoringModel,
+        system: IDEA_SYSTEM,
+        user: describeIdea(ctx),
+        maxTokens: 400,
+        // Zero. This is a rubric, not a creative task: the same idea scored
+        // twice must not come back a band apart, or the number means nothing.
+        temperature: 0,
+        timeoutMs: 20_000,
+      },
+      (value) => ideaSchema.safeParse(value).data ?? null,
+    ));
 
   // Without the idea half there is nothing to pair against, so fall all the
   // way back rather than guessing three of the five.
@@ -640,7 +596,8 @@ export function totalOf(scores: Scores): number {
 // ---------------------------------------------------------------------------
 
 const VAGUE = /\b(something|somehow|maybe|kind of|sort of|stuff|etc|various|a bunch)\b/i;
-const CONCRETE = /\b(\d+|landing page|newsletter|app|api|dashboard|template|course|store|prototype|mvp|extension|plugin|agency|service)\b/i;
+const CONCRETE =
+  /\b(\d+|landing page|newsletter|app|api|dashboard|template|course|store|prototype|mvp|extension|plugin|agency|service)\b/i;
 const MULTI_PART = /\b(and then|also|plus|as well as|after that|eventually)\b/i;
 /** Categories where somebody is demonstrably already paying somebody else. */
 const PROVEN_MARKET =
@@ -747,7 +704,8 @@ const CAPABILITY_RANK: Record<ExperienceLevel, number> = {
 const HEURISTIC_SUGGESTIONS: Record<Dimension, string> = {
   clarity: 'Name one concrete deliverable and how many of them the first version contains.',
   fit: 'Move the first sprint one step toward what is already familiar, and keep the harder version for the second.',
-  market: 'Name one company already charging for something like this, and one person who would pay you.',
+  market:
+    'Name one company already charging for something like this, and one person who would pay you.',
   speed: 'Cut to the single slice that could be usable inside the sprint window.',
   risk: 'Pick the version that finishes without needing anyone else to reply.',
 };
@@ -762,11 +720,4 @@ export function bandSentence(total: number): string {
   if (total >= 30) return 'Decent fit, with real gaps.';
   if (total >= 20) return 'Risky. This one needs a narrower scope to survive.';
   return 'The numbers say pick something else. The choice is still yours.';
-}
-
-export function band(total: number): 'strong' | 'decent' | 'risky' | 'poor' {
-  if (total >= 40) return 'strong';
-  if (total >= 30) return 'decent';
-  if (total >= 20) return 'risky';
-  return 'poor';
 }

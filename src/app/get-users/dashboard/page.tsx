@@ -1,10 +1,15 @@
+import { ArrowRight } from 'lucide-react';
+import { NotificationLink } from '@/components/notification-link';
+import { CampaignNav } from '@/components/get-users/campaign-nav';
+import { Button } from '@/components/ui/button';
+import { estimate } from '@/lib/task-display';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CampaignStatus, ExperimentVerdict } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { diagnoseFunnel } from '@/lib/acquire/funnel';
-import { resolveFunnel } from '@/lib/acquire/prospects';
+import { resolveFunnel, awaitingReply } from '@/lib/acquire/prospects';
 import { suggestExperiment } from '@/lib/acquire/experiments';
 import { PLAYBOOKS } from '@/lib/acquire/playbooks';
 import type { ChannelId } from '@/lib/acquire/channels';
@@ -18,18 +23,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/**
- * Action-first dashboard.
- *
- * The job of this page, in priority order:
- *   1. Tell the user what to do today (task card, always above-fold)
- *   2. Show where they are in the week (funnel chain)
- *   3. Show the numbers — but only when they mean something (non-zero funnel)
- *   4. Experiment panel — only when there is something to read
- *
- * The bottleneck diagnosis is demoted to a secondary read because it belongs
- * on the readout page. Here it confirms context; it does not lead.
- */
 export default async function CampaignDashboardPage() {
   const user = await getCurrentUser();
 
@@ -53,7 +46,16 @@ export default async function CampaignDashboardPage() {
     include: {
       prospects: { select: { stage: true, contactedAt: true, repliedAt: true } },
       experiments: { orderBy: { startedAt: 'desc' } },
-      tasks: { orderBy: { dayNumber: 'asc' } },
+      tasks: {
+        orderBy: { dayNumber: 'asc' },
+        select: {
+          dayNumber: true,
+          status: true,
+          title: true,
+          deliverable: true,
+          estimatedHours: true,
+        },
+      },
     },
   });
 
@@ -107,211 +109,148 @@ export default async function CampaignDashboardPage() {
     closedAt: x.closedAt?.toISOString() ?? null,
   });
 
-  // The current task is the first non-completed one. If everything is done,
-  // still show the last task so the user has context.
-  const currentTask =
-    campaign.tasks.find((t) => t.status !== 'COMPLETED') ??
-    campaign.tasks[campaign.tasks.length - 1] ??
-    null;
-
-  const completedCount = campaign.tasks.filter((t) => t.status === 'COMPLETED').length;
-  const totalTasks = campaign.tasks.length;
-
-  // Funnel has meaningful data once at least one person has been found.
-  const funnelHasData = funnel.found > 0;
-
-  // Experiments section is only worth showing if there is something running or
-  // something that has been closed. A blank suggestion panel reads as noise.
-  const experimentsHaveData = running !== null || past.length > 0;
-
+  const current = campaign.tasks.find((d) => d.status === 'UNLOCKED');
+  const done = campaign.tasks.filter((d) => d.status === 'COMPLETED').length;
+  const finished = done > 0 && done === campaign.tasks.length;
+  const now = Date.now();
+  const waiting = campaign.prospects.filter((row) => awaitingReply(row, now)).length;
   return (
     <Shell>
-      {/* ---- Page header -------------------------------------------------- */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="eyebrow">This week</p>
-        <div className="flex items-center gap-4">
-          {totalTasks > 0 && (
-            <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
-              {completedCount}/{totalTasks} days done
-            </span>
-          )}
-          <Link
-            href="/get-users?start=1"
-            className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
-          >
-            New campaign →
+      <CampaignNav current="dashboard" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="eyebrow">Get users {channelLabel && ' / ' + channelLabel}</p>
+        <div className="flex flex-wrap items-center gap-x-4">
+          <NotificationLink user={user} />
+          <Link className="link text-sm" href="/get-users?start=1">
+            New campaign
           </Link>
         </div>
       </div>
-
-      {/* ---- Task card — always first, always action-first ----------------- */}
-      {currentTask ? (
-        <>
-          <h1 className="display mt-6 max-w-[28ch] text-balance text-[clamp(1.75rem,5vw,2.5rem)] leading-tight">
-            {currentTask.title}
-          </h1>
-
-          <p className="mt-3 max-w-[58ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
-            {currentTask.description}
-          </p>
-
-          {/* Target + proof — the two things that define "done" */}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-card/60 px-3 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-              Day {currentTask.dayNumber}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-card/60 px-3 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-              {currentTask.estimatedHours}h estimated
-            </span>
-          </div>
-
-          {/* Deliverable — one sentence on what done looks like */}
-          <div className="mt-5 max-w-[62ch] border-l-2 border-primary bg-primary/[0.04] px-5 py-4">
-            <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-primary">
-              Done when
+      <h1 className="display mt-3 max-w-[42ch] text-4xl [overflow-wrap:anywhere] sm:text-5xl">
+        {campaign.product}
+      </h1>
+      <p className="mt-3 max-w-[70ch] text-muted-foreground">{campaign.firstGoal}</p>
+      <div className="mt-7 grid items-start gap-5 lg:grid-cols-[1.45fr_1fr]">
+        <div className="min-w-0 space-y-5">
+          <section className="mesh rounded-2xl border border-primary/25 bg-card p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="eyebrow">
+                {current
+                  ? `Day ${current.dayNumber} of ${campaign.tasks.length} · ${estimate(current.estimatedHours)}`
+                  : finished
+                    ? 'Week complete'
+                    : 'Your first week'}
+              </p>
+              <div className="flex gap-1" role="progressbar" aria-label="Outreach days completed" aria-valuemin={0} aria-valuemax={campaign.tasks.length || 7} aria-valuenow={done}>
+                {campaign.tasks.map((d) => (
+                  <span
+                    key={d.dayNumber}
+                    className={
+                      'h-2 w-4 rounded-sm ' +
+                      (d.status === 'COMPLETED'
+                        ? 'bg-primary'
+                        : d.status === 'UNLOCKED'
+                          ? 'bg-amber-500'
+                          : 'bg-primary/15')
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+            <h2 className="display mt-6 text-3xl leading-tight [overflow-wrap:anywhere] sm:text-4xl">
+              {current?.title ??
+                (finished ? 'Seven days of outreach complete.' : 'Build your seven-day plan')}
+            </h2>
+            <p className="mt-3 leading-relaxed text-muted-foreground">
+              {current?.deliverable ??
+                (finished
+                  ? 'Review the numbers, then pick one change to test.'
+                  : 'Get a daily task, a time estimate and a clear way to show what you did.')}
             </p>
-            <p className="mt-1 text-[1.0rem] leading-relaxed text-foreground">
-              {currentTask.deliverable}
+            <Button asChild className="mt-6">
+              <Link href={finished ? '/get-users/funnel' : '/get-users/plan'}>
+                {finished
+                  ? 'Review results'
+                  : current
+                    ? 'Open day ' + current.dayNumber
+                    : 'Plan my week'}
+                <ArrowRight data-arrow />
+              </Link>
+            </Button>
+          </section>
+          <section className="rounded-2xl border bg-card p-5 sm:p-7">
+            <h2 className="display text-2xl">
+              {waiting ? waiting + ' waiting for a reply' : 'Your next conversation'}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {waiting
+                ? 'These contacts have been waiting at least three days. Check the thread before following up.'
+                : campaign.prospects.length
+                  ? 'Save what you hear and update each person’s stage after you talk.'
+                  : 'Use your campaign’s search phrases to find a person who has mentioned this problem.'}
             </p>
-          </div>
-
-          {/* Primary CTA */}
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link
-              href="/get-users/plan"
-              className="inline-flex items-center rounded-lg bg-foreground px-5 py-2.5 font-mono text-[0.6875rem] font-medium uppercase tracking-wider text-background transition-opacity hover:opacity-90"
-            >
-              Open Day {currentTask.dayNumber} Task →
-            </Link>
-            <Link href="/get-users/messaging" className="link text-[0.8125rem]">
-              Outreach messages
-            </Link>
-          </div>
-        </>
-      ) : (
-        /* No plan yet — send them to the plan page to generate one */
-        <>
-          <h1 className="display mt-6 max-w-[22ch] text-balance text-[clamp(1.75rem,5vw,2.5rem)] leading-tight">
-            {verdict.headline}
-          </h1>
-          <p className="mt-4 max-w-[58ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
-            {verdict.detail}
+            <div className="mt-4 flex flex-wrap gap-5 text-sm">
+              <Link
+                className="link"
+                href={waiting ? '/get-users/people?view=waiting' : '/get-users/people'}
+              >
+                {waiting ? 'Review follow-ups' : 'Find and track people'}
+              </Link>
+              <Link className="link" href="/get-users/messaging">
+                Write a draft
+              </Link>
+            </div>
+          </section>
+        </div>
+        <section className="min-w-0 rounded-2xl border bg-card p-5 sm:p-7">
+          <h2 className="display text-3xl">Your funnel</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {source === 'prospects' ? 'From your people list' : 'Manual counts'}
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link
-              href="/get-users/plan"
-              className="inline-flex items-center rounded-lg bg-foreground px-5 py-2.5 font-mono text-[0.6875rem] font-medium uppercase tracking-wider text-background transition-opacity hover:opacity-90"
-            >
-              Build this week&apos;s plan →
-            </Link>
-          </div>
-        </>
-      )}
-
-      {/* ---- This week's goal chain --------------------------------------- */}
-      {totalTasks > 0 && (
-        <section className="mt-10 border-t pt-6">
-          <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-            This week&apos;s goal
-          </p>
-          <p className="mt-2 text-[0.9375rem] leading-relaxed text-foreground">
-            {verdict.action}
-          </p>
-          <Link href="/get-users/plan" className="link mt-3 inline-block text-[0.8125rem]">
-            View 7-day schedule
+          <ul className="my-5 space-y-3">
+            {verdict.stages.map(({ key, label, value }) => (
+              <li key={key} className="grid grid-cols-[7rem_1fr_auto] items-center gap-3 text-sm">
+                <span>{label}</span>
+                <span className="h-2 rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full bg-primary"
+                    style={{
+                      width: (funnel.found ? Math.min(100, (100 * value) / funnel.found) : 0) + '%',
+                    }}
+                  />
+                </span>
+                <span className="stat">{value}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t pt-4 text-sm leading-relaxed">{verdict.action}</p>
+          <Link href="/get-users/funnel" className="link mt-4 inline-block text-sm">
+            Review funnel
           </Link>
         </section>
+      </div>
+      {campaign.diagnosis && (
+        <details className="mt-6 rounded-xl border p-5 text-sm">
+          <summary className="cursor-pointer font-medium">Campaign diagnosis</summary>
+          <p className="mt-3 leading-relaxed">{campaign.diagnosis}</p>
+          {campaign.biggestRisk && (
+            <p className="mt-2 text-muted-foreground">{campaign.biggestRisk}</p>
+          )}
+        </details>
       )}
-
-      {/* ---- The funnel — only when there is real data -------------------- */}
-      {funnelHasData && (
-        <section className="mt-10 border-t pt-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-            <div>
-              <p className="eyebrow">The funnel</p>
-              <p className="mt-1 text-[0.875rem] text-muted-foreground">
-                Where people drop out between finding them and paying.
-              </p>
-            </div>
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-              {source === 'prospects'
-                ? `${campaign.prospects.length} people on your list`
-                : 'From the numbers you typed'}
-            </p>
-          </div>
-
-          <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {(
-              [
-                ['Found', funnel.found],
-                ['Contacted', funnel.contacted],
-                ['Replied', funnel.replied],
-                ['Conversation', funnel.conversations],
-                ['Demo booked', funnel.trials],
-                ['Tried it', funnel.active],
-                ['Paying', funnel.paying],
-              ] as const
-            ).map(([label, value]) => (
-              <div
-                key={label}
-                className="rounded-lg border border-border/70 bg-card/50 px-3.5 py-3 transition-colors hover:border-border hover:bg-card"
-              >
-                <dt className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-                  {label}
-                </dt>
-                <dd className="stat mt-1 text-[1.5rem] font-semibold tabular-nums text-foreground">
-                  {value.toLocaleString('en-US')}
-                </dd>
-              </div>
-            ))}
-          </dl>
-
-          <p className="mt-5 text-[0.875rem]">
-            <Link href="/get-users/people" className="link">
-              {source === 'prospects' ? 'Manage the list' : 'Track people by name instead'}
-            </Link>
-            <span className="mx-3 text-muted-foreground">·</span>
-            <Link href="/get-users/funnel" className="link">
-              Type the numbers
-            </Link>
-          </p>
-        </section>
-      )}
-
-      {/* ---- Experiments — only when there is something to read ----------- */}
-      {experimentsHaveData && (
-        <div className="mt-12 border-t pt-8">
-          <ExperimentPanel
-            running={running ? serialise(running) : null}
-            past={past.map(serialise)}
-            suggestion={suggestion}
-          />
-        </div>
-      )}
-
-      {/* ---- Playbook reference — always available ------------------------ */}
-      <div className="mt-12 border-t pt-8">
+      <div className="mt-9 border-t pt-7">
+        <ExperimentPanel
+          running={running ? serialise(running) : null}
+          past={past.map(serialise)}
+          suggestion={suggestion}
+        />
+      </div>
+      <div className="mt-10 border-t pt-7">
         <PlaybookPanel primary={primary && PLAYBOOKS[primary] ? primary : null} />
       </div>
-
-      {/* ---- If funnel is empty, show a quiet nudge to start tracking ----- */}
-      {!funnelHasData && (
-        <p className="mt-8 text-[0.8125rem] text-muted-foreground">
-          Once you&apos;ve found your first contacts, the funnel will appear here.{' '}
-          <Link href="/get-users/people" className="link">
-            Track people by name
-          </Link>{' '}
-          or{' '}
-          <Link href="/get-users/funnel" className="link">
-            type your numbers
-          </Link>
-          .
-        </p>
-      )}
     </Shell>
   );
 }
-
 function labelOf(channel: ChannelId): string {
   const NAMES: Record<ChannelId, string> = {
     reddit: 'Reddit',
@@ -328,5 +267,9 @@ function labelOf(channel: ChannelId): string {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-measure px-6 py-14 sm:py-20">{children}</div>;
+  return (
+    <div className="mx-auto w-full max-w-measure px-5 pt-6 pb-16 [overflow-wrap:anywhere]">
+      {children}
+    </div>
+  );
 }

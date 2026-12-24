@@ -8,31 +8,20 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { OptionCard } from '@/components/ui/option-card';
 import { StallReason } from '@prisma/client';
-import { STALL_LABEL } from '@/lib/stall';
+import { STALL_LABEL, RECOVERY } from '@/lib/blockers';
 import { cn } from '@/lib/utils';
-import { AlertTriangle } from 'lucide-react';
-
-/**
- * The sprint board: every day at a glance, and the quit door.
- *
- * The grid is the honest picture - done, missed, skipped and still to come,
- * all visible at once. Hiding the missed days would make the product a
- * cheerleader, and the whole premise is that it is not one.
- *
- * Quitting lives here rather than on a task, because quitting is a decision
- * about the sprint. It takes a typed reason and a ticked box, which is the
- * amount of friction that separates a bad evening from a decision without
- * becoming a dark pattern.
- */
+import { taskLabel } from '@/lib/task-display';
+import { AlertTriangle, ArrowRight, Check, LockKeyhole, Minus, X } from 'lucide-react';
 
 export type BoardDay = {
   dayNumber: number;
   title: string;
   status: TaskStatus;
-  dueAt: string | null;
+  opens: string | null;
 };
 
 export type SprintBoardProps = {
+  wall: { name: string; idea: string; day: number; total: number } | null;
   days: BoardDay[];
   quitLabel: string;
   undoWindowHours: number;
@@ -46,19 +35,10 @@ export type SprintBoardProps = {
   banDays: number | null;
 };
 
-const DOT: Record<TaskStatus, string> = {
-  COMPLETED: 'bg-primary border-primary',
-  OVERRIDDEN: 'bg-primary/40 border-primary/40',
-  MISSED: 'bg-destructive/70 border-destructive/70',
-  UNLOCKED: 'bg-background border-foreground',
-  IN_PROGRESS: 'bg-background border-foreground',
-  DISPUTED: 'bg-background border-foreground',
-  LOCKED: 'bg-transparent border-border',
-};
-
 const OPEN: TaskStatus[] = [TaskStatus.UNLOCKED, TaskStatus.IN_PROGRESS, TaskStatus.DISPUTED];
 
 export function SprintBoard({
+  wall,
   days,
   quitLabel,
   undoWindowHours,
@@ -68,6 +48,9 @@ export function SprintBoard({
   maxPauseDays,
   banDays,
 }: SprintBoardProps) {
+  const [expanded, setExpanded] = React.useState(false);
+  const start = Math.max(0, Math.min(currentDay - 3, days.length - 7));
+  const visible = expanded ? days : days.slice(start, start + 7);
   const [quitting, setQuitting] = React.useState(false);
   const [pausing, setPausing] = React.useState(false);
   const [reason, setReason] = React.useState('');
@@ -91,7 +74,7 @@ export function SprintBoard({
           reason: reason.trim(),
           confirm: true,
           blocker: blocker ?? undefined,
-          helpWanted,
+          helpWanted: !!wall && helpWanted,
         }),
       });
       const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -125,83 +108,95 @@ export function SprintBoard({
 
   return (
     <>
-      <section className="mt-10 rounded-2xl border border-border/80 bg-card p-6 sm:p-7 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div>
-            <h3 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
-              Sprint Roadmap
-            </h3>
-            <p className="text-[0.8125rem] text-muted-foreground mt-0.5">
-              Every day ends in a deliverable. Days unlock one by one as proof is verified.
-            </p>
-          </div>
-          <span className="font-mono text-xs px-3 py-1 rounded-full bg-muted font-medium text-foreground">
-            Day {currentDay} of {days.length}
-          </span>
+      <section className="mt-9">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="display text-[1.75rem]">Daily plan</h2>
+          {days.length > 7 && (
+            <button
+              type="button"
+              className="min-h-11 text-sm font-medium text-primary hover:underline"
+              aria-expanded={expanded}
+              aria-controls="sprint-days"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? 'Show nearby days' : `Show all ${days.length} days`}
+            </button>
+          )}
         </div>
-
-        <ol className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(2.75rem,1fr))]">
-          {days.map((day) => {
+        <ol
+          id="sprint-days"
+          className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm"
+        >
+          {visible.map((day) => {
             const open = OPEN.includes(day.status);
-            const reachable = day.status !== TaskStatus.LOCKED;
-            const completed = day.status === TaskStatus.COMPLETED;
+            const locked = day.status === TaskStatus.LOCKED;
             const missed = day.status === TaskStatus.MISSED;
-            const skipped = day.status === TaskStatus.OVERRIDDEN;
-            const label = `Day ${day.dayNumber}: ${day.title}`;
-
-            const node = (
-              <span
-                title={label}
-                aria-label={label}
-                className={cn(
-                  'relative flex h-11 sm:h-12 w-full flex-col items-center justify-center rounded-xl border text-xs font-mono transition-all duration-200 select-none',
-                  completed && 'bg-primary border-primary text-primary-foreground font-semibold shadow-sm',
-                  skipped && 'bg-primary/15 border-primary/30 text-primary font-medium',
-                  missed && 'bg-destructive/15 border-destructive/40 text-destructive font-medium',
-                  open && 'ring-2 ring-primary ring-offset-2 ring-offset-background bg-primary/10 border-primary text-foreground font-bold shadow-glow',
-                  !reachable && 'bg-muted/30 border-border/50 text-muted-foreground/50',
-                  reachable && !completed && !open && !missed && !skipped && 'bg-card border-border hover:border-foreground/40 text-foreground',
-                )}
-              >
-                <span>{day.dayNumber}</span>
-                {open && (
-                  <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary animate-pulse" />
-                )}
-              </span>
-            );
-
+            const Icon = open
+              ? ArrowRight
+              : locked
+                ? LockKeyhole
+                : missed
+                  ? X
+                  : day.status === TaskStatus.COMPLETED
+                    ? Check
+                    : Minus;
             return (
               <li key={day.dayNumber}>
-                {reachable ? (
-                  <Link href={`/sprint/day/${day.dayNumber}`} className="block group">
-                    {node}
-                  </Link>
-                ) : (
-                  node
-                )}
+                <Link
+                  href={`/sprint/day/${day.dayNumber}`}
+                  className={cn(
+                    'grid items-center gap-x-3 gap-y-1 px-4 py-4 [grid-template-columns:3.5rem_minmax(0,1fr)] hover:bg-muted/60 focus-visible:ring-inset sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-6',
+                    open && 'bg-primary/[.07]',
+                  )}
+                >
+                  <span className="stat self-start pt-0.5 text-xs text-muted-foreground">
+                    Day {day.dayNumber}
+                  </span>
+                  <span
+                    className={cn(
+                      'min-w-0 break-words text-sm leading-relaxed',
+                      locked ? 'text-muted-foreground' : 'font-medium',
+                    )}
+                  >
+                    {day.title}
+                  </span>
+                  <span
+                    className={cn(
+                      'col-start-2 flex items-center gap-2 text-xs sm:col-start-auto',
+                      missed
+                        ? 'text-destructive'
+                        : locked || (paused && open)
+                          ? 'text-muted-foreground'
+                          : 'text-primary',
+                    )}
+                  >
+                    <Icon className="size-3.5 shrink-0" aria-hidden />
+                    {paused && open
+                      ? 'Paused'
+                      : locked && day.opens
+                        ? `Opens ${day.opens}`
+                        : taskLabel[day.status]}
+                  </span>
+                </Link>
               </li>
             );
           })}
         </ol>
-
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/50 pt-4 text-xs font-mono text-muted-foreground">
-          <Legend className="bg-primary border-primary text-primary-foreground" label="Completed" />
-          <Legend className="ring-2 ring-primary bg-primary/10 border-primary text-primary" label={`Today (Day ${currentDay})`} />
-          <Legend className="bg-primary/20 border-primary/40" label="Skipped" />
-          <Legend className="bg-destructive/20 border-destructive/40" label="Missed" />
-          <Legend className="bg-muted/40 border-border/60" label="Locked" />
-        </div>
       </section>
 
       {/* ---- Stopping the clock ---------------------------------------------- */}
-      <section className="mt-8 rounded-xl border border-border/60 bg-muted/20 p-5">
+      <section
+        id="sprint-controls"
+        className={cn(
+          'mt-6 scroll-mt-20 rounded-xl border border-border/60 bg-muted/20 p-5',
+          !canPause && !paused && 'hidden',
+        )}
+      >
         {paused ? (
           <div className="rounded-lg border border-primary/40 bg-primary/[0.04] p-5">
             <p className="eyebrow text-primary">Paused</p>
             <p className="mt-2 text-[0.9375rem] leading-relaxed">
-              Nothing is running: no emails, no missed days, no clock. When you come back, every
-              remaining day is re-dated from your next check-in, so none of this time counts
-              against you.
+              Resume to schedule the remaining days from your next check-in.
             </p>
             <Button
               className="mt-4"
@@ -212,7 +207,9 @@ export function SprintBoard({
                 try {
                   const res = await fetch('/api/l2/sprint/resume', { method: 'POST' });
                   if (!res.ok) {
-                    const data = (await res.json().catch(() => null)) as { message?: string } | null;
+                    const data = (await res.json().catch(() => null)) as {
+                      message?: string;
+                    } | null;
                     setError(data?.message ?? 'That did not go through.');
                     return;
                   }
@@ -224,7 +221,7 @@ export function SprintBoard({
                 }
               }}
             >
-              {pausing ? 'Starting again…' : 'Start again'}
+              {pausing ? 'Starting again…' : 'Resume sprint'}
             </Button>
           </div>
         ) : (
@@ -246,7 +243,9 @@ export function SprintBoard({
                       body: JSON.stringify({ reason: '' }),
                     });
                     if (!res.ok) {
-                      const data = (await res.json().catch(() => null)) as { message?: string } | null;
+                      const data = (await res.json().catch(() => null)) as {
+                        message?: string;
+                      } | null;
                       setError(data?.message ?? 'That did not go through.');
                       return;
                     }
@@ -279,7 +278,7 @@ export function SprintBoard({
             <button
               type="button"
               onClick={() => setQuitting(true)}
-              className="font-mono text-xs text-muted-foreground/80 underline-offset-4 hover:text-destructive hover:underline transition-colors"
+              className="font-mono text-xs text-muted-foreground underline-offset-4 hover:text-destructive hover:underline transition-colors"
             >
               {quitLabel}
             </button>
@@ -298,27 +297,44 @@ export function SprintBoard({
                 ? 'You are on a short exploring run, so there is no lockout — you can start something else straight away.'
                 : `You cannot start another sprint for ${banDays} days.`}{' '}
               {undoWindowHours > 0
-                ? `You will get an email with an undo link that works for ${undoWindowHours} hours.`
-                : 'At this stage there is no undo link.'}
+                ? `You can restore this sprint from your dashboard for ${undoWindowHours} hours.`
+                : 'This decision is final at this stage.'}
             </p>
 
+            {canPause && !paused && (
+              <p className="mt-3 text-sm">
+                Need a break?{' '}
+                <a href="#sprint-controls" className="link" onClick={() => setQuitting(false)}>
+                  Review your pause option
+                </a>
+              </p>
+            )}
+            <label htmlFor="quit-reason" className="mt-6 block text-sm font-medium">
+              {wall ? 'Public reason for stopping' : 'Reason for stopping'}
+            </label>
             <Textarea
+              id="quit-reason"
+              maxLength={1000}
               rows={3}
-              className="mt-5"
+              className="mt-2"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="What made you stop? (at least 10 characters)"
             />
             <p className="mt-2 text-xs text-muted-foreground">
-              This is not a hoop. It is the one piece of data that tells the next person why this
-              idea is harder than it looks.
+              {wall
+                ? 'Anyone can read this after review. Leave out contact details and sensitive information.'
+                : 'Your reason stays off the Wall and is never shared with a partner.'}
             </p>
 
             {/*
               The bucket, separately from the words.
             */}
             <p className="mt-6 text-[0.875rem] font-medium text-foreground">
-              Closest to what happened? <span className="font-normal text-muted-foreground font-mono text-xs">(Optional)</span>
+              Closest to what happened?{' '}
+              <span className="font-normal text-muted-foreground font-mono text-xs">
+                (Optional)
+              </span>
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {(Object.keys(STALL_LABEL) as StallReason[]).map((key) => (
@@ -334,21 +350,41 @@ export function SprintBoard({
             {/*
               Opt-in, and it produces a relayed email rather than an introduction
             */}
+            {blocker && (
+              <p className="mt-4 rounded-lg bg-muted p-4 text-sm">
+                <strong>Another option</strong> · {RECOVERY[blocker].step}{' '}
+                {RECOVERY[blocker].example}
+              </p>
+            )}
+            {wall && (
+              <div className="mt-5 rounded-xl border border-primary/25 bg-primary/[.04] p-4 [overflow-wrap:anywhere]">
+                <p className="eyebrow">
+                  Wall preview · Day {wall.day} of {wall.total}
+                </p>
+                <p className="display mt-3 text-2xl">{wall.idea}</p>
+                <p className="mt-2 text-sm">{reason.trim() || 'Your reason will appear here.'}</p>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {wall.name}
+                  {blocker && ' · ' + STALL_LABEL[blocker]}
+                </p>
+              </div>
+            )}
             <div className="mt-5 space-y-3 pt-2">
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <Checkbox
-                  checked={helpWanted}
-                  onCheckedChange={(value) => setHelpWanted(value === true)}
-                  className="mt-0.5"
-                />
-                <span className="text-[0.875rem] leading-relaxed text-foreground/90">
-                  Let people who have been past this point send me one message.
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    Relayed by email. They never see your address, you never see theirs, and nothing
-                    is posted back to the wall.
+              {wall && (
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <Checkbox
+                    checked={helpWanted}
+                    onCheckedChange={(value) => setHelpWanted(value === true)}
+                    className="mt-0.5"
+                  />
+                  <span className="text-[0.875rem] leading-relaxed text-foreground/90">
+                    Allow visitors to offer help by email.
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Your email address stays hidden. You can stop offers from Accountability.
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              )}
 
               <label className="flex cursor-pointer items-start gap-2.5">
                 <Checkbox
@@ -357,6 +393,7 @@ export function SprintBoard({
                   className="mt-0.5"
                 />
                 <span className="text-[0.875rem] leading-relaxed font-medium text-foreground">
+                  {wall && 'I understand my entry can appear on the public Wall. '}
                   {banDays === null
                     ? 'I understand this ends the sprint.'
                     : `I understand this ends the sprint and blocks a new one for ${banDays} days.`}
@@ -384,7 +421,15 @@ export function SprintBoard({
               >
                 {busy ? 'Ending…' : 'End my sprint'}
               </Button>
-              <Button variant="quiet" onClick={() => setQuitting(false)} disabled={busy}>
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  setQuitting(false);
+                  setConfirmed(false);
+                  setHelpWanted(false);
+                }}
+                disabled={busy}
+              >
                 Keep going with sprint
               </Button>
             </div>
@@ -399,14 +444,5 @@ export function SprintBoard({
         )}
       </section>
     </>
-  );
-}
-
-function Legend({ className, label }: { className: string; label: string }) {
-  return (
-    <span className="flex items-center gap-1.5">
-      <span className={cn('h-2.5 w-2.5 rounded-sm border', className)} />
-      {label}
-    </span>
   );
 }

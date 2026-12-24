@@ -1,0 +1,200 @@
+.sprint {
+  position: relative;
+  --tone: hsl(var(--primary));
+  --paper: hsl(var(--card));
+  --gold: hsl(var(--ochre));
+  scroll-margin-top: 6rem;
+  margin-inline: auto;
+  width: 100%;
+  max-width: 26.25rem;
+  --sign: 1;
+}
+.sprint[data-direction='-1'] {
+  --sign: -1;
+}
+
+.deck {
+  touch-action: pan-y pinch-zoom;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: hsl(var(--muted));
+  border-radius: 1.25rem;
+  border: 1px solid hsl(var(--foreground) / 0.14);
+  box-shadow: var(--shadow-lg);
+}
+.card {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: hsl(var(--card-foreground));
+  transition-property: none;
+}
+.card[data-state='preview'],
+.card[data-state='hidden'],
+.card[data-state='leave'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(110deg, hsl(var(--primary) / 0.025), hsl(var(--primary) / 0.09));
+  padding: 1.25rem 1.5rem;
+  min-height: 6.5rem;
+  border-bottom: 1px dashed hsl(var(--primary) / 0.32);
+  overflow: hidden;
+}
+.cover h2 {
+  max-width: 17ch;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.cover > svg {
+  color: var(--tone);
+  position: absolute;
+  right: 0;
+  width: min(49%, 10.5rem);
+  mask-image: linear-gradient(to right, transparent, black 32%);
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.25rem clamp(1.25rem, 2vw, 1.75rem) 1.375rem;
+}
+.proof {
+  color: var(--tone);
+  display: flex;
+  align-items: flex-start;
+  margin-top: auto;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+}
+.proof span {
+  color: hsl(var(--card-foreground));
+}
+.proof strong {
+  color: var(--tone);
+}
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 1.125rem auto 0;
+  gap: 0.25rem;
+  width: 95%;
+  color: hsl(var(--foreground));
+}
+.controls > button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid hsl(var(--foreground) / 0.2);
+}
+.controls span {
+  display: grid;
+  place-items: center;
+  width: min(100%, 1.625rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.controls button[aria-pressed='false']:hover span,
+.controls > button:hover {
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  border-color: var(--tone);
+}
+.controls button[aria-pressed='true'] span {
+  background: var(--tone);
+  color: hsl(var(--background));
+}
+@media (max-width: 420px) {
+  .controls {
+    width: 100%;
+  }
+  .cover {
+    padding: 1rem 1.25rem;
+  }
+  .cover h2 {
+    max-width: 14ch;
+  }
+  .cover > svg {
+    width: 46%;
+  }
+}
+@media (pointer: coarse) {
+  .deck {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck {
+    /* Slide within one window. Continue from the actual touch position. */
+    --front: translateX(calc(-100% * var(--sign) * var(--pull)));
+    --next: translateX(calc(100% * var(--sign) * (1 - var(--pull))));
+    --duration: calc(390ms - var(--pull) * 205ms);
+    --glide: cubic-bezier(0.22, 0.74, 0.18, 1);
+  }
+  .card[data-state='rest'] {
+    transition: transform 210ms var(--glide);
+  }
+  .card[data-state='drag'] {
+    transform: var(--front);
+  }
+  .card[data-state='preview'] {
+    visibility: visible;
+    transform: var(--next);
+  }
+  .card[data-state='enter'] {
+    animation: arrive var(--duration) var(--glide) both;
+  }
+  .card[data-state='leave'] {
+    animation: depart var(--duration) var(--glide) both;
+  }
+  .controls button:active {
+    transform: scale(0.94);
+  }
+  .controls button,
+  .controls span {
+    transition:
+      transform 150ms,
+      background-color 180ms,
+      color 180ms,
+      border-color 180ms;
+  }
+}
+
+@keyframes arrive {
+  from {
+    transform: var(--next);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes depart {
+  from {
+    visibility: visible;
+    transform: var(--front);
+  }
+  to {
+    visibility: hidden;
+    transform: translateX(calc(-100% * var(--sign)));
+  }
+}

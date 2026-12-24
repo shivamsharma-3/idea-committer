@@ -1,28 +1,21 @@
 import { createHash } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { clearSession, requireUser } from '@/lib/auth';
-import { handler, ok } from '@/lib/api';
+import { fail, handler, ok, parseBody } from '@/lib/api';
+import { z } from 'zod';
+import { forgetScore } from '@/lib/score-claim';
 
 export const runtime = 'nodejs';
 
-/**
- * GDPR / CCPA erasure (TICKET-105).
- *
- * Anonymise rather than hard-delete. The sprint shapes - how long people last,
- * where they stall, which check-in types get answered - are the dataset in
- * PART 6, and they carry no personal data once the text and the identity are
- * gone. What actually disappears here:
- *
- *   - the email address, replaced by an irreversible digest so a re-signup is
- *     not silently merged into this record
- *   - every word the person wrote: check-ins, coach replies, reflections
- *   - display name, timezone, public page, magic links, analytics rows
- *
- * What survives: day numbers, question types, whether each day was answered,
- * and the completion state.
- */
-export const POST = handler(async () => {
+/** Remove identifying content while retaining de-identified outcome counts. */
+export const POST = handler(async (req) => {
   const user = await requireUser();
+  const confirmation = await parseBody(
+    req,
+    z.object({ userId: z.literal(user.id), confirm: z.literal('DELETE') }).strict(),
+  );
+  if (!confirmation.ok)
+    return fail(400, 'confirmation_required', 'Check the account and type DELETE to confirm.');
   const now = new Date();
 
   await prisma.$transaction(async (tx) => {
@@ -32,15 +25,60 @@ export const POST = handler(async () => {
     });
     const sprintIds = sprints.map((s) => s.id);
 
+    const entries = await tx.wallOfQuitters.findMany({
+      where: { userId: user.id },
+      select: { id: true },
+    });
+    await tx.moderationFlag.deleteMany({
+      where: { subjectType: 'wall', subjectId: { in: entries.map((e) => e.id) } },
+    });
+    await tx.wallOffer.deleteMany({
+      where: { OR: [{ fromUserId: user.id }, { entry: { userId: user.id } }] },
+    });
+    await tx.quitUndo.deleteMany({ where: { userId: user.id } });
+    await tx.accountabilityPartner.deleteMany({ where: { sprintId: { in: sprintIds } } });
     if (sprintIds.length) {
       // Everything the person wrote goes. The task scaffolding stays so the
       // aggregate quit dataset survives, detached from them.
+      const proofIds = await tx.proofSubmission.findMany({
+        where: { userId: user.id },
+        select: { id: true },
+      });
+      const stuckIds = await tx.stuckDay.findMany({
+        where: { userId: user.id },
+        select: { id: true },
+      });
+      await tx.moderationFlag.deleteMany({
+        where: {
+          OR: [
+            { subjectType: 'proof', subjectId: { in: proofIds.map((p) => p.id) } },
+            { subjectType: 'stuck', subjectId: { in: stuckIds.map((p) => p.id) } },
+          ],
+        },
+      });
       await tx.proofSubmission.deleteMany({ where: { userId: user.id } });
       await tx.stuckDay.deleteMany({ where: { userId: user.id } });
       await tx.skipRequest.deleteMany({ where: { userId: user.id } });
+      // The expansion draft also embeds the original idea, commitment and profile.
+      await tx.executionPlan.updateMany({
+        where: { sprintId: { in: sprintIds } },
+        data: { plan: {}, rationale: null },
+      });
       await tx.executionTask.updateMany({
         where: { sprintId: { in: sprintIds } },
         data: {
+          taskTitle: '[removed]',
+          taskDescription: '[removed]',
+          deliverable: '[removed]',
+          questions: [],
+          resources: [],
+          checks: [],
+          whyThisTask: null,
+          toolFree: null,
+          toolPaid: null,
+          toolFreeUrl: null,
+          toolPaidUrl: null,
+          aiRecommendationReason: null,
           proofContent: null,
           proofStorageUrl: null,
           proofReviewNote: null,
@@ -54,6 +92,8 @@ export const POST = handler(async () => {
         data: {
           commitment: '[removed]',
           ideaText: null,
+          stallNote: null,
+          timezone: 'UTC',
           quitReason: null,
           publicSlug: null,
           appealStatement: null,
@@ -71,10 +111,23 @@ export const POST = handler(async () => {
           quitReason: '[removed on request]',
           idea: '[removed]',
           anonymized: true,
+          isVisible: false,
+          helpWanted: false,
+          blockerTag: null,
         },
       });
     }
 
+    // The account survives in anonymised form, so its campaigns would
+    // otherwise retain the user's product details and prospect contacts.
+    await tx.campaign.deleteMany({ where: { userId: user.id } });
+    await tx.toolSuggestion.deleteMany({ where: { suggestedByUserId: user.id } });
+    await tx.smokeTestResponse.deleteMany({ where: { userId: user.id } });
+    await tx.userIdeaPreference.deleteMany({ where: { userId: user.id } });
+    await tx.l1Score.deleteMany({ where: { userId: user.id } });
+    await tx.emailEvent.deleteMany({
+      where: { OR: [{ userId: user.id }, { sprintId: { in: sprintIds } }] },
+    });
     await tx.magicLinkToken.deleteMany({ where: { userId: user.id } });
     await tx.cohortReaction.deleteMany({ where: { fromUserId: user.id } });
     await tx.cohortReaction.deleteMany({ where: { toUserId: user.id } });
@@ -91,8 +144,21 @@ export const POST = handler(async () => {
         displayName: null,
         l1SessionId: null,
         passwordHash: null,
+        skills: [],
+        budget: null,
+        interests: null,
+        dailyHours: null,
+        problemFocus: null,
+        preferredPace: null,
+        antiCharityId: null,
+        stripeCustomerId: null,
         timezone: 'UTC',
         marketingOptOut: true,
+        dailyOptOut: true,
+        recoveryOptOut: true,
+        reminderMinute: null,
+        remindersMutedUntil: null,
+        notificationsReadAt: null,
         bannedAt: now,
         // Invalidates every session cookie ever issued to this account.
         sessionEpoch: { increment: 1 },
@@ -100,6 +166,7 @@ export const POST = handler(async () => {
     });
   });
 
+  await forgetScore();
   await clearSession();
   return ok({ deleted: true });
 });

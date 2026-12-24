@@ -72,7 +72,7 @@ type Signals = {
 const INDIE_BUILDER =
   /\b(indie hacker|solo builder|solo maker|side project|bootstrapp|solopreneur|solo preneur|solo founder|indie maker|indiehacker)/i;
 const B2B =
-  /\b(freelanc|agenc|consult|founder|smb|small business|startup|team|manager|owner|recruiter|realtor|coach|accountant|lawyer|dentist|clinic|salon|contractor|landlord|shop owner|b2b|enterprise|saas)/i;
+  /\b(freelanc|photographer|agenc|consult|founder|smb|small business|startup|team|manager|owner|recruiter|realtor|coach|accountant|lawyer|dentist|clinic|salon|contractor|landlord|shop owner|b2b|enterprise|saas)/i;
 const TECHNICAL =
   /\b(developer|dev\b|engineer|programmer|coder|designer|indie hacker|maker|devops|data scientist|technical|sysadmin)/i;
 
@@ -117,7 +117,7 @@ const CHANNELS: Array<{
 }> = [
   {
     id: 'cold_email',
-    label: 'Targeted outbound (Cold email / Direct outreach)',
+    label: 'Direct outreach',
     score: (s) => ({
       fit: s.b2b ? 10 : 2,
       reach: s.b2b ? 9 : 2,
@@ -125,7 +125,7 @@ const CHANNELS: Array<{
       cost: s.paid ? 8 : 6,
       speed: s.b2b ? 8 : 4,
       why: s.b2b
-        ? 'Your buyers are specific businesses and decision-makers (owners, office managers, billing leads) you can list by name or practice, making targeted outbound the fastest route to real conversations.'
+        ? 'Find the person responsible for this work on a business website. Ask one specific question about their process.'
         : 'Poor fit: consumer cold email is spam, and it will cost you your domain before it finds you a user.',
     }),
   },
@@ -225,7 +225,7 @@ const CHANNELS: Array<{
       effort: 4,
       cost: 9,
       speed: 4,
-      why: 'Somebody who already has your audience. Needs something to offer them, which usually means users first.',
+      why: 'Find a group that already serves your audience. Offer a useful example its members can try.',
     }),
   },
 ];
@@ -263,7 +263,9 @@ export function scoreChannels(input: Intake): ChannelScore[] {
 
 /** One to work, one to fall back to. Never a list. */
 export function recommend(scores: ChannelScore[]) {
-  return { primary: scores[0] ?? null, backup: scores[1] ?? null };
+  // A high reach score cannot compensate for an audience mismatch.
+  const suitable = scores.filter((choice) => choice.fit >= 5);
+  return { primary: suitable[0] ?? null, backup: suitable[1] ?? null };
 }
 
 // ---------------------------------------------------------------------------
@@ -332,9 +334,41 @@ function firstNoun(audience: string): string {
  * off any hanging connective.
  */
 const HANGING = new Set([
-  'a', 'an', 'the', 'and', 'or', 'but', 'so', 'if', 'as', 'at', 'by', 'for', 'from', 'in', 'into',
-  'of', 'on', 'to', 'with', 'without', 'that', 'which', 'who', 'when', 'while', 'is', 'are', 'was',
-  'were', 'be', 'my', 'our', 'their', 'your', 'its',
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'but',
+  'so',
+  'if',
+  'as',
+  'at',
+  'by',
+  'for',
+  'from',
+  'in',
+  'into',
+  'of',
+  'on',
+  'to',
+  'with',
+  'without',
+  'that',
+  'which',
+  'who',
+  'when',
+  'while',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'my',
+  'our',
+  'their',
+  'your',
+  'its',
 ]);
 
 function clip(text: string, words: number): string {

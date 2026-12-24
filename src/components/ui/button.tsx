@@ -17,10 +17,10 @@ import { cn } from '@/lib/utils';
  */
 const buttonVariants = cva(
   [
-    'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md',
+    'relative inline-flex items-center justify-center min-w-0 max-w-full gap-2 whitespace-normal text-center [overflow-wrap:anywhere] rounded-md',
     'text-sm font-medium select-none',
     'transition-[background-color,color,border-color,opacity] duration-200',
-    'ease-[cubic-bezier(0.25,1,0.5,1)]',
+    'ease-quart',
     'disabled:pointer-events-none disabled:opacity-45',
     '[&_svg]:size-4 [&_svg]:shrink-0',
   ].join(' '),
@@ -34,10 +34,10 @@ const buttonVariants = cva(
         quiet: 'text-muted-foreground hover:text-foreground',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-8 rounded px-3 text-[0.8125rem]',
-        lg: 'h-12 rounded-lg px-6 text-base',
-        icon: 'h-9 w-9',
+        default: 'min-h-11 px-4 py-2',
+        sm: 'min-h-11 rounded-md px-3 sm:min-h-9 text-[0.8125rem]',
+        lg: 'min-h-12 rounded-lg px-6 text-base',
+        icon: 'size-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },
@@ -45,8 +45,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

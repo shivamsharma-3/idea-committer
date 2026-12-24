@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +39,7 @@ export type WizardDraft = {
   setupStep: number;
   /** Set when onboarding already answered the commitment question. */
   fromOnboarding: boolean;
+  detectTimezone: boolean;
   /** The deadline chosen in onboarding, shown on review. */
   targetDays: number | null;
   /** Emailed to the partner in Accountable mode. */
@@ -99,8 +99,21 @@ export function SetupWizard({
   }, [draft.fromOnboarding]);
 
   const [step, setStep] = React.useState(
-    visible.includes(draft.setupStep) ? draft.setupStep : visible[0]!,
+    draft.setupStep === 5 && draft.intensityLevel === 'ACCOUNTABLE' && !draft.partnerEmail
+      ? 3
+      : visible.includes(draft.setupStep)
+        ? draft.setupStep
+        : visible[0]!,
   );
+
+  const previousStep = React.useRef(step);
+  React.useEffect(() => {
+    if (step !== previousStep.current) {
+      document.getElementById('setup-heading')?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+      previousStep.current = step;
+    }
+  }, [step]);
 
   const position = visible.indexOf(step);
   const isLast = step === visible[visible.length - 1];
@@ -118,79 +131,98 @@ export function SetupWizard({
       const supported = (
         Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
       ).supportedValuesOf?.('timeZone');
-      if (supported?.length) return supported;
+      if (supported?.length) return [...new Set([state.timezone, 'UTC', ...supported])];
     } catch {
       /* older runtime */
     }
     return [state.timezone, 'UTC'].filter((v, i, a) => a.indexOf(v) === i);
   }, [state.timezone]);
 
-  // Autosave. Debounced so typing a commitment is not one request per keystroke.
-  const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Serialize writes so an earlier response can never overwrite a later step.
+  // Always save the full editable snapshot. Partner addresses stay in memory.
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queue = React.useRef(Promise.resolve());
+  const revision = React.useRef(0);
+  const [saveFailed, setSaveFailed] = React.useState(false);
 
-  // First visit: adopt the browser's timezone rather than making them find it
-  // in a list of six hundred. They can still change it on step 2.
-  React.useEffect(() => {
-    if (draft.timezone !== 'UTC') return;
-    try {
-      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (detected && detected !== 'UTC') {
-        setState((prev) => ({ ...prev, timezone: detected }));
-        void fetch('/api/l2/sprint/draft', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ timezone: detected }),
-        });
-      }
-    } catch {
-      /* keep UTC */
-    }
-  }, [draft.timezone]);
-
-  const persist = React.useCallback(
-    (patch: Partial<WizardDraft>, atStep: number) => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(async () => {
-        setSaving(true);
+  const persist = React.useCallback((value: WizardDraft, atStep: number, delay = 0) => {
+    if (timer.current) clearTimeout(timer.current);
+    const version = ++revision.current;
+    setSaving(true);
+    setSaveFailed(false);
+    const save = () => {
+      queue.current = queue.current.then(async () => {
+        if (version !== revision.current) return;
+        const {
+          sprintId,
+          commitment,
+          scheduleType,
+          customDays,
+          timezone,
+          checkinMinute,
+          intensityLevel,
+          displayName,
+        } = value;
         try {
-          await fetch('/api/l2/sprint/draft', {
+          const response = await fetch('/api/l2/sprint/draft', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...patch, setupStep: atStep }),
+            body: JSON.stringify({
+              sprintId,
+              commitment,
+              scheduleType,
+              customDays,
+              timezone,
+              checkinMinute,
+              intensityLevel,
+              displayName: intensityLevel === 'PUBLIC' ? displayName : undefined,
+              setupStep: atStep,
+            }),
+            keepalive: true,
+            signal: AbortSignal.timeout(12000),
           });
+          if (!response.ok) throw new Error('Draft unavailable');
         } catch {
-          // A failed autosave is recoverable: the wizard still holds state, and
-          // the next save or the launch call carries everything.
+          if (revision.current === version) setSaveFailed(true);
         } finally {
-          setSaving(false);
+          if (revision.current === version) setSaving(false);
         }
-      }, 600);
-    },
-    [],
-  );
+      });
+    };
+    if (delay) timer.current = setTimeout(save, delay);
+    else save();
+  }, []);
+
+  React.useEffect(() => {
+    if (draft.detectTimezone && draft.timezone === 'UTC') {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (timezone && timezone !== 'UTC') {
+        const initial = { ...draft, timezone };
+        setState(initial);
+        persist(initial, draft.setupStep);
+      }
+    }
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [draft, persist]);
 
   function update(patch: Partial<WizardDraft>) {
     const next = { ...state, ...patch };
     setState(next);
-    persist(patch, step);
+    if (patch.partnerEmail === undefined)
+      persist(
+        next,
+        step,
+        patch.commitment !== undefined || patch.displayName !== undefined ? 450 : 0,
+      );
   }
 
   function goTo(next: number) {
-    /*
-     * Snap to a step that is actually shown.
-     *
-     * Callers ask for a step by its stable number - the Commitment row on the
-     * review screen asks for 1 - and some of those numbers are skipped for
-     * some people. Clamping to 1..5 instead would have navigated somebody
-     * arriving from onboarding to a screen that renders nothing at all.
-     */
-    const target = visible.includes(next)
-      ? next
-      : (visible.find((n) => n >= next) ?? visible[visible.length - 1]!);
+    const target = visible.includes(next) ? next : (visible.find((n) => n >= next) ?? visible[0]!);
     setStep(target);
     setError(null);
-    persist({}, target);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    persist(state, target);
   }
 
   function validateStep(current: number): string | null {
@@ -246,12 +278,16 @@ export function SetupWizard({
     for (const i of visible) {
       const problem = validateStep(i);
       if (problem) {
-        setError(problem);
         goTo(i);
+        setError(problem);
         return;
       }
     }
 
+    if (launching) return;
+    if (timer.current) clearTimeout(timer.current);
+    revision.current++;
+    setSaving(false);
     setLaunching(true);
     setError(null);
     try {
@@ -259,13 +295,14 @@ export function SetupWizard({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          sprintId: state.sprintId,
           commitment: state.commitment.trim(),
           scheduleType: state.scheduleType,
           customDays: state.customDays,
           timezone: state.timezone,
           checkinMinute: state.checkinMinute,
           intensityLevel: state.intensityLevel,
-          displayName: state.displayName.trim() || undefined,
+          displayName: state.intensityLevel === 'PUBLIC' ? state.displayName.trim() : undefined,
           antiCharityId: state.antiCharityId ?? undefined,
           partnerEmail:
             state.intensityLevel === 'ACCOUNTABLE'
@@ -274,12 +311,16 @@ export function SetupWizard({
         }),
       });
       const data = await response.json();
+      if (response.status === 409 && data.error === 'sprint_running') {
+        router.replace('/dashboard');
+        return;
+      }
       if (!response.ok) {
         setError(data.message ?? 'We could not start the sprint. Try again in a moment.');
         setLaunching(false);
         return;
       }
-      router.push('/dashboard?launched=1');
+      router.replace('/sprint/pace');
     } catch {
       setError('We could not reach the server. Check your connection and try again.');
       setLaunching(false);
@@ -293,348 +334,321 @@ export function SetupWizard({
       <StepIndicator
         step={step}
         visible={visible}
-        onSelect={(n) => visible.indexOf(n) < position && goTo(n)}
+        onSelect={(n) => !launching && visible.indexOf(n) < position && goTo(n)}
       />
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={step}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.22, ease: 'easeOut' }}
-          className="mt-10"
-        >
-          {step === 1 && (
-            <StepShell
-              title="What exactly will you have done by the end?"
-              hint="Be specific. Not “work on my app” but “ship a working prototype with 3 core features”."
-            >
-              <Textarea
-                value={state.commitment}
-                onChange={(e) => update({ commitment: e.target.value.slice(0, 300) })}
-                placeholder="By the end I will have…"
-                rows={4}
-                className="text-[1.0625rem] leading-relaxed"
-                autoFocus
-              />
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={requestRewrite}
-                  disabled={rewriting || state.commitment.trim().length < 5}
-                  className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground disabled:opacity-50 disabled:no-underline"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {rewriting ? 'Thinking…' : 'Make this more specific'}
-                </button>
-                <span className="text-xs tabular-nums text-muted-foreground/60">
-                  {state.commitment.trim().length}/300
-                </span>
-              </div>
-
-              <AnimatePresence>
-                {suggestion && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="mt-4 rounded-lg border border-border bg-muted/50 p-4"
-                  >
-                    <p className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">
-                      One way to phrase it
-                    </p>
-                    <p className="mt-2 text-[0.9375rem] leading-relaxed">{suggestion}</p>
-                    <div className="mt-3 flex gap-4">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          update({ commitment: suggestion.slice(0, 300) });
-                          setSuggestion(null);
-                        }}
-                        className="text-[0.8125rem] font-medium text-foreground underline underline-offset-4"
-                      >
-                        Use this
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSuggestion(null)}
-                        className="text-[0.8125rem] text-muted-foreground underline decoration-border underline-offset-4"
-                      >
-                        Keep mine
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </StepShell>
-          )}
-
-          {step === 2 && (
-            <StepShell
-              title="When should the check-in arrive?"
-              hint="One task a day, by email, at a time you pick. The whole task is in the email, so you only open the site to submit proof."
-            >
-              <div className="grid gap-2.5">
-                {(
-                  [
-                    ['DAILY', 'Daily', 'A question every day, including weekends.'],
-                    ['WEEKDAY', 'Weekdays only', 'Monday to Friday.'],
-                    ['CUSTOM', 'Custom', 'Choose your own days.'],
-                  ] as const
-                ).map(([value, title, body]) => (
-                  <OptionCard
-                    key={value}
-                    selected={state.scheduleType === value}
-                    onClick={() => update({ scheduleType: value })}
-                    title={title}
-                    body={body}
-                  />
-                ))}
-              </div>
-
-              <AnimatePresence>
-                {state.scheduleType === 'CUSTOM' && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="flex gap-1.5 pt-5">
-                      {DAY_LABELS.map((label, index) => {
-                        const active = state.customDays.includes(index);
-                        return (
-                          <button
-                            key={index}
-                            type="button"
-                            aria-pressed={active}
-                            aria-label={DAY_NAMES[index]}
-                            onClick={() =>
-                              update({
-                                customDays: active
-                                  ? state.customDays.filter((d) => d !== index)
-                                  : [...state.customDays, index].sort(),
-                              })
-                            }
-                            className={cn(
-                              'h-10 w-10 rounded-full border text-[0.8125rem] transition-colors',
-                              active
-                                ? 'border-primary bg-primary/10 text-foreground'
-                                : 'border-border text-muted-foreground hover:border-input',
-                            )}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <div className="mt-8 grid gap-5 sm:grid-cols-2">
-                <div>
-                  <Label className="mb-2 block">Time</Label>
-                  <Select
-                    value={String(state.checkinMinute)}
-                    onValueChange={(value) => update({ checkinMinute: Number(value) })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TIME_SLOTS.map((minute) => (
-                        <SelectItem key={minute} value={String(minute)}>
-                          {formatMinuteLabel(minute)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="mb-2 block">Timezone</Label>
-                  <Select
-                    value={state.timezone}
-                    onValueChange={(value) => update({ timezone: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {timezones.map((tz) => (
-                        <SelectItem key={tz} value={tz}>
-                          {tz.replace(/_/g, ' ')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <p className="mt-4 text-[0.8125rem] text-muted-foreground">
-                Nothing is sent between 10pm and 7am your time.
-              </p>
-            </StepShell>
-          )}
-
-          {step === 3 && (
-            <StepShell
-              title="Who sees your check-ins?"
-              hint="This is set before you start and cannot be changed once the sprint is running."
-            >
-              <div className="grid gap-2.5">
-                <OptionCard
-                  selected={state.intensityLevel === 'PRIVATE'}
-                  onClick={() => update({ intensityLevel: 'PRIVATE' })}
-                  title="Private"
-                  badge="Default"
-                  body="Only you. Your check-ins and your coach's replies are never shown to anyone else."
-                />
-                <OptionCard
-                  selected={state.intensityLevel === 'ACCOUNTABLE'}
-                  onClick={() => update({ intensityLevel: 'ACCOUNTABLE' })}
-                  title="Accountable"
-                  body="One person you name gets a link showing which day you are on, how much is done, and how many days you missed. They never see the plan, your proof, or anything you write."
-                />
-                <OptionCard
-                  selected={state.intensityLevel === 'PUBLIC'}
-                  onClick={() => update({ intensityLevel: 'PUBLIC' })}
-                  title="Public"
-                  body="Posted to a page on this site that anyone can read. Nothing is posted to social media unless you do it yourself."
-                />
-              </div>
-
-              <AnimatePresence>
-                {state.intensityLevel === 'ACCOUNTABLE' && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="pt-5">
-                      <Label htmlFor="partnerEmail" className="mb-2 block">
-                        Who should watch?
-                      </Label>
-                      <Input
-                        id="partnerEmail"
-                        type="email"
-                        value={state.partnerEmail}
-                        onChange={(e) => update({ partnerEmail: e.target.value.slice(0, 160) })}
-                        placeholder="a friend or mentor's email"
-                      />
-                      <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
-                        They get one invite and a read-only link. We never email them again
-                        unless you finish or stop, and they cannot message you through us.
-                      </p>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <AnimatePresence>
-                {state.intensityLevel === 'PUBLIC' && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="pt-5">
-                      <Label htmlFor="displayName" className="mb-2 block">
-                        Display name
-                      </Label>
-                      <Input
-                        id="displayName"
-                        value={state.displayName}
-                        onChange={(e) => update({ displayName: e.target.value.slice(0, 60) })}
-                        placeholder="How you want to be shown"
-                      />
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </StepShell>
-          )}
-
-          {step === 4 && (
-            <StepShell
-              title="Pick your anti-charity"
-              hint="Not used in a free sprint. If you ever upgrade to Brutal Mode and do not finish, your deposit goes here. Pick something that genuinely motivates you not to give them money."
-            >
-              <Select
-                value={state.antiCharityId ?? undefined}
-                onValueChange={(value) => update({ antiCharityId: value })}
+      <div key={step} className="mt-7 motion-safe:animate-fade-up sm:mt-10">
+        {step === 1 && (
+          <StepShell
+            title="What exactly will you have done by the end?"
+            hint="Be specific. Not “work on my app” but “ship a working prototype with 3 core features”."
+          >
+            <Textarea
+              value={state.commitment}
+              onChange={(e) => update({ commitment: e.target.value.slice(0, 300) })}
+              placeholder="By the end I will have…"
+              rows={4}
+              className="text-[1.0625rem] leading-relaxed"
+              aria-labelledby="setup-heading"
+            />
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={requestRewrite}
+                disabled={rewriting || state.commitment.trim().length < 5}
+                className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground disabled:opacity-50 disabled:no-underline"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose an organisation" />
-                </SelectTrigger>
-                <SelectContent>
-                  {antiCharities.map((charity) => (
-                    <SelectItem key={charity.id} value={charity.id}>
-                      {charity.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <Sparkles className="h-3.5 w-3.5" />
+                {rewriting ? 'Thinking…' : 'Make this more specific'}
+              </button>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {state.commitment.trim().length}/300
+              </span>
+            </div>
 
-              {selectedCharity && (
-                <p className="mt-4 text-[0.875rem] leading-relaxed text-muted-foreground">
-                  {selectedCharity.description}
+            {suggestion && (
+              <div className="mt-4 rounded-lg border border-border bg-muted/50 p-4">
+                <p className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">
+                  One way to phrase it
                 </p>
-              )}
-
-              <p className="mt-6 text-[0.8125rem] leading-relaxed text-muted-foreground/80">
-                We ask now so that upgrading later is one click instead of another form. Nothing is
-                charged, and no money moves in a free sprint.
-              </p>
-            </StepShell>
-          )}
-
-          {step === 5 && (
-            <StepShell
-              title="Everything look right?"
-              hint="You cannot change your commitment or who sees it after you start."
-            >
-              <dl className="divide-y divide-border rounded-xl border border-border">
-                <ReviewRow label="Commitment" onEdit={() => goTo(1)}>
-                  {state.commitment}
-                </ReviewRow>
-                <ReviewRow label="Check-ins" onEdit={() => goTo(2)}>
-                  {state.scheduleType === 'DAILY'
-                    ? 'Every day'
-                    : state.scheduleType === 'WEEKDAY'
-                      ? 'Weekdays'
-                      : state.customDays.map((d) => DAY_NAMES[d]).join(', ') || 'No days picked'}
-                  {' · '}
-                  {formatMinuteLabel(state.checkinMinute)} {state.timezone.replace(/_/g, ' ')}
-                </ReviewRow>
-                <ReviewRow label="Visibility" onEdit={() => goTo(3)}>
-                  {state.intensityLevel === 'PRIVATE'
-                    ? 'Private: only you'
-                    : state.intensityLevel === 'ACCOUNTABLE'
-                      ? `Accountable: ${state.partnerEmail || 'one person'} can see your progress`
-                      : `Public: as ${state.displayName || 'your display name'}`}
-                </ReviewRow>
-                {state.targetDays !== null && (
-                  <ReviewRow label="Deadline">{state.targetDays} days from your first check-in</ReviewRow>
-                )}
-              </dl>
-
-              <div className="mt-8">
-                <Button size="lg" onClick={launch} disabled={launching}>
-                  {launching ? 'Starting…' : 'Launch my sprint'}
-                </Button>
-                <p className="mt-3.5 text-[0.8125rem] text-muted-foreground">
-                  Day 1 begins now. Your first check-in arrives at{' '}
-                  {formatMinuteLabel(state.checkinMinute)} tomorrow.
-                </p>
+                <p className="mt-2 text-[0.9375rem] leading-relaxed">{suggestion}</p>
+                <div className="mt-3 flex gap-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      update({ commitment: suggestion.slice(0, 300) });
+                      setSuggestion(null);
+                    }}
+                    className="text-[0.8125rem] font-medium text-foreground underline underline-offset-4"
+                  >
+                    Use this
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSuggestion(null)}
+                    className="text-[0.8125rem] text-muted-foreground underline decoration-border underline-offset-4"
+                  >
+                    Keep mine
+                  </button>
+                </div>
               </div>
-            </StepShell>
-          )}
-        </motion.div>
-      </AnimatePresence>
+            )}
+          </StepShell>
+        )}
+
+        {step === 2 && (
+          <StepShell
+            title="When should the check-in open?"
+            hint="Tasks open at your local time. Adjust email timing in Notifications."
+          >
+            <div className="grid gap-2.5">
+              {(
+                [
+                  ['DAILY', 'Daily', 'A question every day, including weekends.'],
+                  ['WEEKDAY', 'Weekdays only', 'Monday to Friday.'],
+                  ['CUSTOM', 'Custom', 'Choose your own days.'],
+                ] as const
+              ).map(([value, title, body]) => (
+                <OptionCard
+                  key={value}
+                  selected={state.scheduleType === value}
+                  onClick={() => update({ scheduleType: value })}
+                  title={title}
+                  body={body}
+                />
+              ))}
+            </div>
+
+            {state.scheduleType === 'CUSTOM' && (
+              <div className="motion-safe:animate-fade-up">
+                <div className="grid max-w-sm grid-cols-7 gap-1 pt-5">
+                  {DAY_LABELS.map((label, index) => {
+                    const active = state.customDays.includes(index);
+                    return (
+                      <button
+                        key={index}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={DAY_NAMES[index]}
+                        onClick={() =>
+                          update({
+                            customDays: active
+                              ? state.customDays.filter((d) => d !== index)
+                              : [...state.customDays, index].sort(),
+                          })
+                        }
+                        className={cn(
+                          'min-h-11 min-w-0 rounded-xl border text-[0.8125rem] transition-colors',
+                          active
+                            ? 'border-primary bg-primary/10 text-foreground'
+                            : 'border-border text-muted-foreground hover:border-input',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-8 grid gap-5 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="checkin-time" className="mb-2 block">
+                  Time
+                </Label>
+                <Select
+                  value={String(state.checkinMinute)}
+                  onValueChange={(value) => update({ checkinMinute: Number(value) })}
+                >
+                  <SelectTrigger id="checkin-time">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TIME_SLOTS.map((minute) => (
+                      <SelectItem key={minute} value={String(minute)}>
+                        {formatMinuteLabel(minute)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="checkin-timezone" className="mb-2 block">
+                  Timezone
+                </Label>
+                <Select
+                  value={state.timezone}
+                  onValueChange={(value) => update({ timezone: value })}
+                >
+                  <SelectTrigger id="checkin-timezone">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {timezones.map((tz) => (
+                      <SelectItem key={tz} value={tz}>
+                        {tz.replace(/_/g, ' ')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <p className="mt-4 text-[0.8125rem] text-muted-foreground">
+              Nothing is sent between 10pm and 7am your time.
+            </p>
+          </StepShell>
+        )}
+
+        {step === 3 && (
+          <StepShell
+            title="Who can see your progress?"
+            hint="Your proof always stays private. This choice is fixed at launch."
+          >
+            <div className="grid gap-2.5">
+              <OptionCard
+                selected={state.intensityLevel === 'PRIVATE'}
+                onClick={() => update({ intensityLevel: 'PRIVATE' })}
+                title="Private"
+                badge="Default"
+                body="Only you can see your progress and replies."
+              />
+              <OptionCard
+                selected={state.intensityLevel === 'ACCOUNTABLE'}
+                onClick={() => update({ intensityLevel: 'ACCOUNTABLE' })}
+                title="Accountable"
+                body="One partner sees your day, progress and missed days. Your plan and notes stay private."
+              />
+              <OptionCard
+                selected={state.intensityLevel === 'PUBLIC'}
+                onClick={() => update({ intensityLevel: 'PUBLIC' })}
+                title="Public"
+                body="If you stop early, anyone can read your display name, idea, stopping day and reason on the Wall of Quitters."
+              />
+            </div>
+
+            {state.intensityLevel === 'ACCOUNTABLE' && (
+              <div className="motion-safe:animate-fade-up">
+                <div className="pt-5">
+                  <Label htmlFor="partnerEmail" className="mb-2 block">
+                    Who should watch?
+                  </Label>
+                  <Input
+                    id="partnerEmail"
+                    type="email"
+                    value={state.partnerEmail}
+                    onChange={(e) => update({ partnerEmail: e.target.value.slice(0, 160) })}
+                    placeholder="a friend or mentor's email"
+                  />
+                  <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
+                    Ask them first. Launching sends one invitation. Anyone with the link can accept
+                    and see your display name, sprint status and day counts. Revoke access from your
+                    dashboard.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {state.intensityLevel === 'PUBLIC' && (
+              <div className="motion-safe:animate-fade-up">
+                <div className="pt-5">
+                  <Label htmlFor="displayName" className="mb-2 block">
+                    Display name
+                  </Label>
+                  <Input
+                    id="displayName"
+                    value={state.displayName}
+                    onChange={(e) => update({ displayName: e.target.value.slice(0, 60) })}
+                    placeholder="Use a nickname if you prefer"
+                  />
+                </div>
+              </div>
+            )}
+          </StepShell>
+        )}
+
+        {step === 4 && (
+          <StepShell
+            title="Pick your anti-charity"
+            hint="Not used in a free sprint. If you ever upgrade to Brutal Mode and do not finish, your deposit goes here. Pick something that genuinely motivates you not to give them money."
+          >
+            <Select
+              value={state.antiCharityId ?? undefined}
+              onValueChange={(value) => update({ antiCharityId: value })}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Choose an organisation" />
+              </SelectTrigger>
+              <SelectContent>
+                {antiCharities.map((charity) => (
+                  <SelectItem key={charity.id} value={charity.id}>
+                    {charity.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {selectedCharity && (
+              <p className="mt-4 text-[0.875rem] leading-relaxed text-muted-foreground">
+                {selectedCharity.description}
+              </p>
+            )}
+
+            <p className="mt-6 text-[0.8125rem] leading-relaxed text-muted-foreground">
+              We ask now so that upgrading later is one click instead of another form. Nothing is
+              charged, and no money moves in a free sprint.
+            </p>
+          </StepShell>
+        )}
+
+        {step === 5 && (
+          <StepShell
+            title="Review your sprint"
+            hint="Next, tailor your tasks to your skills and budget."
+          >
+            <dl className="divide-y divide-border rounded-xl border border-border">
+              <ReviewRow
+                label="Commitment"
+                onEdit={visible.includes(1) ? () => goTo(1) : undefined}
+              >
+                {state.commitment}
+              </ReviewRow>
+              <ReviewRow label="Check-ins" onEdit={() => goTo(2)}>
+                {state.scheduleType === 'DAILY'
+                  ? 'Every day'
+                  : state.scheduleType === 'WEEKDAY'
+                    ? 'Weekdays'
+                    : state.customDays.map((d) => DAY_NAMES[d]).join(', ') || 'No days picked'}
+                {' · '}
+                {formatMinuteLabel(state.checkinMinute)} {state.timezone.replace(/_/g, ' ')}
+              </ReviewRow>
+              <ReviewRow label="Visibility" onEdit={() => goTo(3)}>
+                {state.intensityLevel === 'PRIVATE'
+                  ? 'Private · Only you'
+                  : state.intensityLevel === 'ACCOUNTABLE'
+                    ? `Accountable · ${state.partnerEmail || 'one person'} can see your progress`
+                    : `Public Wall if you stop early · ${state.displayName || 'your display name'}`}
+              </ReviewRow>
+              {state.targetDays !== null && (
+                <ReviewRow label="Deadline">
+                  {state.targetDays} days from your first check-in
+                </ReviewRow>
+              )}
+            </dl>
+
+            <div className="mt-8">
+              <Button size="lg" onClick={launch} disabled={launching}>
+                {launching ? 'Starting…' : 'Launch my sprint'}
+              </Button>
+              <p className="mt-3.5 text-[0.8125rem] text-muted-foreground">
+                Day 1 opens when your plan is ready. Future tasks open at{' '}
+                {formatMinuteLabel(state.checkinMinute)} on your scheduled days.
+              </p>
+            </div>
+          </StepShell>
+        )}
+      </div>
 
       {error && (
         <p className="mt-6 text-[0.8125rem] text-destructive" role="alert">
@@ -659,15 +673,18 @@ export function SetupWizard({
         </div>
       )}
 
-      <p
-        className={cn(
-          'mt-8 text-[0.75rem] transition-opacity',
-          saving ? 'text-muted-foreground opacity-100' : 'text-muted-foreground/0 opacity-0',
-        )}
-        aria-live="polite"
-      >
-        Saving…
-      </p>
+      <div role="status" className="mt-4 min-h-6 text-sm text-muted-foreground">
+        {saving ? (
+          'Saving…'
+        ) : saveFailed && !launching ? (
+          <>
+            Draft not saved.{' '}
+            <button type="button" className="link" onClick={() => persist(state, step)}>
+              Retry save
+            </button>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -695,16 +712,18 @@ function StepIndicator({
               type="button"
               onClick={() => onSelect(n)}
               disabled={!done}
+              aria-current={current ? 'step' : undefined}
+              aria-label={`Step ${index + 1} of ${visible.length}, ${label}`}
               className={cn(
-                'flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[0.8125rem] transition-colors',
+                'flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full sm:pl-1 sm:pr-3 text-[0.8125rem] transition-colors',
                 done && 'text-muted-foreground hover:text-foreground',
                 current && 'text-foreground',
-                !done && !current && 'text-muted-foreground/45',
+                !done && !current && 'text-muted-foreground',
               )}
             >
               <span
                 className={cn(
-                  'flex h-[22px] w-[22px] items-center justify-center rounded-full border text-[0.6875rem] tabular-nums',
+                  'flex size-8 items-center justify-center rounded-full border text-[0.6875rem] tabular-nums',
                   current && 'border-primary bg-primary text-primary-foreground',
                   done && 'border-primary/40 bg-primary/10 text-primary',
                   !done && !current && 'border-border',
@@ -733,7 +752,13 @@ function StepShell({
 }) {
   return (
     <section>
-      <h2 className="display text-[1.5rem] leading-snug">{title}</h2>
+      <h1
+        id="setup-heading"
+        tabIndex={-1}
+        className="display text-[clamp(1.75rem,5vw,2.25rem)] leading-tight"
+      >
+        {title}
+      </h1>
       <p className="mt-2.5 max-w-[38rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
         {hint}
       </p>
@@ -753,22 +778,21 @@ function ReviewRow({
   onEdit?: () => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6 p-4">
-      <div className="min-w-0">
-        <dt className="text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">
-          {label}
-        </dt>
-        <dd className="mt-1 text-[0.9375rem] leading-relaxed">{children}</dd>
-      </div>
-      {onEdit && (
-        <button
-          type="button"
-          onClick={onEdit}
-          className="shrink-0 text-[0.8125rem] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground"
-        >
-          Edit
-        </button>
-      )}
+    <div className="p-4">
+      <dt className="flex items-center justify-between gap-3">
+        <span className="text-xs uppercase tracking-[0.08em] text-muted-foreground">{label}</span>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${label}`}
+            className="min-h-11 px-2 text-sm text-primary underline underline-offset-4"
+          >
+            Edit
+          </button>
+        )}
+      </dt>
+      <dd className="mt-1 text-[0.9375rem] leading-relaxed">{children}</dd>
     </div>
   );
 }

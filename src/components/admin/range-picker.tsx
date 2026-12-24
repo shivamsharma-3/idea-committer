@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { RANGES, RANGE_LABEL, type Range } from '@/lib/range';
 import { cn } from '@/lib/utils';
 
@@ -17,10 +17,9 @@ import { cn } from '@/lib/utils';
  * mean shipping every row to the page and then hiding most of them.
  */
 export function RangePicker({ current }: { current: Range }) {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [pending, startTransition] = React.useTransition();
+  const [pending, setPending] = React.useState(false);
 
   function select(range: Range) {
     const next = new URLSearchParams(params.toString());
@@ -28,7 +27,9 @@ export function RangePicker({ current }: { current: Range }) {
     if (range === '7d') next.delete('range');
     else next.set('range', range);
     const query = next.toString();
-    startTransition(() => router.push(query ? `${pathname}?${query}` : pathname));
+    if (current === range) return;
+    setPending(true);
+    window.location.assign(query ? `${pathname}?${query}` : pathname);
   }
 
   return (
@@ -50,13 +51,13 @@ export function RangePicker({ current }: { current: Range }) {
             aria-pressed={active}
             title={RANGE_LABEL[range]}
             className={cn(
-              'rounded-md px-2.5 py-1 font-mono text-[0.6875rem] uppercase tracking-[0.12em] transition-colors',
+              'min-h-9 rounded-md px-2.5 py-1 text-xs font-semibold sm:px-4 transition-colors',
               active
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            {range}
+            {range === 'all' ? 'All' : range}
           </button>
         );
       })}

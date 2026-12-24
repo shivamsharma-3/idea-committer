@@ -1,19 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
-  <!--
-    Favicon. Same hourglass as the header mark, with two changes forced by the
-    16px it is usually seen at:
-
-    - The inner rule is dropped. At 16px two concentric circles a pixel and a
-      half apart merge into one thick smudged ring.
-    - Strokes are heavier and the sand is larger, because a favicon is read as
-      a silhouette rather than a drawing.
-
-    Colour is baked in rather than currentColor: nothing inherits into a
-    favicon. Sage reads on both light and dark browser chrome.
-  -->
-  <circle cx="24" cy="24" r="20" stroke="#4E8974" stroke-width="2.6" />
-  <path d="M15.5 13.5 H32.5 M15.5 34.5 H32.5" stroke="#4E8974" stroke-width="2.8" stroke-linecap="round" />
-  <path d="M18 13.5 C18 19.2 24 22.4 24 24 C24 25.6 18 28.8 18 34.5" stroke="#4E8974" stroke-width="2.2" stroke-linecap="round" />
-  <path d="M30 13.5 C30 19.2 24 22.4 24 24 C24 25.6 30 28.8 30 34.5" stroke="#4E8974" stroke-width="2.2" stroke-linecap="round" />
-  <path d="M19.4 32.9 C20.4 29.4 23.1 26.8 24 26.8 C24.9 26.8 27.6 29.4 28.6 32.9 Z" fill="#4E8974" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill-rule="evenodd">
+  <title>Off Paper</title>
+  <rect width="180" height="180" rx="38" fill="#101d25"/>
+  <g transform="translate(14 25)">
+    <path fill="#edc584" d="M51 11C20 15 0 44 0 73C0 101 18 118 44 118C72 118 103 94 109 54Q112 21 84 14L83 19C99 43 79 112 44 112C6 112 21 27 50 17Z"/>
+    <path fill="#f6f1e6" fill-rule="nonzero" d="M46 0H104C169 0 156 76 94 76C67 76 43 68 29 93C40 60 70 68 94 68C133 68 143 5 103 5H80L63 101Q60 125 74 127V129H25V127Q38 125 42 101L56 20Q59 5 46 2Z"/>
+  </g>
 </svg>

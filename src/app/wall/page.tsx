@@ -1,254 +1,381 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ModerationState, SprintStatus, StallReason } from '@prisma/client';
+import type { Prisma, StallReason } from '@prisma/client';
+import { ArrowRight, HandHeart, LockKeyhole, RotateCcw } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
-import { Badge } from '@/components/ui/badge';
+import { getCurrentUser } from '@/lib/auth';
+import { publicEntry, openEntry } from '@/lib/wall';
+import { STALL_LABEL, RECOVERY } from '@/lib/blockers';
+import { Button } from '@/components/ui/button';
 import { WallOffer } from '@/components/wall-offer';
-import { STALL_LABEL } from '@/lib/stall';
+import { Report } from '@/components/accountability/report';
+import { Garden } from '@/components/accountability/garden';
+import { ResetGuide } from '@/components/accountability/reset-guide';
 
 export const dynamic = 'force-dynamic';
-
 export const metadata: Metadata = {
-  title: 'The wall',
-  description: 'Every sprint that was started and not finished.',
-  // Public in the sense of "anyone with the link". Not handed to an index.
+  title: 'Wall of Quitters',
+  description: 'Where public sprints stopped and what to try next.',
   robots: { index: false, follow: false },
 };
-
-/**
- * The wall.
- *
- * Laid out as a wall rather than a list, because the shape is the argument:
- * bricks of uneven width in courses that do not line up, each one somebody who
- * started this and stopped. A single-column list of the same rows reads as a
- * changelog, and a changelog is not a thing anybody looks at twice before
- * choosing Public.
- *
- * Only sprints whose owner chose Public appear. Entries are factual and
- * unembellished - the name, the idea, the day, and their own words. No
- * commentary from us, and nothing sortable by "worst".
- *
- * Where somebody asked for it there is one way to reach them, and it is
- * deliberately narrow: a message relayed by email, one direction, no contact
- * details crossing either way. See the wall offer route.
- */
-
-/** Bricks of two widths, in a fixed repeating course. */
-const SPANS = [
-  'sm:col-span-3',
-  'sm:col-span-2',
-  'sm:col-span-2',
-  'sm:col-span-3',
-  'sm:col-span-2',
-  'sm:col-span-3',
-  'sm:col-span-3',
-  'sm:col-span-2',
-];
+const pageSize = 12;
 
 export default async function WallPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sort?: string }>;
+  searchParams: Promise<{ sort?: string; blocker?: string; view?: string; page?: string }>;
 }) {
-  const { sort } = await searchParams;
-
-  const orderBy =
-    sort === 'earliest'
-      ? { quitDay: 'asc' as const }
-      : sort === 'latest-day'
-        ? { quitDay: 'desc' as const }
-        : { createdAt: 'desc' as const };
-
-  const [entries, quit, completed] = await Promise.all([
-    prisma.wallOfQuitters.findMany({
-      where: { isVisible: true, moderation: { not: ModerationState.REMOVED }, undoneAt: null },
-      orderBy,
-      take: 100,
-    }),
-    prisma.sprint.count({
-      where: { status: { in: [SprintStatus.QUIT, SprintStatus.FAILED] } },
-    }),
-    prisma.sprint.count({ where: { status: SprintStatus.COMPLETED } }),
-  ]).catch(() => [[], 0, 0] as const);
-
-  const total = quit + completed;
-  const quitRate = total > 0 ? Math.round((quit / total) * 100) : null;
-
-  /*
-   * Where people actually stop, counted from the entries themselves.
-   *
-   * The only thing on this page worth more than the individual stories. A
-   * reader deciding whether to start can see that most people did not run out
-   * of willpower, they ran out of time - which is a problem with a fix, and the
-   * fix is on the screen they are about to see.
-   */
-  const blockers = new Map<StallReason, number>();
-  for (const entry of entries) {
-    if (!entry.blockerTag || !(entry.blockerTag in STALL_LABEL)) continue;
-    const key = entry.blockerTag as StallReason;
-    blockers.set(key, (blockers.get(key) ?? 0) + 1);
+  const params = await searchParams;
+  const sort = params.sort === 'earliest' || params.sort === 'latest-day' ? params.sort : 'recent';
+  const blocker =
+    params.blocker && Object.hasOwn(STALL_LABEL, params.blocker)
+      ? (params.blocker as StallReason)
+      : undefined;
+  const offers = params.view === 'help';
+  const page = Number(params.page);
+  const user = await getCurrentUser();
+  const where: Prisma.WallOfQuittersWhereInput = {
+    ...(offers ? openEntry : publicEntry),
+    ...(blocker ? { blockerTag: blocker } : {}),
+  };
+  const orderBy: Prisma.WallOfQuittersOrderByWithRelationInput[] = [];
+  if (sort !== 'recent') orderBy.push({ quitDay: sort === 'earliest' ? 'asc' : 'desc' });
+  orderBy.push({ createdAt: 'desc' }, { id: 'asc' });
+  const [total, open, matches, grouped] = await Promise.all([
+    prisma.wallOfQuitters.count({ where: publicEntry }),
+    prisma.wallOfQuitters.count({ where: openEntry }),
+    prisma.wallOfQuitters.count({ where }),
+    prisma.wallOfQuitters.groupBy({ by: ['blockerTag'], where: publicEntry, _count: true }),
+  ]);
+  const last = Math.max(1, Math.ceil(matches / pageSize));
+  const current = Number.isInteger(page) && page > 0 ? Math.min(last, page) : 1;
+  const entries = await prisma.wallOfQuitters.findMany({
+    where,
+    orderBy,
+    skip: (current - 1) * pageSize,
+    take: pageSize,
+    select: {
+      id: true,
+      sprintId: true,
+      userId: true,
+      displayName: true,
+      idea: true,
+      quitDay: true,
+      totalDays: true,
+      quitReason: true,
+      blockerTag: true,
+      helpWanted: true,
+      cameBackAt: true,
+      createdAt: true,
+    },
+  });
+  function pageUrl(n: number) {
+    const query = new URLSearchParams({ sort, page: String(n) });
+    if (blocker) query.set('blocker', blocker);
+    if (offers) query.set('view', 'help');
+    return '/wall?' + query.toString() + '#entries';
   }
-  const topBlockers = [...blockers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
-
   return (
-    <div className="mx-auto w-full max-w-measure px-4 py-14 sm:px-6">
-      <p className="eyebrow">The record</p>
-      <h1 className="display mt-5 text-[clamp(2.5rem,8vw,5rem)]">The wall</h1>
-      <p className="mt-5 max-w-[46ch] text-[1rem] leading-relaxed text-muted-foreground">
-        Everyone here chose Public before starting, knowing this is where it ends up. Private and
-        Accountable sprints are never listed.
-      </p>
-
-      {total > 0 && (
-        <dl className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <div className="card-rich p-5">
-            <dt className="eyebrow">Quit or failed</dt>
-            <dd className="stat mt-2 text-[2rem]">{quit}</dd>
-          </div>
-          <div className="card-rich p-5">
-            <dt className="eyebrow">Completed</dt>
-            <dd className="stat mt-2 text-[2rem]">{completed}</dd>
-          </div>
-          {quitRate !== null && (
-            <div className="card-rich p-5">
-              <dt className="eyebrow">Quit rate</dt>
-              <dd className="stat mt-2 text-[2rem]">{quitRate}%</dd>
+    <div className="mesh">
+      <div className="mx-auto w-full max-w-measure px-5 pb-16 pt-10 sm:px-8 sm:pt-14">
+        <header className="grid items-center gap-6 border-b pb-8 sm:grid-cols-[1.55fr_1fr] sm:pb-10">
+          <div>
+            <p className="eyebrow flex items-center gap-3">
+              <span className="h-px w-9 bg-primary" />
+              Public sprints
+            </p>
+            <h1 className="display mt-5 text-[clamp(2.65rem,6.1vw,5.25rem)] leading-[1.05] tracking-[-.04em]">
+              Wall of <em className="text-primary">Quitters</em>
+            </h1>
+            <p className="mt-4 max-w-[49ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
+              See where people stopped, what got in the way and where you can help.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Button asChild>
+                <Link href={user ? '/dashboard' : '/begin'}>
+                  {user ? 'My sprint' : 'Start a sprint'}
+                  <ArrowRight data-arrow />
+                </Link>
+              </Button>
+              {user ? (
+                <Link href="/accountability" className="link text-sm">
+                  Manage my entries
+                </Link>
+              ) : (
+                <a className="link text-sm" href="#visibility">
+                  What becomes public?
+                </a>
+              )}
             </div>
-          )}
-        </dl>
-      )}
-
-      {topBlockers.length > 0 && (
-        <section className="mt-10">
-          <p className="eyebrow">What actually stopped them</p>
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {topBlockers.map(([reason, count]) => (
-              <li
-                key={reason}
-                className="rounded-full border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground"
+          </div>
+          <div className="mx-auto w-full max-w-[18rem] sm:max-w-md">
+            <Garden />
+          </div>
+        </header>
+        {total > 0 ? (
+          <section id="entries" className="mt-8 scroll-mt-24">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="display text-3xl">
+                {total} public {total === 1 ? 'entry' : 'entries'}
+              </h2>
+              <Link
+                className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+                href={offers ? '/wall#entries' : '/wall?view=help#entries'}
               >
-                {STALL_LABEL[reason]}{' '}
-                <span className="tabular-nums text-foreground">{count}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {entries.length === 0 ? (
-        /*
-          The empty state carries a worked example.
-
-          An empty wall understates the stakes at exactly the moment somebody is
-          deciding whether to pick Public - the whole page reads as theoretical.
-          Showing the shape of a real entry makes the consequence concrete
-          before they choose it, which is the only reason this page exists.
-
-          Marked as a placeholder, twice, and given an obviously invented name.
-          A sample that could be mistaken for a real person would be worse than
-          no sample at all.
-        */
-        <div className="mt-10">
-          <div className="rounded-xl border border-dashed p-8 text-center sm:p-10">
-            <p className="text-[0.9375rem]">Nobody on the wall yet.</p>
-            <p className="mx-auto mt-2 max-w-[42ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-              Either nothing has been abandoned publicly, or nothing has been started.{' '}
-              <Link href="/begin" className="link">
-                Start something
+                <HandHeart size={17} />
+                {offers ? 'Show all entries' : open + ' open to help'}
               </Link>
-              .
-            </p>
-          </div>
-
-          <div className="mt-12">
-            <p className="eyebrow">What an entry looks like</p>
-            <p className="mt-2.5 max-w-[52ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-              If you choose Public and stop before the end, this is what appears here: the idea,
-              the day you stopped, and the reason in your own words. Nothing else, and nothing we
-              write ourselves.
-            </p>
-
-            <div
-              aria-hidden
-              className="card-rich relative mt-5 select-none p-5 opacity-60 grayscale"
+            </div>
+            <form
+              action="/wall#entries"
+              method="get"
+              className="mt-5 flex flex-wrap items-end gap-3"
             >
-              <span className="absolute right-4 top-4 rounded-full border border-dashed px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
-                Placeholder
-              </span>
-
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pr-28">
-                <p className="text-[0.9375rem] font-medium">Sample entry</p>
-                <p className="stat text-[0.75rem] text-muted-foreground">DAY 11/30</p>
-              </div>
-
-              <p className="mt-1 font-mono text-[0.75rem] text-muted-foreground">
-                Paid newsletter for one industry
+              <label className="min-w-0 flex-auto text-xs text-muted-foreground">
+                Blocker
+                <select
+                  name="blocker"
+                  key={blocker ?? 'all'}
+                  defaultValue={blocker ?? ''}
+                  className="mt-2 block h-10 w-full rounded-lg border bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="">All blockers</option>
+                  {(Object.keys(STALL_LABEL) as StallReason[]).map((k) => (
+                    <option value={k} key={k}>
+                      {STALL_LABEL[k]} ({grouped.find((g) => g.blockerTag === k)?._count ?? 0})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="min-w-0 flex-auto text-xs text-muted-foreground">
+                Show
+                <select
+                  name="view"
+                  key={String(offers)}
+                  defaultValue={offers ? 'help' : ''}
+                  className="mt-2 block h-10 w-full rounded-lg border bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="">Everyone</option>
+                  <option value="help">Open to help</option>
+                </select>
+              </label>
+              <label className="min-w-0 flex-auto text-xs text-muted-foreground">
+                Sort by
+                <select
+                  name="sort"
+                  key={sort}
+                  defaultValue={sort}
+                  className="mt-2 block h-10 w-full rounded-lg border bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="recent">Most recent</option>
+                  <option value="earliest">Earliest day</option>
+                  <option value="latest-day">Furthest day</option>
+                </select>
+              </label>
+              <Button>Apply filters</Button>
+              {(blocker || offers || sort !== 'recent') && (
+                <Link href="/wall#entries" className="link py-2 text-sm">
+                  Clear
+                </Link>
+              )}
+            </form>
+            {matches === 0 ? (
+              <p className="mt-6 rounded-xl border border-dashed p-6">
+                No entries match these filters.{' '}
+                <Link className="link" href="/wall#entries">
+                  View all entries
+                </Link>
               </p>
-              <p className="mt-2 text-[0.9375rem] leading-relaxed">
-                Wrote four issues and got eleven subscribers, then went quiet for a week and could
-                not face opening the drafts again.
-              </p>
-              <p className="mt-3 text-[0.8125rem] text-muted-foreground">
-                Nobody real has stopped publicly yet. This one is written by us, to show the shape.
+            ) : (
+              <>
+                <p className="mt-5 text-sm text-muted-foreground" role="status">
+                  Showing {(current - 1) * pageSize + 1}–{(current - 1) * pageSize + entries.length}{' '}
+                  of {matches}
+                </p>
+                <ul className="mt-4 grid items-start gap-5 md:grid-cols-2">
+                  {entries.map((entry) => {
+                    const tag =
+                      entry.blockerTag && Object.hasOwn(STALL_LABEL, entry.blockerTag)
+                        ? (entry.blockerTag as StallReason)
+                        : null;
+                    const mine = entry.userId === user?.id;
+                    return (
+                      <li
+                        key={entry.id}
+                        className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft [overflow-wrap:anywhere] sm:p-7"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="eyebrow">
+                            Day {entry.quitDay} of {entry.totalDays}
+                          </p>
+                          <time
+                            dateTime={entry.createdAt.toISOString()}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {entry.createdAt.toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                              timeZone: 'UTC',
+                            })}
+                          </time>
+                        </div>
+                        <Progress day={entry.quitDay} total={entry.totalDays} />
+                        <h3 className="display mt-5 text-3xl leading-tight">{entry.idea}</h3>
+                        <p className="mt-3 whitespace-pre-line text-[.9375rem] leading-relaxed">
+                          {entry.quitReason}
+                        </p>
+                        <p className="mt-3 text-sm text-muted-foreground">
+                          {entry.displayName}
+                          {mine && ' · Your entry'}
+                        </p>
+                        <div className="mt-5 flex flex-wrap items-center gap-2 text-xs">
+                          {tag && (
+                            <span className="rounded-full bg-muted px-3 py-1.5">
+                              {STALL_LABEL[tag]}
+                            </span>
+                          )}
+                          {entry.cameBackAt ? (
+                            <span className="text-primary">Came back and finished</span>
+                          ) : (
+                            entry.helpWanted && (
+                              <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+                                <HandHeart size={15} />
+                                Open to help
+                              </span>
+                            )
+                          )}
+                        </div>
+                        {tag && (
+                          <details className="mt-4 rounded-lg bg-primary/[.055] p-3 text-sm">
+                            <summary className="cursor-pointer font-medium text-primary">
+                              One idea for next time
+                            </summary>
+                            <p className="mt-2 leading-relaxed">
+                              {RECOVERY[tag].step} {RECOVERY[tag].example}
+                            </p>
+                          </details>
+                        )}
+                        <div className="mt-4 border-t">
+                          {mine ? (
+                            <Link className="link mt-4 inline-block text-sm" href="/accountability">
+                              Manage this entry
+                            </Link>
+                          ) : (
+                            <>
+                              {entry.helpWanted && !entry.cameBackAt && (
+                                <WallOffer entryId={entry.id} idea={entry.idea} />
+                              )}
+                              <Report sprintId={entry.sprintId} />
+                            </>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                  {entries.length % 2 === 1 && (
+                    <li>
+                      <ResetGuide />
+                    </li>
+                  )}
+                </ul>
+                {last > 1 && (
+                  <nav
+                    aria-label="Wall pages"
+                    className="mt-6 flex flex-wrap items-center justify-center gap-5 text-sm"
+                  >
+                    {current > 1 && (
+                      <Link className="link" href={pageUrl(current - 1)}>
+                        Previous
+                      </Link>
+                    )}
+                    <span>
+                      Page {current} of {last}
+                    </span>
+                    {current < last && (
+                      <Link className="link" href={pageUrl(current + 1)}>
+                        Next
+                      </Link>
+                    )}
+                  </nav>
+                )}
+              </>
+            )}
+          </section>
+        ) : (
+          <div className="my-8 flex items-start gap-3">
+            <RotateCcw size={18} className="mt-1 shrink-0 text-primary" />
+            <div>
+              <h2 className="text-base font-medium">No public entries yet.</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Explore a fictional entry or try a reset for your own sprint.
               </p>
             </div>
           </div>
+        )}
+        <div className="mt-8 grid items-start gap-5 md:grid-cols-2">
+          {total === 0 && (
+            <section className="rounded-2xl border border-primary/20 bg-primary/[.045] p-5 sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="eyebrow">Example entry</p>
+                <span className="stat text-xs">Day 4 of 7</span>
+              </div>
+              <Progress day={4} total={7} />
+              <h2 className="display mt-5 text-3xl">A local hiking newsletter</h2>
+              <blockquote className="mt-4 leading-relaxed">
+                “I mapped out six routes and took photos for each one. By Thursday I still hadn’t
+                written a single issue. One trail would have been enough.”
+              </blockquote>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+                <p>Sam · Fictional example</p>
+                <span className="rounded-full border bg-card px-3 py-1 text-xs">
+                  Too little time
+                </span>
+              </div>
+            </section>
+          )}
+          {entries.length % 2 === 0 && <ResetGuide />}
+          <section
+            id="visibility"
+            className={
+              'scroll-mt-24 rounded-2xl border p-5 sm:p-7 ' +
+              (!total || entries.length % 2 === 1 ? 'md:col-span-2' : '')
+            }
+          >
+            <h2 className="display flex items-start gap-3 text-2xl">
+              <LockKeyhole size={19} className="mt-1 shrink-0 text-primary" />
+              What becomes public?
+            </h2>
+            <p className="mt-3 max-w-[82ch] text-sm leading-relaxed text-muted-foreground">
+              Only Public sprints appear here. If you quit or the sprint ends early after missed
+              days, anyone can see your display name, idea, stopping day, reason and optional
+              blocker. Your proof and email stay hidden.
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Offers are opt-in. You can stop offers or remove an entry from your dashboard.
+              Restoring a sprint removes its entry.
+            </p>
+          </section>
         </div>
-      ) : (
-        <ul className="mt-10 grid gap-3 sm:grid-cols-6">
-          {entries.map((entry, index) => (
-            <li
-              key={entry.id}
-              className={`card-rich flex flex-col p-5 ${SPANS[index % SPANS.length]}`}
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <p className="text-[0.9375rem] font-medium">
-                  {entry.displayName}
-                  {entry.quitCount > 1 && (
-                    <span className="ml-2 text-[0.8125rem] font-normal text-muted-foreground">
-                      quit #{entry.quitCount}
-                    </span>
-                  )}
-                </p>
-                <p className="stat text-[0.75rem] text-muted-foreground">
-                  DAY {entry.quitDay}/{entry.totalDays}
-                </p>
-              </div>
+      </div>
+    </div>
+  );
+}
 
-              <p className="mt-1 font-mono text-[0.75rem] text-muted-foreground">{entry.idea}</p>
-
-              {/* How far they got, as a fact. Not sortable, not compared. */}
-              {entry.totalDays > 0 && (
-                <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <span
-                    className="block h-full rounded-full bg-clay/60"
-                    style={{
-                      width: `${Math.min(100, Math.round((entry.quitDay / entry.totalDays) * 100))}%`,
-                    }}
-                  />
-                </div>
-              )}
-
-              <p className="mt-3 text-[0.9375rem] leading-relaxed">{entry.quitReason}</p>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {entry.blockerTag && entry.blockerTag in STALL_LABEL && (
-                  <span className="rounded-full bg-muted px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
-                    {STALL_LABEL[entry.blockerTag as StallReason]}
-                  </span>
-                )}
-                {entry.cameBackAt && <Badge tone="accent">Came back and finished</Badge>}
-              </div>
-
-              {entry.helpWanted && !entry.cameBackAt && (
-                <div className="mt-auto">
-                  <WallOffer entryId={entry.id} idea={entry.idea} />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+function Progress({ day, total }: { day: number; total: number }) {
+  return (
+    <div aria-hidden className="mt-4 flex gap-1">
+      {Array.from({ length: Math.max(1, Math.min(total, 40)) }, (_, i) => (
+        <span
+          key={i}
+          className={
+            'h-1.5 flex-1 rounded-sm ' +
+            (i < Math.round((day / Math.max(total, 1)) * Math.min(total, 40))
+              ? 'bg-primary/80'
+              : 'bg-primary/15')
+          }
+        />
+      ))}
     </div>
   );
 }

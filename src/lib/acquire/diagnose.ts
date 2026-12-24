@@ -137,20 +137,19 @@ export function rulesDiagnosis(input: Intake & { product: string }): Diagnosis {
   if (input.stage === CampaignStage.NOT_LAUNCHED) {
     return {
       diagnosis:
-        'There is nothing to send anybody to yet, so this is not a traffic problem and no amount of outreach will make it one. Until somebody can use the thing, every conversation is a promise rather than a test.',
-      biggestRisk:
-        'Building further before anybody has told you the problem is worth solving, so the first real feedback arrives after the work is finished.',
-      firstGoal: 'Talk to 5 people who have this problem, before writing more of it.',
+        'Ask what people tried last time and where it fell short. Use their answers to decide what to build first.',
+      biggestRisk: 'Building a solution before checking how often the problem happens.',
+      firstGoal: 'Find five examples of the problem in everyday use.',
       source: 'rules',
     };
   }
 
   if (broad) {
     return {
-      diagnosis: `You have described your audience as "${input.audience}", which is a category rather than a group. Nobody can be found in a category. Until you can name a place where fifty of these people are right now, there is no channel to pick and no message to write, because both depend on knowing who is receiving it.`,
-      biggestRisk:
-        'Spending the week on outreach that goes to a slightly different person each time, so nothing you learn from one message applies to the next.',
-      firstGoal: 'Name one specific group inside that audience, and find 20 of them by name.',
+      diagnosis:
+        'Narrow your audience by role and situation. Look for people discussing the same problem in one place.',
+      biggestRisk: 'Mixing audiences makes it hard to tell why a message worked.',
+      firstGoal: 'Find five people with the same specific need.',
       source: 'rules',
     };
   }
@@ -158,19 +157,18 @@ export function rulesDiagnosis(input: Intake & { product: string }): Diagnosis {
   if (input.userCount === 0) {
     return {
       diagnosis:
-        `Your biggest unknown is distribution. The product exists, but you haven't yet shown which channel can reliably get you conversations with ${input.audience.trim() || 'your audience'}. Until you have real user conversations, changing the product is guessing.`,
-      biggestRisk:
-        'Improving the product in response to your own opinion rather than finding out where potential users actually gather.',
-      firstGoal: 'Get 5 real conversations with potential users this week.',
+        'Find people already asking for help. Ask what they’ve tried and where they got stuck.',
+      biggestRisk: 'Building more features before you know what people need.',
+      firstGoal: 'Start five conversations with potential users.',
       source: 'rules',
     };
   }
 
   return {
-    diagnosis: `${input.userCount} people have used it, so the question is no longer whether anybody will. It is which part of the path from stranger to returning user is losing the most people, and that is answerable from the funnel below rather than by guessing.`,
-    biggestRisk:
-      'Adding more outreach on top of a step that is already leaking, which makes the leak bigger rather than the total larger.',
-    firstGoal: 'Fill in the funnel honestly and fix whichever step it names.',
+    diagnosis:
+      'Compare replies, trials and repeat use. Start with the step where you lose the most people.',
+    biggestRisk: 'Bringing in more people before fixing the step where they leave.',
+    firstGoal: 'Test one change to your funnel.',
     source: 'rules',
   };
 }
@@ -180,7 +178,10 @@ const BROAD =
   /^(freelancers?|developers?|designers?|founders?|startups?|small businesses(es)?|smbs?|entrepreneurs?|creators?|students?|marketers?|teams?|companies|businesses|professionals?|everyone|anyone|people)\.?$/i;
 
 export function isBroad(audience: string): boolean {
-  const cleaned = audience.trim().toLowerCase().replace(/^(for |all )/, '');
+  const cleaned = audience
+    .trim()
+    .toLowerCase()
+    .replace(/^(for |all )/, '');
   // Two words or fewer and one of the known categories, e.g. "freelancers",
   // "small businesses". "Freelance designers in the UK" is fine.
   return BROAD.test(cleaned) || cleaned.split(/\s+/).length <= 1;
@@ -191,13 +192,7 @@ export function isBroad(audience: string): boolean {
 // ---------------------------------------------------------------------------
 
 export type PositioningFormat =
-  | 'oneLiner'
-  | 'explanation'
-  | 'headline'
-  | 'dm'
-  | 'email'
-  | 'redditReply'
-  | 'linkedinPost';
+  'oneLiner' | 'explanation' | 'headline' | 'dm' | 'email' | 'redditReply' | 'linkedinPost';
 
 export type Positioning = Record<PositioningFormat, string> & {
   searchQueries?: string[];

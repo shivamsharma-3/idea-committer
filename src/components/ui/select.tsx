@@ -16,7 +16,7 @@ const SelectTrigger = React.forwardRef<
     ref={ref}
     className={cn(
       'flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-2 text-left text-[0.95rem]',
-      'data-[placeholder]:text-muted-foreground/70 disabled:cursor-not-allowed disabled:opacity-50',
+      'data-[placeholder]:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
       className,
     )}
     {...props}
@@ -38,7 +38,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        'relative z-50 max-h-72 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-lg',
+        'relative z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-lg',
         'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         position === 'popper' && 'w-[var(--radix-select-trigger-width)] translate-y-1',
         className,
@@ -58,7 +58,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-default select-none items-start gap-2 rounded px-2 py-2 text-sm outline-none',
+      'relative flex min-h-11 w-full cursor-default select-none items-center gap-2 rounded px-2 py-2 text-sm outline-none',
       'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:opacity-50',
       className,
     )}

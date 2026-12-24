@@ -6,7 +6,7 @@ import { StallReason } from '@prisma/client';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { OptionCard } from '@/components/ui/option-card';
-import { STALL_LABEL } from '@/lib/stall';
+import { STALL_LABEL } from '@/lib/blockers';
 
 /**
  * "You got stuck. Why?"
@@ -147,8 +147,8 @@ export function StallPanel({ missedDays }: { missedDays: number }) {
       </p>
       <p className="mt-2 max-w-[54ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
         Whatever you pick, the sprint keeps going and the remaining days are rebuilt around the
-        answer. Nothing here counts against you, and submitting proof for the open day also
-        closes this.
+        answer. Nothing here counts against you, and submitting proof for the open day also closes
+        this.
       </p>
 
       {!open ? (
@@ -172,14 +172,13 @@ export function StallPanel({ missedDays }: { missedDays: number }) {
           <Textarea
             rows={2}
             className="mt-4"
+            aria-label="Additional context (optional)"
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder="Anything else worth knowing (optional)"
           />
 
-          {error && (
-            <p className="mt-3 text-[0.875rem] leading-relaxed text-clay">{error}</p>
-          )}
+          {error && <p className="mt-3 text-[0.875rem] leading-relaxed text-clay">{error}</p>}
 
           <Button className="mt-4" disabled={!reason || busy} onClick={submit}>
             <span className="cta-fill" aria-hidden />

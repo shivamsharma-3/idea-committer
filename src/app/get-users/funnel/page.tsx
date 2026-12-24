@@ -1,3 +1,5 @@
+import { CampaignNav } from '@/components/get-users/campaign-nav';
+import { funnelFromProspects } from '@/lib/acquire/prospects';
 import type { Metadata } from 'next';
 import { CampaignStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -27,6 +29,8 @@ export default async function FunnelPage() {
         where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
         orderBy: { createdAt: 'desc' },
         select: {
+          id: true,
+          prospects: { select: { stage: true, contactedAt: true, repliedAt: true } },
           found: true,
           contacted: true,
           replied: true,
@@ -38,9 +42,21 @@ export default async function FunnelPage() {
       })
     : null;
 
+  const { id, prospects, ...typed } = campaign ?? {
+    id: undefined,
+    prospects: [],
+    found: 0,
+    contacted: 0,
+    replied: 0,
+    conversations: 0,
+    trials: 0,
+    active: 0,
+    paying: 0,
+  };
   return (
-    <div className="mx-auto w-full max-w-measure px-6 py-14 sm:py-20">
-      <FunnelView initial={campaign ?? undefined} />
+    <div className="mx-auto w-full max-w-measure px-5 pt-6 pb-16">
+      {id && <CampaignNav current="funnel" />}
+      <FunnelView initial={typed} campaignId={id} tracked={funnelFromProspects(prospects)} />
     </div>
   );
 }

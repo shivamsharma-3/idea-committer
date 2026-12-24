@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { IdeaCard, type IdeaCardData } from './idea-card';
+import { stageIdea } from '@/lib/idea-handoff';
 import { getSessionId } from '@/lib/session-id';
-import { REFINEMENT_PROMPT } from '@/lib/ideas';
+import { REFINEMENT_PROMPT } from '@/lib/idea-display';
 import { LoadingPanel } from '@/components/ui/loader';
 import { Reveal } from '@/components/ui/reveal';
 import { Tilt } from '@/components/ui/tilt';
@@ -76,7 +77,8 @@ export function IdeaFinder() {
   const [ideas, setIdeas] = React.useState<IdeaCardData[]>([]);
   const [refining, setRefining] = React.useState(false);
   const [refinement, setRefinement] = React.useState('');
-  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const results = React.useRef<HTMLHeadingElement>(null);
 
   const allSkills = React.useMemo(() => {
     const custom = answers.customSkill
@@ -95,55 +97,71 @@ export function IdeaFinder() {
   ][step];
 
   React.useEffect(() => {
-    if (!open) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-    document.addEventListener('keydown', onKey);
-    dialogRef.current?.focus();
-    return () => document.removeEventListener('keydown', onKey);
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
   }, [open]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    dialogRef.current?.scrollTo(0, 0);
+    dialogRef.current
+      ?.querySelector<HTMLElement>('#question-title')
+      ?.focus({ preventScroll: true });
+  }, [open, step, status]);
+
+  React.useEffect(() => {
+    if (status === 'done') results.current?.focus();
+  }, [status]);
 
   async function submit(extraRefinement?: string) {
     setStatus('loading');
     setError(null);
 
-    const response = await fetch('/api/ideas/ai-generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sessionId: getSessionId(),
-        skills: allSkills,
-        dailyHours: answers.dailyHours,
-        budget: answers.budget,
-        enjoys: answers.enjoys.trim(),
-        problemFocus: answers.problemFocus.trim() || undefined,
-        refinement: extraRefinement,
-        avoid: ideas.map((idea) => idea.name),
-      }),
-    });
+    try {
+      const response = await fetch('/api/ideas/ai-generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: getSessionId(),
+          skills: allSkills,
+          dailyHours: answers.dailyHours,
+          budget: answers.budget,
+          enjoys: answers.enjoys.trim(),
+          problemFocus: answers.problemFocus.trim() || undefined,
+          refinement: extraRefinement,
+          avoid: ideas.map((idea) => idea.name),
+        }),
+      });
 
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      setError(body.message ?? 'That did not work. Try again in a moment.');
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        setError(body.message ?? 'That did not work. Try again in a moment.');
+        setStatus('error');
+        return;
+      }
+
+      const body = await response.json();
+      setIdeas(body.ideas);
+      setStatus('done');
+      setRefining(false);
+      setRefinement('');
+      setOpen(false);
+    } catch {
       setStatus('error');
-      return;
+      setError('Could not reach the idea generator. Check your connection and try again.');
     }
-
-    const body = await response.json();
-    setIdeas(body.ideas);
-    setStatus('done');
-    setRefining(false);
-    setRefinement('');
   }
 
   function choose(idea: IdeaCardData) {
+    if (idea.id) {
+      router.push('/begin?idea=' + encodeURIComponent(idea.id));
+      return;
+    }
     // A generated idea has no library row, so it travels as text.
-    const params = new URLSearchParams({
-      s: getSessionId(),
-      idea: `${idea.name}. ${idea.description}`,
-    });
-    router.push(`/score?${params}`);
+    stageIdea(`${idea.name}. ${idea.description}`);
+    router.push('/begin?draft=1');
   }
 
   function reset() {
@@ -157,28 +175,35 @@ export function IdeaFinder() {
   return (
     <div>
       <div className="card-rich mesh p-6 sm:p-8">
-        <h2 className="display-lower text-[1.5rem]">
-          Do not know what to build yet?
-        </h2>
+        <h2 className="display-lower text-[1.5rem]">Not sure what to build?</h2>
         <p className="mt-2 max-w-[36rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Five questions about what you can actually do, how much time you have, and what you
-          would not resent spending a month on. Then three to five ideas built around those
-          answers, not around what is trending.
+          Answer five quick questions about your skills, interests, time and budget. Get a shortlist
+          of projects and see why each one might fit.
         </p>
         <Button className="mt-5" onClick={() => setOpen(true)}>
-          Let AI find your idea
+          Find ideas for me
         </Button>
       </div>
 
-      {status === 'done' && ideas.length > 0 && (
+      {!open && error && (
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {ideas.length > 0 && (
         <section className="mt-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="eyebrow">
-              {ideas.length} ideas for you
+            <h3 ref={results} tabIndex={-1} className="eyebrow">
+              {ideas.length}{' '}
+              {ideas[0]?.id
+                ? ideas.length === 1
+                  ? 'library match'
+                  : 'library matches'
+                : 'ideas for you'}
             </h3>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setRefining((v) => !v)}>
-                Regenerate
+                Show other ideas
               </Button>
               <Button variant="quiet" size="sm" onClick={reset}>
                 Start over
@@ -201,7 +226,7 @@ export function IdeaFinder() {
               <Button
                 size="sm"
                 className="mt-2"
-                disabled={refinement.trim().length < 3}
+                disabled={status === 'loading' || refinement.trim().length < 3}
                 onClick={() => submit(refinement.trim())}
               >
                 Try again
@@ -222,23 +247,17 @@ export function IdeaFinder() {
       )}
 
       {/* ---- Dialog ------------------------------------------------------ */}
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/25 p-0 backdrop-blur-[3px] sm:items-center sm:p-6"
-          style={{ animation: 'fade-in var(--dur-fast) var(--ease-out-quart) both' }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setOpen(false);
-          }}
-        >
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Find your idea"
-            tabIndex={-1}
-            className="w-full max-w-[34rem] rounded-2xl border border-border bg-card p-6 shadow-deep outline-none sm:p-7"
-            style={{ animation: 'scale-in var(--dur-slow) var(--ease-spring) both' }}
-          >
+      <dialog
+        ref={dialogRef}
+        aria-label="Find your idea"
+        onCancel={() => setOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setOpen(false);
+        }}
+        className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[34rem] overscroll-contain rounded-2xl border bg-card p-0 text-foreground shadow-deep backdrop:bg-black/45"
+      >
+        {open && (
+          <div className="p-4 sm:p-7">
             <div className="flex items-center justify-between">
               <div className="flex gap-1" aria-hidden>
                 {[0, 1, 2, 3, 4].map((index) => (
@@ -248,7 +267,7 @@ export function IdeaFinder() {
                       'h-1 w-6 origin-left rounded-full bg-border',
                       'after:block after:h-full after:rounded-full after:bg-primary',
                       'after:origin-left after:transition-transform after:duration-500',
-                      'after:ease-[cubic-bezier(0.16,1,0.3,1)]',
+                      'after:ease-expo',
                       index <= step ? 'after:scale-x-100' : 'after:scale-x-0',
                     )}
                   />
@@ -258,7 +277,7 @@ export function IdeaFinder() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <X className="size-4" />
               </button>
@@ -279,7 +298,10 @@ export function IdeaFinder() {
               ) : (
                 <>
                   {step === 0 && (
-                    <Question title="What can you actually do?" hint="Pick everything that applies.">
+                    <Question
+                      title="What can you actually do?"
+                      hint="Pick everything that applies."
+                    >
                       <div className="flex flex-wrap gap-1.5">
                         {SKILL_OPTIONS.map((skill) => {
                           const selected = answers.skills.includes(skill);
@@ -309,6 +331,7 @@ export function IdeaFinder() {
                         })}
                       </div>
                       <input
+                        aria-label="Other skills, separated by commas"
                         type="text"
                         value={answers.customSkill}
                         onChange={(event) =>
@@ -354,6 +377,7 @@ export function IdeaFinder() {
                       hint="Not what looks profitable. What you would still open on a bad day."
                     >
                       <textarea
+                        aria-labelledby="question-title"
                         rows={4}
                         value={answers.enjoys}
                         onChange={(event) =>
@@ -371,6 +395,7 @@ export function IdeaFinder() {
                       hint="Optional. Skip it if nothing comes to mind."
                     >
                       <textarea
+                        aria-labelledby="question-title"
                         rows={4}
                         value={answers.problemFocus}
                         onChange={(event) =>
@@ -384,11 +409,15 @@ export function IdeaFinder() {
                 </>
               )}
 
-              {error && <p className="mt-3 text-[0.8125rem] text-destructive">{error}</p>}
+              {error && (
+                <p role="alert" className="mt-3 text-sm text-destructive">
+                  {error}
+                </p>
+              )}
             </div>
 
             {status !== 'loading' && (
-              <div className="mt-6 flex items-center justify-between">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
                 <Button
                   variant="quiet"
                   size="sm"
@@ -405,13 +434,7 @@ export function IdeaFinder() {
                     <ArrowRight className="size-3.5" />
                   </Button>
                 ) : (
-                  <Button
-                    size="sm"
-                    onClick={async () => {
-                      await submit();
-                      setOpen(false);
-                    }}
-                  >
+                  <Button size="sm" onClick={() => submit()}>
                     Find my ideas
                     <ArrowRight className="size-3.5" />
                   </Button>
@@ -419,8 +442,8 @@ export function IdeaFinder() {
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }
@@ -436,7 +459,9 @@ function Question({
 }) {
   return (
     <div className="animate-fade-up">
-      <h3 className="display-lower text-[1.375rem]">{title}</h3>
+      <h3 id="question-title" tabIndex={-1} className="display-lower text-[1.375rem]">
+        {title}
+      </h3>
       <p className="mt-1.5 text-[0.875rem] text-muted-foreground">{hint}</p>
       <div className="mt-4">{children}</div>
     </div>
@@ -462,9 +487,7 @@ function Choices({
           onClick={() => onChange(option.value)}
           className={cn(
             'rounded-lg border px-4 py-3 text-left text-[0.9375rem] transition-all duration-200 hover:-translate-y-px',
-            value === option.value
-              ? 'border-primary bg-primary/5'
-              : 'border-border hover:bg-muted',
+            value === option.value ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted',
           )}
         >
           {option.label}

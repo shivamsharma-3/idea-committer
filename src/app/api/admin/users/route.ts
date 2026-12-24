@@ -1,37 +1,27 @@
-import { fail, handler, ok } from '@/lib/api';
-import { isAdmin, loadPeople } from '@/lib/admin';
-import { checkBearer } from '@/lib/crypto';
-import { env } from '@/lib/env';
+import { fail, handler, ok, parseBody } from '@/lib/api';
+import { filterSchema, loadPeople } from '@/lib/admin-people';
+import { authorized, privateResponse } from '@/lib/admin-access';
 
-export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/**
- * Users with their sprint history. Deliberately returns counts and statuses,
- * never check-in text: running the beta does not require reading what people
- * wrote, and the only paths that surface that are moderation and safety.
- *
- * The query moved to `loadPeople` when the admin page started rendering the
- * same thing. One copy, two readers.
- *
- * That move did change the shape: the full `sprints` array is replaced by
- * `current`, the one sprint actually worth looking at. Worth noting rather
- * than glossing - it is a breaking change to a published response, judged
- * acceptable because this endpoint is admin-only and its readers are a person
- * with curl and the page next door.
- */
 export const GET = handler(async (req) => {
-  const authorised =
-    (await isAdmin()) || checkBearer(req.headers.get('authorization'), env.adminToken);
-  if (!authorised) return fail(401, 'unauthorized', 'Admin only.');
+  if (!(await authorized(req))) return fail(401, 'unauthorized', 'Admin only.');
+  const params = new URL(req.url).searchParams;
+  const parsed = filterSchema.safeParse({
+    take: Number(params.get('limit') ?? 50),
+    cursor: params.get('cursor'),
+    filter: params.get('filter') ?? 'all',
+    sort: params.get('sort') ?? 'newest',
+  });
+  if (!parsed.success) return fail(400, 'invalid_input', 'Check the limit, filter and cursor.');
+  const { people, ...rest } = await loadPeople(parsed.data);
+  return ok({ users: people, ...rest }, privateResponse);
+});
 
-  const url = new URL(req.url);
-  const take = Number(url.searchParams.get('limit') ?? 50) || 50;
-  const cursor = url.searchParams.get('cursor');
-
-  const { people, nextCursor } = await loadPeople({ take, cursor });
-
-  // `users` rather than `people`, because this shape is already published and
-  // renaming a field is not worth a broken script somebody wrote.
-  return ok({ users: people, nextCursor });
+// Keep email searches out of URLs, browser history and access logs.
+export const POST = handler(async (req) => {
+  if (!(await authorized(req))) return fail(401, 'unauthorized', 'Admin only.');
+  const parsed = await parseBody(req, filterSchema);
+  if (!parsed.ok) return parsed.response;
+  return ok(await loadPeople(parsed.data), privateResponse);
 });

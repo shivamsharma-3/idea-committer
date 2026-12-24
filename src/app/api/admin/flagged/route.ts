@@ -1,3 +1,4 @@
+import { audit, privateResponse } from '@/lib/admin-access';
 import { z } from 'zod';
 import { ModerationState } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -37,7 +38,10 @@ export const GET = handler(async (req) => {
     }),
   ]);
 
-  return ok({ flags, incidents, reports });
+  return ok(
+    { flags, incidents, reports: reports.map(({ reporterIpHash, ...rest }) => rest) },
+    privateResponse,
+  );
 });
 
 const actionSchema = z.object({
@@ -59,59 +63,95 @@ export const POST = handler(async (req) => {
   if (!parsed.ok) return parsed.response;
   const { kind, id, action, note } = parsed.data;
 
+  const stale = () => fail(409, 'resolved', 'This item has changed. Refresh the queue.');
+  const invalid = () => fail(400, 'invalid_action', 'Choose an available action for this item.');
   if (kind === 'incident') {
-    await prisma.safetyIncident.update({
-      where: { id },
+    if (action !== 'resolve') return invalid();
+    const resolved = await prisma.safetyIncident.updateMany({
+      where: { id, resolvedAt: null },
       data: { resolvedAt: new Date() },
     });
-    return ok({ resolved: true });
+    return resolved.count ? ok({ resolved: true }) : stale();
   }
-
   if (kind === 'report') {
-    await prisma.report.update({
-      where: { id },
-      data: { resolvedAt: new Date() },
+    if (action !== 'resolve' && action !== 'remove') return invalid();
+    const report = await prisma.report.findUnique({ where: { id } });
+    if (!report || report.resolvedAt) return stale();
+    if (action === 'remove' && report.subjectType !== 'public_sprint') return invalid();
+    const result = await prisma.$transaction(async (tx) => {
+      const claim = await tx.report.updateMany({
+        where: { id, resolvedAt: null },
+        data: { resolvedAt: new Date() },
+      });
+      if (!claim.count) return false;
+      if (action === 'remove')
+        await tx.wallOfQuitters.updateMany({
+          where: {
+            sprintId: report.subjectId,
+            undoneAt: null,
+            createdAt: { lte: report.createdAt },
+          },
+          data: { moderation: 'REMOVED', isVisible: false, helpWanted: false },
+        });
+      await audit(tx, 'report_' + action);
+      return true;
     });
-    return ok({ resolved: true });
+    return result ? ok({ resolved: true }) : stale();
   }
 
   const flag = await prisma.moderationFlag.findUnique({ where: { id } });
-  if (!flag) return fail(404, 'not_found', 'That item is no longer in the queue.');
-
+  if (!flag || flag.state !== 'PENDING') return stale();
+  if (action === 'resolve' || (action === 'ban' && flag.subjectType !== 'proof')) return invalid();
   const state = action === 'approve' ? ModerationState.APPROVED : ModerationState.REMOVED;
-
-  await prisma.moderationFlag.update({
-    where: { id },
-    data: { state, reviewedAt: new Date(), reviewerNote: note || null },
-  });
-
-  // Propagate the decision to whatever the flag was about.
-  if (flag.subjectType === 'proof') {
-    await prisma.proofSubmission.updateMany({
-      where: { id: flag.subjectId },
-      data: { moderation: state },
+  const updated = await prisma.$transaction(async (tx) => {
+    const claim = await tx.moderationFlag.updateMany({
+      where: { id, state: 'PENDING' },
+      data: {
+        state,
+        reviewedAt: new Date(),
+        reviewerNote: note || null,
+      },
     });
-  } else if (flag.subjectType === 'stuck') {
-    await prisma.stuckDay.updateMany({ where: { id: flag.subjectId }, data: { moderation: state } });
-  } else if (flag.subjectType === 'wall') {
-    await prisma.wallOfQuitters.updateMany({
-      where: { id: flag.subjectId },
-      data: { moderation: state, isVisible: state !== ModerationState.REMOVED },
-    });
-  }
-
-  if (action === 'ban') {
-    const proof = await prisma.proofSubmission.findUnique({
-      where: { id: flag.subjectId },
-      select: { userId: true },
-    });
-    if (proof) {
-      await prisma.user.update({
-        where: { id: proof.userId },
-        data: { bannedAt: new Date(), sessionEpoch: { increment: 1 } },
+    if (!claim.count) return false;
+    if (flag.subjectType === 'proof') {
+      await tx.proofSubmission.updateMany({
+        where: { id: flag.subjectId },
+        data: { moderation: state },
+      });
+      if (action === 'ban') {
+        const proof = await tx.proofSubmission.findUniqueOrThrow({
+          where: { id: flag.subjectId },
+          select: { userId: true },
+        });
+        await tx.user.update({
+          where: { id: proof.userId },
+          data: { bannedAt: new Date(), sessionEpoch: { increment: 1 } },
+        });
+        await tx.magicLinkToken.deleteMany({ where: { userId: proof.userId, usedAt: null } });
+        await audit(tx, 'restrict', proof.userId);
+      }
+    } else if (flag.subjectType === 'stuck') {
+      await tx.stuckDay.updateMany({ where: { id: flag.subjectId }, data: { moderation: state } });
+    } else if (flag.subjectType === 'wall') {
+      await tx.wallOfQuitters.updateMany({
+        where: {
+          id: flag.subjectId,
+          isVisible: true,
+          undoneAt: null,
+          anonymized: false,
+          moderation: 'PENDING',
+          createdAt: { lte: flag.createdAt },
+        },
+        data: {
+          moderation: state,
+          ...(state === 'REMOVED' ? { isVisible: false, helpWanted: false } : {}),
+        },
       });
     }
-  }
+    await audit(tx, 'flag_' + action);
+    return true;
+  });
+  if (!updated) return stale();
 
   if (state === ModerationState.REMOVED && flag.subjectType === 'proof') {
     const proof = await prisma.proofSubmission.findUnique({

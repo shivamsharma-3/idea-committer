@@ -1,6 +1,11 @@
+import { sha256 } from '../crypto';
+import type { Scope } from './subscriptions';
 import { Resend } from 'resend';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
 import { env } from '../env';
+import { isLoopback } from '../release-policy.mjs';
+import { allowsMail, simulatedPreview } from '../staging-policy.mjs';
 import { isQuietHours } from '../time';
 import type { EmailContent } from './templates';
 import { safetyAlertEmail, unsubscribeUrl } from './templates';
@@ -46,10 +51,12 @@ export type SendArgs = {
   transactional?: boolean;
   quietHoursTimezone?: string | null;
   /** Adds the List-Unsubscribe headers. Omitted for legally required mail. */
-  unsubscribeScope?: 'checkins' | 'marketing' | null;
+  unsubscribeScope?: Scope | null;
 };
 
 export async function sendEmail(args: SendArgs): Promise<SendResult> {
+  if (!allowsMail(process.env, args.to, args.kind === 'safety_alert'))
+    return { status: 'failed', error: 'Recipient outside private staging' };
   if (
     !args.transactional &&
     args.quietHoursTimezone &&
@@ -72,8 +79,23 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
       },
     });
     eventId = event.id;
-  } catch {
-    return { status: 'duplicate' };
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const prior = await prisma.emailEvent.findUniqueOrThrow({
+        where: { idempotencyKey: args.idempotencyKey },
+      });
+      if (!prior.error || prior.sentAt) return { status: 'duplicate' };
+      // Only one retry can reclaim a failed delivery. Keep the provider's
+      // idempotency key for timeouts where delivery may have succeeded.
+      const retry = await prisma.emailEvent.updateMany({
+        where: { id: prior.id, error: prior.error, sentAt: null },
+        data: { error: null, scheduledFor: args.scheduledFor ?? null, kind: args.kind },
+      });
+      if (!retry.count) return { status: 'duplicate' };
+      eventId = prior.id;
+    } else {
+      throw error;
+    }
   }
 
   const headers: Record<string, string> = {};
@@ -82,9 +104,27 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
     headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
   }
 
+  if (simulatedPreview(process.env)) {
+    // Test inbox is only available to the temporary DB owner. Never log magic links.
+    if (!args.to.endsWith('@example.invalid')) throw new Error('Invalid synthetic recipient');
+    await prisma.$transaction([
+      prisma.$executeRaw`INSERT INTO "staging"."PreviewInbox" (recipient, body) VALUES (${args.to}, ${args.content.text})`,
+      prisma.emailEvent.update({
+        where: { id: eventId },
+        data: { sentAt: new Date(), providerId: 'preview-inbox' },
+      }),
+    ]);
+    return { status: 'sent', providerId: 'preview-inbox' };
+  }
   const client = getResend();
 
   if (!client) {
+    const loopback = isLoopback(env.appUrl) && isLoopback(env.databaseUrl);
+    if (!loopback || process.env.IDEA_LOCAL_CAPTURE_MAIL !== '1' || process.env.VERCEL) {
+      const error = 'Email delivery is not configured';
+      await prisma.emailEvent.update({ where: { id: eventId }, data: { error } });
+      return { status: 'failed', error };
+    }
     // Local development without an API key: log instead of sending, and mark
     // the ledger row so the flow behaves identically.
     console.info('[email:dev]', {
@@ -101,27 +141,29 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
   }
 
   try {
-    const result = await client.emails.send({
-      from: env.emailFrom,
-      to: args.to,
-      subject: args.content.subject,
-      html: args.content.html,
-      text: args.content.text,
-      // Per-message address first (check-ins carry one that encodes the
-      // sprint and day), otherwise the account-wide fallback.
-      replyTo: args.replyTo ?? env.emailReplyTo ?? undefined,
-      headers,
-    });
+    const result = await client.emails.send(
+      {
+        from: env.emailFrom,
+        to: args.to,
+        subject: args.content.subject,
+        html: args.content.html,
+        text: args.content.text,
+        replyTo: args.replyTo ?? env.emailReplyTo ?? undefined,
+        headers,
+      },
+      { idempotencyKey: sha256(args.idempotencyKey) },
+    );
 
     if (result.error) throw new Error(result.error.message);
+    if (!result.data?.id) throw new Error('Missing mail provider receipt');
 
     await prisma.emailEvent.update({
       where: { id: eventId },
       data: { sentAt: new Date(), providerId: result.data?.id ?? null },
     });
     return { status: 'sent', providerId: result.data?.id ?? null };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'unknown error';
+  } catch {
+    const message = 'Provider did not confirm delivery';
     console.error('[email] send failed', { kind: args.kind, message });
     await prisma.emailEvent.update({
       where: { id: eventId },
@@ -141,12 +183,12 @@ export async function sendSafetyAlert(args: {
   incidentId: string | null;
   sprintId: string | null;
   categories: string[];
-}): Promise<void> {
+}): Promise<boolean> {
   const recipients = env.safetyAlertEmails;
-  if (!recipients.length) return;
+  if (!recipients.length) return false;
 
   const content = safetyAlertEmail(args);
-  await Promise.all(
+  const outcomes = await Promise.allSettled(
     recipients.map((to, index) =>
       sendEmail({
         to,
@@ -157,4 +199,6 @@ export async function sendSafetyAlert(args: {
       }),
     ),
   );
+  // A queued duplicate or a failed send is not proof of provider acceptance.
+  return outcomes.some((r) => r.status === 'fulfilled' && r.value.status === 'sent');
 }

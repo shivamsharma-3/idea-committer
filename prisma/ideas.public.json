@@ -1,0 +1,1038 @@
+[
+  {
+    "name": "Outlined Chapter Writing Sprint",
+    "description": "A 7-day workflow template that converts a pre-outlined chapter into a polished draft using daily word-count targets and revision checkpoints. It is sold to indie authors who allocate part of their writing or self-publishing budget to structured productivity tools.",
+    "category": "TEMPLATE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "writing",
+      "research"
+    ],
+    "source": "writing.stackexchange.com",
+    "sourceUrl": "https://writing.stackexchange.com/questions/72777/a-process-for-writing-an-already-outlined-chapter",
+    "successExamples": []
+  },
+  {
+    "name": "Micro-SaaS on top of one platform API",
+    "description": "A small tool that fills a gap in a big platform. Distribution comes from the host platform.",
+    "category": "SAAS",
+    "difficulty": "ADVANCED",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "api integration"
+    ],
+    "source": "IndieHackers",
+    "sourceUrl": "https://www.indiehackers.com",
+    "successExamples": []
+  },
+  {
+    "name": "AI Agent Safety Prompt Library",
+    "description": "A collection of system prompts that add safety constraints to OpenAI‑style agents. Targeted at solo AI developers who need ready‑made safety layers for projects budgeted $200‑$1,000.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "research"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=49566188",
+    "successExamples": []
+  },
+  {
+    "name": "Modern Terminal UI Pack",
+    "description": "A set of pre-built, themeable UI components for terminal applications, including panels, prompts, and file browsers. Sold to engineering teams building internal CLI tools that require a consistent, polished interface.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "no-code"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/superlogical",
+    "successExamples": []
+  },
+  {
+    "name": "Youkti Action Planner",
+    "description": "A mini SaaS that imports a lead list, assigns a purchase-readiness score, and generates a prioritized outreach sequence with templated messages. It is aimed at solo B2B sales freelancers who need a fast, repeatable prospecting workflow.",
+    "category": "SAAS",
+    "difficulty": "ADVANCED",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "marketing",
+      "data"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/youkti",
+    "successExamples": []
+  },
+  {
+    "name": "AI Layered Visual Editor",
+    "description": "A browser-based editor that wraps the SurgePix API to let designers edit one layer at a time. It targets freelance graphic designers who are willing to pay $50 per month for AI-generated assets with fine-grained control.",
+    "category": "TOOL",
+    "difficulty": "ADVANCED",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "OVER_200",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "no-code"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/surgepix",
+    "successExamples": []
+  },
+  {
+    "name": "AI Token Budget Planner",
+    "description": "A spreadsheet tool that allocates quarterly budgets across AI model usage, token costs, and fallback compute, with scenario analysis features. It serves founders of small AI-focused startups managing limited operational cash.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "data",
+      "no-code",
+      "research"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=49634115",
+    "successExamples": []
+  },
+  {
+    "name": "AI-Assisted Code Review Overlay",
+    "description": "A macOS overlay that adds AI-generated refactoring, test gap, and security suggestions directly onto any IDE window. Targeted at freelance developers who use VSCode or JetBrains IDEs and want on-the-fly assistance without switching contexts.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "data"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/human-required",
+    "successExamples": []
+  },
+  {
+    "name": "AI-Generated Thumbnail Service",
+    "description": "A batch API that generates YouTube thumbnails from short text prompts using a fine-tuned diffusion model. Targets small YouTube creators who allocate part of their content production budget to AI tools.",
+    "category": "SAAS",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "marketing"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=50960547",
+    "successExamples": []
+  },
+  {
+    "name": "Ancher AI Content-to-Ship Workflow",
+    "description": "A short tutorial and accompanying template that turn saved web articles into markdown files with front-matter ready for static site generators. Targeted at technical writers who need to publish curated content as documentation.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "writing",
+      "no-code"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/ancher-ai",
+    "successExamples": []
+  },
+  {
+    "name": "Bento Repo Lesson Builder",
+    "description": "A SaaS platform that converts public GitHub repositories into interactive, lesson-style walkthroughs with embedded quizzes. It is sold to coding bootcamps and technical instructors who need repo-based curricula for professional development programs.",
+    "category": "SAAS",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "writing",
+      "design"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/bento-11",
+    "successExamples": []
+  },
+  {
+    "name": "Chip Reverse‑Engineering Notebook Template",
+    "description": "A markdown notebook pre‑structured with sections for schematics, netlist extraction, and verification steps. Intended for hardware hobbyists who spend $10‑$25 on documentation tools.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "research",
+      "writing"
+    ],
+    "source": "lobste.rs",
+    "sourceUrl": "https://lobste.rs/s/lhmfw7",
+    "successExamples": []
+  },
+  {
+    "name": "Chrome MV2 Extension Migrator",
+    "description": "A 10‑day script that converts Manifest V2 Chrome extensions to Manifest V3, updating deprecated APIs and outputting a ready‑to‑publish package. Targeted at independent extension developers who allocate $20‑$40 for a one‑off migration tool.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "research"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=49515810",
+    "successExamples": []
+  },
+  {
+    "name": "Chrome extension that removes one annoyance",
+    "description": "A single-purpose browser extension that fixes one small, universally irritating thing. One-time purchase.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding"
+    ],
+    "source": "Chrome Web Store",
+    "sourceUrl": "https://chromewebstore.google.com",
+    "successExamples": []
+  },
+  {
+    "name": "Cohort-based mini-course",
+    "description": "Teach one narrow skill live to a small group over two weeks. Validates before you build anything.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "teaching",
+      "writing",
+      "marketing"
+    ],
+    "source": "Maven",
+    "sourceUrl": "https://maven.com",
+    "successExamples": []
+  },
+  {
+    "name": "Cold-email freelance offer",
+    "description": "Pick one service, one target industry, and send a hundred specific, researched emails. Fastest path to a first paying client.",
+    "category": "FREELANCE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "UNDER_1_WEEK",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "sales",
+      "writing"
+    ],
+    "source": "IndieHackers",
+    "sourceUrl": "https://www.indiehackers.com",
+    "successExamples": []
+  },
+  {
+    "name": "Cosmic Plugin Boilerplate Kit",
+    "description": "A ready‑made scaffolding project for building a Cosmic agent plugin that connects to a REST API. It targets solo developers creating internal tools for startups who source their own R&D budget.",
+    "category": "TEMPLATE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "design"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/cosmic",
+    "successExamples": []
+  },
+  {
+    "name": "DIY Home Energy Audit Checklist",
+    "description": "A printable PDF checklist that guides renters through measuring insulation, window leakage, and appliance usage to document energy waste. It serves UK renters seeking to lower utility bills by £30‑£60 per month before lease renewal.",
+    "category": "TEMPLATE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "writing",
+      "design",
+      "research"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Data set as a product",
+    "description": "Compile a hard-to-assemble data set and sell access. The work is in the gathering, not the code.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "data",
+      "research"
+    ],
+    "source": "IndieHackers",
+    "sourceUrl": "https://www.indiehackers.com",
+    "successExamples": []
+  },
+  {
+    "name": "Dataset Packaging Toolkit",
+    "description": "A command‑line interface that bundles CSV or JSON files with metadata, licensing information, and a lightweight API wrapper for immediate use. Targeted at independent data journalists and researchers who need to publish small, reusable datasets quickly.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "data"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Declutr-Style Desktop Cleaner for Linux",
+    "description": "A lightweight GUI application that moves files older than 30 days from the Desktop or Downloads folder into categorized directories with a single click. It targets individual Linux desktop users willing to spend on personal productivity tools.",
+    "category": "TOOL",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "no-code"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/declutr",
+    "successExamples": []
+  },
+  {
+    "name": "DeepSeek Plugin Boilerplate",
+    "description": "Starter code that connects a new DeepSeek Harness plugin to the DSH desktop client. Sold to freelance developers extending DeepSeek‑Harness who allocate $100‑$300 from contract work.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "no-code"
+    ],
+    "source": "github.com",
+    "sourceUrl": "https://github.com/deepseek-ai/deepseek-harness",
+    "successExamples": []
+  },
+  {
+    "name": "DeepSeek Plugin Marketplace Lite",
+    "description": "A curated, single‑click installer that aggregates popular DeepSeek Harness plugins with version pinning and a simple UI. It is aimed at AI hobbyists experimenting locally who allocate a modest budget for tools.",
+    "category": "TOOL",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "no-code"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Dial-Flash Calculator",
+    "description": "A web application that calculates exposure settings for vintage film-era thyristor flashes based on dial inputs. It is aimed at analog photography enthusiasts willing to spend $20-$40 on specialized tools.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "research"
+    ],
+    "source": "photo.stackexchange.com",
+    "sourceUrl": "https://photo.stackexchange.com/questions/138602/dial-calculator-guides-and-film-era-auto-thyristor-flashes",
+    "successExamples": []
+  },
+  {
+    "name": "Directory of tools for one job",
+    "description": "A curated, opinionated directory for a specific task. Monetise with listings and affiliate links.",
+    "category": "CONTENT",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "research",
+      "writing",
+      "marketing"
+    ],
+    "source": "Product Hunt",
+    "sourceUrl": "https://www.producthunt.com",
+    "successExamples": []
+  },
+  {
+    "name": "Driving Instructor Industry Newsletter",
+    "description": "A paid weekly newsletter that aggregates regulatory updates, lesson‑plan ideas, and equipment discounts for UK driving instructors. The product targets individual instructors who allocate personal professional‑development funds for industry information.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "writing",
+      "research",
+      "marketing"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "EnclaveTouch Cache Daemon",
+    "description": "A background service that stores a short-lived token after the first Secure Enclave touch, enabling subsequent SSH signing without repeated biometric prompts. Targeted at macOS developers who need seamless commit signing in rebase-heavy git workflows.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "design"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=50450786",
+    "successExamples": []
+  },
+  {
+    "name": "Event-Focused Cal.com Add-on",
+    "description": "A plug-in that adds automated ticketing, QR code check-in, and post-event feedback collection to Cal.com calendars. It targets small event organizers who already use Cal.com for booking and have a modest per-event budget.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "marketing"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/cal",
+    "successExamples": []
+  },
+  {
+    "name": "Field‑Service Invoice Template for Residential Solar Installers",
+    "description": "A PDF invoice template that includes fields for equipment serial numbers, warranty periods, and installation dates, and can be exported to PDF for import into common accounting software. Sold to solo residential solar installers in Germany who need to meet project‑specific administrative budget requirements.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "design",
+      "no-code",
+      "data"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Freelance Invoice Boilerplate Pack",
+    "description": "A set of pre‑filled invoice templates with embedded payment links and EU‑specific tax calculations for translation freelancers. It is marketed to independent translators who allocate roughly €100 per quarter for business administration tools.",
+    "category": "TEMPLATE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "writing",
+      "design",
+      "marketing"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Freelance Photographer Shot‑List Planner",
+    "description": "A printable planner that structures client briefs, lighting setups, equipment lists, and post‑shoot editing notes for one‑day wedding shoots. Marketed to solo wedding photographers in the Pacific Northwest USA who fund tools from their service‑delivery budget.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "design",
+      "writing",
+      "research"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Freight Load Sheet Generator",
+    "description": "A desktop script that converts CSV manifests into carrier‑specific PDF load sheets, eliminating manual re‑typing. It targets owner‑operator truck drivers in Canada who allocate $150‑$300 per month for operational tools.",
+    "category": "TOOL",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "data",
+      "no‑code"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Garden Soil Test Kit Companion App",
+    "description": "A mobile app that scans QR codes on inexpensive soil test strips, logs results, and generates fertilizer schedules. It is aimed at urban hobby gardeners in European cities who spend $50‑$100 annually on gardening supplies.",
+    "category": "OTHER",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "data"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Generator Interlock Panel Planner",
+    "description": "A PDF worksheet plus a calculation script that maps existing breaker slots and recommends safe tandem-breaker placements for a generator interlock. It is aimed at DIY homeowners upgrading backup power in suburban US houses.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "no-code",
+      "research"
+    ],
+    "source": "diy.stackexchange.com",
+    "sourceUrl": "https://diy.stackexchange.com/questions/331815/can-i-use-tandem-breakers-to-free-up-space-for-a-generator-interlock-in-my-panel",
+    "successExamples": []
+  },
+  {
+    "name": "Honoraria Tax Calculator for Academics",
+    "description": "A spreadsheet combined with a web form that calculates estimated tax withholding for one-off honoraria and generates a filled-out 1099-NEC. It targets academic researchers and conference speakers who need a low-cost personal-finance tool for occasional payments.",
+    "category": "TOOL",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "data",
+      "no-code"
+    ],
+    "source": "money.stackexchange.com",
+    "sourceUrl": "https://money.stackexchange.com/questions/171253/how-are-honoraria-for-non-recurring-academic-reviews-and-talks-taxed",
+    "successExamples": []
+  },
+  {
+    "name": "Hyperprobe Production Debugging Guide",
+    "description": "A concise ebook that explains how to integrate Hyperprobe into existing CI pipelines for zero-downtime debugging. It targets engineering teams that allocate part of their ops budget to tooling, typically around $40 per seat.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "writing",
+      "coding"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/hyperprobe",
+    "successExamples": []
+  },
+  {
+    "name": "Inline AI Multiplayer Session Recorder",
+    "description": "A lightweight browser extension that captures collaborative AI sessions in Inline and exports them as markdown files with timestamps and prompts. It targets team members who use Inline for AI‑augmented brainstorming and are willing to spend $15‑$30 on productivity tools.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "design"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/inline-5",
+    "successExamples": []
+  },
+  {
+    "name": "Language Server SQL Exporter",
+    "description": "A command-line utility that reads diagnostics from a language server protocol (LSP) client and stores them in a SQLite database for later analysis. It is marketed to solo developers who invest in productivity tooling for VS Code extensions.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "no-code"
+    ],
+    "source": "lobste.rs",
+    "sourceUrl": "https://lobste.rs/s/5sfsu1",
+    "successExamples": []
+  },
+  {
+    "name": "Lens Edge Deformation Logbook",
+    "description": "A Notion template that logs lens model, usage conditions, and observed edge wear, and generates a visual comparison chart. It serves professional photographers who rent or own vintage lenses and need to track lens condition for maintenance budgeting.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "writing",
+      "design"
+    ],
+    "source": "photo.stackexchange.com",
+    "sourceUrl": "https://photo.stackexchange.com/questions/138613/what-is-happening-to-the-edge-of-this-lens-element",
+    "successExamples": []
+  },
+  {
+    "name": "Local Event Permit Tracker",
+    "description": "A lightweight web app that automates filing and deadline reminders for small‑scale event permits required by city councils. It is sold to community‑theatre group treasurers who manage an annual arts budget of about $2,000.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "marketing"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Lockscreen Message Designer",
+    "description": "A macOS lock screen message creator that lets studios embed branding and compliance text into a deployable configuration profile. It targets small design studios that need to enforce client branding on employee Macs.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "design",
+      "coding",
+      "no-code"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/locklines",
+    "successExamples": []
+  },
+  {
+    "name": "Micro-Course Platform for Niche APIs",
+    "description": "A template for building a two-week video-plus-quiz course around a single public API, such as OpenWeather. It targets indie educators on Indie Hackers who budget for content creation and want to monetize niche API knowledge.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "video",
+      "teaching"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Niche job board",
+    "description": "A job board for one narrow role in one narrow industry. Scrape or hand-curate listings, charge employers to post.",
+    "category": "SAAS",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "marketing"
+    ],
+    "source": "IndieHackers",
+    "sourceUrl": "https://www.indiehackers.com",
+    "successExamples": []
+  },
+  {
+    "name": "Notion template pack",
+    "description": "A set of Notion templates for one specific workflow. Sell once, sell repeatedly, no support burden.",
+    "category": "TEMPLATE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "UNDER_1_WEEK",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "design",
+      "writing"
+    ],
+    "source": "Gumroad",
+    "sourceUrl": "https://gumroad.com",
+    "successExamples": []
+  },
+  {
+    "name": "Nut-Bearing Tree Identification Sheet",
+    "description": "A printable field guide that lists key characteristics and regional maps for identifying nut-bearing trees in Southern Ontario. It targets amateur botanists and foragers who need a quick reference for field work.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "UNDER_1_WEEK",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "writing",
+      "design",
+      "research"
+    ],
+    "source": "gardening.stackexchange.com",
+    "sourceUrl": "https://gardening.stackexchange.com/questions/70957/what-is-this-nut-bearing-tree-in-southern-ontario",
+    "successExamples": []
+  },
+  {
+    "name": "Onepin Voiceover API Wrapper",
+    "description": "A lightweight REST endpoint that formats text for Onepin, inserting name, price, and date without requiring the full SDK. Targeted at e-commerce sites on Shopify, WooCommerce, and Squarespace that want product page voiceovers.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "marketing"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/onepin",
+    "successExamples": []
+  },
+  {
+    "name": "Package Manager Trend Tracker",
+    "description": "A weekly email that summarizes shifts in language-specific package manager usage, includes charts, and offers actionable insights. It is aimed at solo developers who track ecosystem health for project planning.",
+    "category": "SAAS",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "data",
+      "marketing"
+    ],
+    "source": "lobste.rs",
+    "sourceUrl": "https://lobste.rs/s/qwbyxh",
+    "successExamples": []
+  },
+  {
+    "name": "Paid newsletter for one industry",
+    "description": "A weekly digest for a profession that has no good single source. Free tier for reach, paid tier for depth.",
+    "category": "CONTENT",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "writing",
+      "research"
+    ],
+    "source": "Substack",
+    "sourceUrl": "https://substack.com",
+    "successExamples": []
+  },
+  {
+    "name": "Passkey Experience Audit Service",
+    "description": "A one-off review of a website’s login flow that identifies QR-code failures and missing fallback options, delivering a report with actionable fixes. Targeted at SaaS product owners who have implemented passkey login and are receiving user complaints.",
+    "category": "SERVICE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding\",\"design\",\"research"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=49755505",
+    "successExamples": []
+  },
+  {
+    "name": "Personal Context Library Sync Extension",
+    "description": "A macOS background service that indexes notes, browser history, and files into a searchable local database. It targets individual professionals who want a unified personal knowledge base without relying on cloud services.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "OVER_200",
+    "requiredSkills": [
+      "coding",
+      "design"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/resurf-2",
+    "successExamples": []
+  },
+  {
+    "name": "Print-on-demand for one subculture",
+    "description": "Designs aimed at one small community with strong in-group identity. No inventory, no fulfilment.",
+    "category": "ECOMMERCE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "ONE_TO_2_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "design",
+      "marketing"
+    ],
+    "source": "Printful",
+    "sourceUrl": "https://www.printful.com",
+    "successExamples": []
+  },
+  {
+    "name": "Productised design service",
+    "description": "One design deliverable, one fixed price, one fixed turnaround. No quotes, no scoping calls.",
+    "category": "SERVICE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "UNDER_1_WEEK",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "design"
+    ],
+    "source": "IndieHackers",
+    "sourceUrl": "https://www.indiehackers.com",
+    "successExamples": []
+  },
+  {
+    "name": "Publicit Campaign Blueprint Pack",
+    "description": "Pre-built omnichannel ad campaign templates that connect to major ad platforms and include an AI-agent hook for dynamic copy generation. Intended for local brick-and-mortar retailers launching seasonal promotions.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "marketing",
+      "design",
+      "no-code"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/publicit",
+    "successExamples": []
+  },
+  {
+    "name": "REIT Cash-Flow Explainer",
+    "description": "A short video series (5 min each) that explains REIT revenue streams, dividend mechanics, and tax treatment for non-financial investors. Targeted at UK retail investors who are evaluating REITs for passive income.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "OVER_200",
+    "requiredSkills": [
+      "writing",
+      "video",
+      "research"
+    ],
+    "source": "money.stackexchange.com",
+    "sourceUrl": "https://money.stackexchange.com/questions/170137/how-does-a-real-estate-investment-trust-reit-make-money",
+    "successExamples": []
+  },
+  {
+    "name": "Root-Exploit Diagnostic Script",
+    "description": "A command-line utility that scans Android devices for known root-exploit vectors and produces a report for security auditors. It is intended for security consultants who include Android penetration testing in client engagements.",
+    "category": "TOOL",
+    "difficulty": "ADVANCED",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "research",
+      "data"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=49693223",
+    "successExamples": []
+  },
+  {
+    "name": "Rust-to-JS Compatibility Checker",
+    "description": "A web-based tool that runs unit tests on Rust-compiled WebAssembly modules and compares the results to the original JavaScript implementation, reporting any mismatches. It is intended for full-stack developers who are migrating front-end code to Rust and need safety checks during sprint work.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_200",
+    "requiredSkills": [
+      "coding",
+      "research"
+    ],
+    "source": "github.com",
+    "sourceUrl": "https://github.com/erkamyaman/rust-anything",
+    "successExamples": []
+  },
+  {
+    "name": "SQLite Web Editor Service",
+    "description": "A lightweight web application that allows users to upload, edit, and download SQLite database files directly in the browser. Targeted at indie game developers who need quick, on-the-fly edits to game data without installing local tools.",
+    "category": "SAAS",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "marketing"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=50294499",
+    "successExamples": []
+  },
+  {
+    "name": "Session Flake Detector",
+    "description": "A lightweight server that logs connection stability for participants in multiplayer AI chat sessions and sends alerts when a participant repeatedly disconnects. Aimed at indie game studios developing AI-driven multiplayer chat games and releasing on Product Hunt.",
+    "category": "SAAS",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "data"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/bonds-2",
+    "successExamples": []
+  },
+  {
+    "name": "Short-form video channel for one topic",
+    "description": "Daily short videos explaining one narrow subject. Monetise with sponsorship and an eventual product.",
+    "category": "CONTENT",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "video",
+      "writing"
+    ],
+    "source": "Product Hunt",
+    "sourceUrl": "https://www.producthunt.com",
+    "successExamples": []
+  },
+  {
+    "name": "Skill-File Mobile Template",
+    "description": "A Notion template designed for mobile-first tracking of skill acquisition, including prompts for entry and periodic review. It targets learners who allocate a small personal development budget of $10-$25.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "design",
+      "no-code",
+      "writing"
+    ],
+    "source": "news.ycombinator.com",
+    "sourceUrl": "https://news.ycombinator.com/item?id=49595348",
+    "successExamples": []
+  },
+  {
+    "name": "Slack‑Channel Archive Bot",
+    "description": "A lightweight bot that exports selected Slack channel messages to CSV each day and stores the files in a designated Google Drive folder. Target customers are small startup admins who need compliance‑grade archiving for $50‑$100 per month.",
+    "category": "SAAS",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "no-code",
+      "design"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Software Team Process Blueprint",
+    "description": "A one-page printable that outlines daily stand-up, code review, and release gating steps for small remote development teams. It is sold to team leads who allocate a modest team-process budget.",
+    "category": "TEMPLATE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "UNDER_1_WEEK",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "design",
+      "writing",
+      "research"
+    ],
+    "source": "lobste.rs",
+    "sourceUrl": "https://lobste.rs/s/fmnvbk",
+    "successExamples": []
+  },
+  {
+    "name": "Solo Solar Installer Invoice Template",
+    "description": "A ready‑to‑use invoice and receipt pack that includes tax codes for residential solar installations in the US. It is sold to freelance solar installers who allocate a small admin budget for business documents.",
+    "category": "TEMPLATE",
+    "difficulty": "BEGINNER",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "design",
+      "writing",
+      "no-code"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Standardised Safety Signage Pack for Home Renovators",
+    "description": "A printable PDF collection of OSHA‑compliant safety signs sized for laser‑cut stickers, accompanied by a quick‑apply guide. Targeted at independent home‑renovation contractors in New Zealand who allocate safety compliance costs per project.",
+    "category": "TEMPLATE",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "design",
+      "research",
+      "no-code"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "UK Driving Instructor Lesson Scheduler",
+    "description": "A standalone web app that creates weekly lesson plans, tracks student progress, and exports printable schedules. It is sold to independent driving instructors in the UK who need a low‑cost, self‑hosted scheduling solution.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "design",
+      "no-code"
+    ],
+    "source": "Model research",
+    "sourceUrl": "",
+    "successExamples": []
+  },
+  {
+    "name": "Unite-Style Mac Wrapper Generator",
+    "description": "A CLI tool that creates a native macOS app wrapper around any website using the open-source Unite-for-macOS codebase. It targets independent web developers who need a quick, low-cost way to distribute demos as macOS apps.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "TWO_TO_4_WEEKS",
+    "upfrontCost": "FREE",
+    "requiredSkills": [
+      "coding",
+      "design"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/unite-for-macos",
+    "successExamples": []
+  },
+  {
+    "name": "VB-Notes Meaning Search Plugin",
+    "description": "A VS Code extension that indexes a folder of markdown notes and provides semantic search using OpenAI embeddings. It targets individual developers who keep personal knowledge in markdown and need faster retrieval.",
+    "category": "TOOL",
+    "difficulty": "INTERMEDIATE",
+    "timeToFirstDollar": "ONE_MONTH_PLUS",
+    "upfrontCost": "UNDER_50",
+    "requiredSkills": [
+      "coding",
+      "data"
+    ],
+    "source": "producthunt.com",
+    "sourceUrl": "https://www.producthunt.com/products/vb-notes",
+    "successExamples": []
+  }
+]

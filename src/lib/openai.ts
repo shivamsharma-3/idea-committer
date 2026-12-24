@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { env } from './env';
 import { plainDashesDeep } from './prose';
+import { simulatedPreview } from './staging-policy.mjs';
 
 /**
  * Thin wrapper around the OpenAI SDK.
@@ -25,7 +26,7 @@ export function lastLlmFailure() {
 }
 
 export function isLlmConfigured(): boolean {
-  return Boolean(env.openaiApiKey);
+  return simulatedPreview(process.env) || Boolean(env.openaiApiKey);
 }
 
 /**
@@ -37,7 +38,7 @@ export function isLlmConfigured(): boolean {
  * which is OpenAI-only. See `moderate()` below.
  */
 function getClient(): OpenAI | null {
-  if (!isLlmConfigured()) return null;
+  if (!env.openaiApiKey || simulatedPreview(process.env)) return null;
   if (!client) {
     client = new OpenAI({
       apiKey: env.openaiApiKey,
@@ -125,9 +126,7 @@ function retryAfterMs(error: unknown): number | null {
   };
 
   const raw =
-    err.headers instanceof Headers
-      ? err.headers.get('retry-after')
-      : err.headers?.['retry-after'];
+    err.headers instanceof Headers ? err.headers.get('retry-after') : err.headers?.['retry-after'];
 
   if (raw) {
     const seconds = Number(raw);
@@ -146,6 +145,7 @@ function retryAfterMs(error: unknown): number | null {
 }
 
 async function chat(opts: ChatOptions): Promise<string | null> {
+  if (simulatedPreview(process.env)) return null;
   const api = getClient();
   if (!api) return null;
 
@@ -194,11 +194,10 @@ async function chat(opts: ChatOptions): Promise<string | null> {
       } catch (error) {
         const status = (error as { status?: number }).status;
         const detail = String(
-          (error as { error?: { message?: string } }).error?.message ?? (error as Error).message ?? '',
+          (error as { error?: { message?: string } }).error?.message ??
+            (error as Error).message ??
+            '',
         );
-        if (process.env.LLM_DEBUG) {
-          console.error('[openai] error detail', detail);
-        }
 
         /*
          * A per-DAY quota is not a retryable condition.
@@ -218,7 +217,8 @@ async function chat(opts: ChatOptions): Promise<string | null> {
           return null;
         }
 
-        const retryable = status === 429 || (status !== undefined && status >= 500) || status === undefined;
+        const retryable =
+          status === 429 || (status !== undefined && status >= 500) || status === undefined;
         if (!retryable || attempt === attempts - 1) {
           lastFailure = { status, detail, dailyQuota: false };
           console.error('[openai] request failed', { model: opts.model, status });
@@ -327,7 +327,7 @@ export async function moderate(
       categories: first.categories as unknown as Record<string, boolean>,
     };
   } catch (error) {
-    console.error('[openai] moderation failed', error);
+    console.error('[openai] moderation failed');
     return null;
   } finally {
     release();
@@ -423,6 +423,9 @@ export async function moderateWithGuard(
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as { violation?: unknown; categories?: unknown };
+    // A malformed classification is an unavailable review. Public content
+    // must not be cleared by a response with no decision.
+    if (![0, 1, true, false].some((decision) => decision === parsed?.violation)) return null;
     const violation = parsed.violation === 1 || parsed.violation === true;
 
     const categories: Record<string, boolean> = {};
@@ -438,7 +441,7 @@ export async function moderateWithGuard(
 
     return { flagged: violation, categories };
   } catch (error) {
-    console.error('[guard] moderation failed', error);
+    console.error('[guard] moderation failed');
     return null;
   } finally {
     release();

@@ -54,6 +54,10 @@ const config: Config = {
         // Data only: figures, labels, deadlines. Not for prose.
         mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
+      transitionTimingFunction: {
+        expo: 'var(--ease-out-expo)',
+        quart: 'var(--ease-out-quart)',
+      },
       keyframes: {
         'fade-up': {
           from: { opacity: '0', transform: 'translateY(6px)' },

@@ -1,18 +1,4 @@
-/**
- * Where the drop-off actually is.
- *
- * No model. Seven numbers and a set of rules, which is all this needs and is
- * also the only way it can be trusted: the conclusion has to be the same every
- * time you look at the same funnel, and it has to be willing to say the thing
- * a marketing tool never says.
- *
- * That thing is: **stop marketing.** A funnel with strong reply rates and zero
- * retention does not have an acquisition problem, and every product in this
- * category will happily sell more outreach to somebody whose real fault is that
- * nobody comes back. Naming it is the most valuable output here, and it costs
- * nothing but the nerve to write the rule.
- */
-
+/** Directional signals for a cumulative funnel. These counts cannot measure retention. */
 export type Funnel = {
   found: number;
   contacted: number;
@@ -78,33 +64,12 @@ export function diagnoseFunnel(funnel: Funnel): Diagnosis {
       stages,
       bottleneck: null,
       headline: 'Too early to diagnose.',
-      detail: `You have contacted ${funnel.contacted} ${funnel.contacted === 1 ? 'person' : 'people'}. Under ${MIN_SAMPLE}, every ratio here is one or two individuals having a busy week, and reading it as a pattern will send you rewriting a message that was fine.`,
+      detail: `You have contacted ${funnel.contacted} ${funnel.contacted === 1 ? 'person' : 'people'}. A few more replies could still change these rates considerably.`,
       action:
         remaining === MIN_SAMPLE
           ? 'Contact 20 people before judging the channel.'
           : `Contact ${remaining} more ${remaining === 1 ? 'person' : 'people'} before judging the channel.`,
       productProblem: false,
-    };
-  }
-
-  /*
-   * The product check runs BEFORE the acquisition checks, deliberately.
-   *
-   * If people are trying it and not coming back, every stage above that is
-   * working and adding more of it makes the leak bigger, not smaller.
-   */
-  const reachedDemos = funnel.trials >= 3;
-  const trialConversion = funnel.trials > 0 ? funnel.active / funnel.trials : null;
-
-  if (reachedDemos && trialConversion !== null && trialConversion < 0.25) {
-    return {
-      stages,
-      bottleneck: 'active',
-      headline: 'Calls and demos are happening. People are not converting to users.',
-      detail: `${funnel.contacted} contacted, ${funnel.replied} replied, ${funnel.trials} demos booked, but only ${funnel.active} actually tested or tried it. Getting them on a call is working; the onboarding sprint or offer needs work.`,
-      action:
-        'Ask the people who completed a demo or call what prevented them from testing it immediately. Do not pitch another lead until you know.',
-      productProblem: true,
     };
   }
 
@@ -114,9 +79,8 @@ export function diagnoseFunnel(funnel: Funnel): Diagnosis {
       stages,
       bottleneck: 'replied',
       headline: 'Almost nobody is replying.',
-      detail: `${funnel.replied} replies from ${funnel.contacted} messages. At that rate the message is the problem, not the volume - either it reads as a pitch, or the people receiving it do not have the problem you are describing.`,
-      action:
-        'Rewrite the opening line so it references something specific about that clinic or person, and send 5 personalized emails by hand.',
+      detail: `${funnel.replied} replies from ${funnel.contacted} messages. Check whether your opening line speaks to a problem the recipient has mentioned.`,
+      action: 'Try a personal question about a recent post with the next five people you contact.',
       productProblem: false,
     };
   }
@@ -127,7 +91,8 @@ export function diagnoseFunnel(funnel: Funnel): Diagnosis {
       bottleneck: 'conversations',
       headline: 'People reply, then it goes quiet.',
       detail: `${funnel.replied} replied but only ${funnel.conversations} turned into an ongoing conversation. That gap is usually the second message: a reply gets answered with a pitch, and the person stops.`,
-      action: 'Reply with a single question about their current workflow, not a description of your product.',
+      action:
+        'Reply with a single question about their current workflow, not a description of your product.',
       productProblem: false,
     };
   }
@@ -136,7 +101,7 @@ export function diagnoseFunnel(funnel: Funnel): Diagnosis {
     return {
       stages,
       bottleneck: 'trials',
-      headline: 'Good conversations, no discovery calls or demos booked.',
+      headline: 'Few conversations lead to a demo.',
       detail: `${funnel.conversations} conversations and ${funnel.trials} discovery calls booked. People are willing to discuss their pain, but the invite to a 15-minute diagnostic call is not landing.`,
       action:
         'In the next conversation, propose a concrete 15-minute diagnostic or workflow walkthrough instead of an open-ended invitation.',
@@ -148,7 +113,7 @@ export function diagnoseFunnel(funnel: Funnel): Diagnosis {
     return {
       stages,
       bottleneck: 'active',
-      headline: 'Demos booked, but nobody tests the product.',
+      headline: 'Few people try it after booking.',
       detail: `${funnel.trials} demos or calls booked, but only ${funnel.active} tested the tool or pilot. The friction is between the call and their first action.`,
       action:
         'Set up the tool together live on the call rather than sending links or instructions afterwards.',
@@ -161,8 +126,9 @@ export function diagnoseFunnel(funnel: Funnel): Diagnosis {
       stages,
       bottleneck: 'paying',
       headline: 'People use it. Nobody pays.',
-      detail: `${funnel.active} people tested it and none are paying. That is a real milestone, not a failure - it means the utility is proven and the commercial ask has not been made, or was easy to defer.`,
-      action: 'Ask three active trial users directly what it would take for them to commit to paying this month.',
+      detail: `${funnel.active} people tested it and none are paying. Ask what would make it worth paying for.`,
+      action:
+        'Ask three active trial users directly what it would take for them to commit to paying this month.',
       productProblem: false,
     };
   }
@@ -171,9 +137,24 @@ export function diagnoseFunnel(funnel: Funnel): Diagnosis {
   return {
     stages,
     bottleneck: null,
-    headline: 'Nothing is obviously broken.',
-    detail: `${funnel.contacted} contacted, ${funnel.replied} replied, ${funnel.conversations} in conversation, ${funnel.trials} demos booked, ${funnel.active} tried it, ${funnel.paying} paying. No stage is losing people faster than healthy benchmarks.`,
-    action: 'Do more of exactly what you did. Volume is the right lever when the rates are healthy.',
+    headline: 'Keep tracking these conversations.',
+    detail: `${funnel.contacted} contacted, ${funnel.replied} replied, ${funnel.conversations} in conversation, ${funnel.trials} demos booked, ${funnel.active} tried it, ${funnel.paying} paying.`,
+    action: 'Test one change with a similar group and compare the results.',
     productProblem: false,
   };
+}
+
+export function invalidStage(counts: Funnel) {
+  for (const [i, step] of ORDER.entries()) {
+    const value = counts[step.key];
+    if (!Number.isInteger(value) || value < 0 || value > 10000000)
+      return { key: step.key, message: 'Use whole numbers between 0 and 10,000,000.' };
+    const previous = ORDER[i - 1];
+    if (previous && value > counts[previous.key])
+      return {
+        key: step.key,
+        message: `${step.label} cannot exceed ${previous.label.toLowerCase()} (${counts[previous.key]}).`,
+      };
+  }
+  return null;
 }

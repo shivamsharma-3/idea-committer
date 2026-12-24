@@ -9,12 +9,13 @@ import { env } from '@/lib/env';
  * different promise, and not one the user made.
  */
 export default function robots(): MetadataRoute.Robots {
+  if (process.env.IDEA_PRIVATE_BUILD === '1') return { rules: { userAgent: '*', disallow: '/' } };
   return {
     rules: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/p/', '/dashboard', '/setup', '/sprint/', '/score/', '/admin'],
+        disallow: ['/api/', '/p/', '/dashboard', '/setup', '/sprint/', '/score', '/admin', '/watch/', '/account', '/notifications', '/unsubscribe', '/register'],
       },
     ],
     sitemap: `${env.appUrl}/sitemap.xml`,

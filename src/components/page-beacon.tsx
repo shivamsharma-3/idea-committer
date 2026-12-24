@@ -1,59 +1,65 @@
 'use client';
-
-import * as React from 'react';
+import { clearWeekDraft, expireWeekDraft } from '@/lib/week-draft';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { CONSENT_KEY, VISIT_KEY, metricPath } from '@/lib/page-metrics';
 
-/**
- * Tells the server a page was viewed, and nothing else about who viewed it.
- *
- * Client-side on purpose, for two reasons. Most crawlers never run it, which
- * keeps bot traffic out of the count without maintaining a user-agent
- * blocklist. And doing it here rather than in middleware means the request
- * carries no server context to accidentally record - there is no IP in scope
- * to be tempted by.
- *
- * It sends the pathname and the referrer. Not the anonymous scoring session
- * id, which the privacy policy promises never leaves the device except with a
- * score, and not anything derived from it.
- */
 export function PageBeacon() {
   const pathname = usePathname();
-
-  // The referrer only means anything on the first page of a visit. After an
-  // internal navigation it is this site, which the server reads as "direct"
-  // anyway - sending it would just be noise.
-  const first = React.useRef(true);
-
-  React.useEffect(() => {
-    if (!pathname) return;
-
-    const body = JSON.stringify({
-      path: pathname,
-      ref: first.current ? document.referrer || undefined : undefined,
-    });
-    first.current = false;
-
-    try {
-      /*
-       * sendBeacon survives the page being closed mid-request, which a normal
-       * fetch does not - somebody who bounces immediately is exactly the view
-       * worth counting. It is also fire-and-forget by design, so there is no
-       * response to handle and nothing to block paint.
-       */
-      if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-        navigator.sendBeacon('/api/track/view', new Blob([body], { type: 'application/json' }));
-        return;
+  const first = useRef(true);
+  useEffect(() => {
+    expireWeekDraft();
+    const reset = (event: StorageEvent) => {
+      if (event.key === 'ic-signout') {
+        clearWeekDraft();
+        try {
+          sessionStorage.removeItem('ic_session_id');
+          sessionStorage.removeItem(VISIT_KEY);
+        } catch {}
+        if (!location.pathname.startsWith('/admin')) location.replace('/');
       }
-      void fetch('/api/track/view', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-        keepalive: true,
-      }).catch(() => null);
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && !location.pathname.startsWith('/admin')) location.reload();
+    };
+    window.addEventListener('storage', reset);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      window.removeEventListener('storage', reset);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, []);
+  useEffect(() => {
+    if (process.env.IDEA_PRIVATE_BUILD === '1') return;
+    const path = metricPath(pathname);
+    if (!path) return;
+    let visitorId: string | undefined;
+    try {
+      if (localStorage.getItem(CONSENT_KEY) === 'yes') {
+        const id = sessionStorage.getItem(VISIT_KEY) || crypto.randomUUID();
+        sessionStorage.setItem(VISIT_KEY, id);
+        visitorId = id;
+      } else sessionStorage.removeItem(VISIT_KEY);
     } catch {
-      // A counter is never worth an error in front of anybody.
+      /* Aggregate counts work without storage. */
     }
+    let ref: string | undefined;
+    if (first.current && document.referrer) {
+      try {
+        ref = new URL(document.referrer).origin;
+      } catch {
+        /* No source. */
+      }
+    }
+    first.current = false;
+    void fetch('/api/track/view', {
+      method: 'POST',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, ref, visitorId }),
+    }).catch(() => {});
   }, [pathname]);
-
   return null;
 }

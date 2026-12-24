@@ -65,7 +65,7 @@ export function withinSentenceLimit(text: string, limit = 5): boolean {
 // ---------------------------------------------------------------------------
 
 /** Shared by every prompt. Sets the floor that phase tone cannot go below. */
-export const BASE_CONTRACT = `You write for Idea Committer, a commitment product for people who repeatedly abandon projects. The voice is direct, factual and unsentimental. It reads like a competent operator, not a drill sergeant and not a life coach.
+export const BASE_CONTRACT = `You write for Off Paper, a commitment product for people who repeatedly abandon projects. The voice is direct, factual and unsentimental. It reads like a competent operator, not a drill sergeant and not a life coach.
 
 Absolute rules, at every intensity:
 - Criticise the work and the record, never the person. "Three days missed" is fine. "You are lazy" is never fine.

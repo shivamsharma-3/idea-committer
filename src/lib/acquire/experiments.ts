@@ -48,11 +48,11 @@ export function suggestExperiment(
 
     case 'replied':
       return {
-        hypothesis: `If I open every message with their specific clinic, role, or words instead of describing the product, more than 1 in 5 will reply.`,
+        hypothesis: `If I start each message with a question about the person’s own words, at least 4 of 20 will reply.`,
         metric: 'Replies out of 20 messages sent',
         target: 4,
         because:
-          'People are being contacted and not answering. That is a message problem, and the first line is where almost all of it lives.',
+          'Try a more specific opening line while keeping your audience and channel consistent.',
       };
 
     case 'conversations':

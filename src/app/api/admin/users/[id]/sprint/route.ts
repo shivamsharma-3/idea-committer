@@ -1,37 +1,41 @@
-import { fail, handler, ok, routeParams } from '@/lib/api';
-import { isAdmin } from '@/lib/admin';
-import { checkBearer } from '@/lib/crypto';
-import { env } from '@/lib/env';
+import { z } from 'zod';
+import { fail, handler, ok, parseBody, routeParams } from '@/lib/api';
+import { audit, authorized } from '@/lib/admin-access';
+import { visibleAccount } from '@/lib/admin-people';
 import { prisma } from '@/lib/prisma';
-import { SprintStatus } from '@prisma/client';
-
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
 
 export const DELETE = handler(async (req, ctx) => {
-  const authorised =
-    (await isAdmin()) || checkBearer(req.headers.get('authorization'), env.adminToken);
-  if (!authorised) return fail(401, 'unauthorized', 'Admin only.');
-
+  if (!(await authorized(req))) return fail(401, 'unauthorized', 'Admin only.');
   const { id } = await routeParams<{ id: string }>(ctx);
-  if (!id) return fail(400, 'bad_request', 'User id required.');
-
-  // Find the most recent non-SETUP sprint for this user
-  const sprint = await prisma.sprint.findFirst({
-    where: { userId: id, status: { not: SprintStatus.SETUP } },
-    orderBy: { createdAt: 'desc' },
-    select: { id: true },
+  const parsed = await parseBody(
+    req,
+    z
+      .object({
+        confirm: z.literal('DELETE'),
+        sprintId: z.string().uuid(),
+        updatedAt: z.string().datetime(),
+      })
+      .strict(),
+  );
+  if (!parsed.ok) return parsed.response;
+  const { sprintId, updatedAt } = parsed.data;
+  // Never choose a target by recency. A newer sprint may have been started
+  // since the admin opened this account.
+  const deleted = await prisma.$transaction(async (tx) => {
+    const result = await tx.sprint.deleteMany({
+      where: {
+        id: sprintId,
+        userId: id,
+        user: visibleAccount,
+        status: { not: 'SETUP' },
+        updatedAt: new Date(updatedAt),
+      },
+    });
+    if (!result.count) return false;
+    await audit(tx, 'delete_sprint', id, sprintId);
+    return true;
   });
-
-  if (!sprint) return fail(404, 'not_found', 'No active sprint found for this user.');
-
-  try {
-    await prisma.sprint.delete({ where: { id: sprint.id } });
-  } catch (err: unknown) {
-    const code = (err as { code?: string }).code;
-    if (code === 'P2025') return fail(404, 'not_found', 'Sprint not found.');
-    throw err;
-  }
-
-  return ok({ deleted: true, sprintId: sprint.id });
+  return deleted
+    ? ok({ deleted, sprintId })
+    : fail(409, 'changed', 'This sprint has changed. Refresh the list.');
 });

@@ -1,6 +1,7 @@
+import { z } from 'zod';
 import { CampaignStatus, Prisma, ProofKind, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { enforceRateLimit, fail, handler, ok } from '@/lib/api';
+import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth';
 import { campaignPlan, CAMPAIGN_DAYS } from '@/lib/acquire/plan';
 import { recommend, scoreChannels, searchQueries } from '@/lib/acquire/channels';
@@ -29,6 +30,15 @@ export const POST = handler(async (req) => {
   const limited = await enforceRateLimit(req, 'acquire_plan', 6, 3600);
   if (limited) return limited;
 
+  const parsed = await parseBody(
+    req,
+    z.object({
+      campaignId: z.string().uuid().optional(),
+      pace: z.enum(['short', 'full']).default('full'),
+    }),
+  );
+  if (!parsed.ok) return parsed.response;
+  const { campaignId, pace } = parsed.data;
   const campaign = await prisma.campaign.findFirst({
     where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
     orderBy: { createdAt: 'desc' },
@@ -39,6 +49,8 @@ export const POST = handler(async (req) => {
     return fail(404, 'no_campaign', 'Answer the questions first and we will write the week.');
   }
 
+  if (campaignId && campaignId !== campaign.id)
+    return fail(409, 'changed', 'Your campaign changed. Reload your week.');
   if (campaign.tasks.length > 0) {
     return ok({ campaignId: campaign.id, days: campaign.tasks, degraded: [], reused: true });
   }
@@ -65,6 +77,7 @@ export const POST = handler(async (req) => {
     primary,
     backup,
     searchQueries(input),
+    pace,
   );
 
   /*
@@ -76,8 +89,9 @@ export const POST = handler(async (req) => {
    */
   const start = startOfTomorrowOrToday();
 
-  await prisma.$transaction([
+  const [written] = await prisma.$transaction([
     prisma.campaignTask.createMany({
+      skipDuplicates: true,
       data: days.map((day) => ({
         campaignId: campaign.id,
         dayNumber: day.dayNumber,
@@ -95,7 +109,11 @@ export const POST = handler(async (req) => {
       })),
     }),
     prisma.campaign.update({
-      where: { id: campaign.id },
+      where: {
+        id: campaign.id,
+        userId: user.id,
+        status: { in: [CampaignStatus.ACTIVE, CampaignStatus.DRAFT] },
+      },
       data: { status: CampaignStatus.ACTIVE },
     }),
   ]);
@@ -105,10 +123,13 @@ export const POST = handler(async (req) => {
     orderBy: { dayNumber: 'asc' },
   });
 
+  if (!written.count)
+    return ok({ campaignId: campaign.id, days: tasks, degraded: [], reused: true });
   await track('sprint_started', {
     userId: user.id,
     props: {
       kind: 'campaign',
+      pace,
       campaignId: campaign.id,
       days: CAMPAIGN_DAYS,
       degraded: degraded.length,

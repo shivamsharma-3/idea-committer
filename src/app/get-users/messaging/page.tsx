@@ -1,3 +1,5 @@
+import { CampaignNav } from '@/components/get-users/campaign-nav';
+import { DraftEditor } from '@/components/get-users/draft-editor';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MessageSquare, Mail, Linkedin, ArrowLeft } from 'lucide-react';
@@ -24,7 +26,11 @@ export const metadata: Metadata = {
  * This page is server-rendered. CopyButton is a thin client island
  * imported from src/components/ui/copy-button.tsx.
  */
-export default async function MessagingPage() {
+export default async function MessagingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ person?: string }>;
+}) {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -44,7 +50,17 @@ export default async function MessagingPage() {
   const campaign = await prisma.campaign.findFirst({
     where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
     orderBy: { createdAt: 'desc' },
-    select: { positioning: true, audience: true },
+    select: {
+      positioning: true,
+      audience: true,
+      problem: true,
+      product: true,
+      prospects: {
+        where: { stage: { not: 'DEAD' } },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, stage: true, note: true },
+      },
+    },
   });
 
   if (!campaign) {
@@ -76,51 +92,26 @@ export default async function MessagingPage() {
   // Parse positioning from the JSON field — it may be empty if generation failed.
   const raw = campaign.positioning as Record<string, unknown>;
   const hasPositioning =
-    raw &&
-    typeof raw === 'object' &&
-    typeof raw.oneLiner === 'string' &&
-    raw.oneLiner.length > 0;
+    raw && typeof raw === 'object' && typeof raw.oneLiner === 'string' && raw.oneLiner.length > 0;
 
   const pos = hasPositioning ? (raw as unknown as Positioning) : null;
 
   return (
     <Shell>
-      {/* ---- Navigation --------------------------------------------------- */}
-      <nav className="mb-8">
-        <Link
-          href="/get-users/dashboard"
-          className="link inline-flex items-center gap-1.5 text-[0.875rem]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to this week
-        </Link>
-      </nav>
-
-      {/* ---- Header ------------------------------------------------------- */}
-      <p className="eyebrow">Outreach messages</p>
-      <h1 className="display mt-5 max-w-[26ch] text-balance text-[clamp(1.75rem,5vw,2.75rem)] leading-tight">
-        What to say, and how to say it.
-      </h1>
-      <p className="mt-4 max-w-[56ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
-        Written for <span className="font-medium text-foreground">{campaign.audience}</span>.
-        Every message that has a{' '}
-        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem]">
-          [what they said]
-        </code>{' '}
-        placeholder needs one sentence from you — something specific to the person you are reaching
-        out to. A generic message gets deleted; a personal one gets answered.
+      <CampaignNav current="messaging" />
+      <p className="eyebrow">Outreach drafts</p>
+      <h1 className="display mt-3 text-4xl sm:text-5xl">Start a conversation</h1>
+      <p className="mt-3 text-muted-foreground">
+        Edit and copy a message. You decide where to send it, then update the person’s stage.
       </p>
-
-      {!pos ? (
-        <div className="mt-10 rounded-xl border border-border bg-card/60 p-6">
-          <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Your outreach messages weren&apos;t generated yet — this can happen if the campaign was
-            started before messaging was added. Start a new campaign to get them.
-          </p>
-          <Link href="/get-users?start=1" className="link mt-4 inline-block text-[0.875rem]">
-            Start a new campaign →
-          </Link>
-        </div>
-      ) : (
+      <DraftEditor
+        people={campaign.prospects}
+        selected={(await searchParams).person}
+        problem={campaign.problem}
+        product={campaign.product}
+        audience={campaign.audience}
+      />
+      {pos && (
         <div className="mt-10 space-y-10">
           {/* ---- Core positioning ----------------------------------------- */}
           <section>
@@ -226,7 +217,7 @@ function CopyBlock({
             {label}
           </span>
           {note && (
-            <span className="hidden sm:inline font-mono text-[0.625rem] text-muted-foreground/60 truncate">
+            <span className="hidden sm:inline font-mono text-[0.625rem] text-muted-foreground truncate">
               — {note}
             </span>
           )}
@@ -246,6 +237,8 @@ function CopyBlock({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-measure px-6 py-14 sm:py-20">{children}</div>
+    <div className="mx-auto w-full max-w-measure px-5 pt-6 pb-16 [overflow-wrap:anywhere]">
+      {children}
+    </div>
   );
 }

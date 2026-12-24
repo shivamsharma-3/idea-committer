@@ -1,28 +1,22 @@
+import { recordedProgress } from '@/lib/accountability';
+import { saveWallEntry, wallReview } from '@/lib/wall';
 import { SprintStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { fail, handler, ok } from '@/lib/api';
 import { checkBearer } from '@/lib/crypto';
 import { env } from '@/lib/env';
-import { sweepSprint, summarise } from '@/lib/sprint';
+import { sweepSprint } from '@/lib/sprint';
+import { canRemind } from '@/lib/reminders';
+import { isQuietHours } from '@/lib/time';
+import { sprintTime } from '@/lib/task-display';
 import { MAX_PAUSE_DAYS, REVIEW_WINDOW_HOURS } from '@/lib/phases';
 import { resumeSprint } from '@/lib/pause';
 import { sendEmail } from '@/lib/email/client';
-import {
-  missedCheckinEmail,
-  reviewOpenedEmail,
-  sprintCompletedEmail,
-  sprintFailedEmail,
-} from '@/lib/email/templates';
-import {
-  hasEngaged,
-  progressOf,
-  shouldPublish,
-  SILENT_EXIT_REASON,
-  silentSprints,
-  stageFor,
-} from '@/lib/dormancy';
+import { reviewOpenedEmail, sprintCompletedEmail, sprintFailedEmail } from '@/lib/email/templates';
+import { progressOf, shouldPublish, SILENT_EXIT_REASON } from '@/lib/dormancy';
 import { ProofKind, ProofStatus, TaskStatus } from '@prisma/client';
 import { track } from '@/lib/analytics';
+import { pruneRateLimits } from '@/lib/ratelimit';
 import { pruneMagicLinks } from '@/lib/auth';
 import { expandPlanChunk, type ExpandResult } from '@/lib/plan-runner';
 import { reportError } from '@/lib/observability';
@@ -57,6 +51,30 @@ export const GET = handler(async (req) => {
 
   const now = new Date();
 
+  // An unresolved Wall report applies only to the entry version that was reported.
+  const overdue = await prisma.report.findMany({
+    where: { subjectType: 'public_sprint', resolvedAt: null, autoTakedownAt: { lte: now } },
+    select: { id: true, subjectId: true, createdAt: true },
+    take: 100,
+  });
+  for (const report of overdue) {
+    await prisma.$transaction(async (tx) => {
+      const claim = await tx.report.updateMany({
+        where: { id: report.id, resolvedAt: null },
+        data: { resolvedAt: now },
+      });
+      if (claim.count)
+        await tx.wallOfQuitters.updateMany({
+          where: {
+            sprintId: report.subjectId,
+            undoneAt: null,
+            createdAt: { lte: report.createdAt },
+          },
+          data: { isVisible: false, moderation: 'REMOVED', helpWanted: false },
+        });
+    });
+  }
+
   // ---- 1. Suspicion clocks that ran out -----------------------------------
   const expiredSuspicion = await prisma.executionTask.updateMany({
     where: {
@@ -73,7 +91,12 @@ export const GET = handler(async (req) => {
   // instead. One per pass: each is minutes of model calls, and the sweep has
   // the same 300s ceiling as everything else.
   const stranded = await prisma.sprint.findFirst({
-    where: { status: SprintStatus.ACTIVE, currentDay: 0, plan: { isNot: null } },
+    where: {
+      status: SprintStatus.ACTIVE,
+      user: { bannedAt: null },
+      currentDay: 0,
+      plan: { isNot: null },
+    },
     orderBy: { updatedAt: 'asc' },
     include: { plan: true, user: { select: { id: true } } },
   });
@@ -117,8 +140,25 @@ export const GET = handler(async (req) => {
   const sprints = await prisma.sprint.findMany({
     // currentDay > 0 means the plan is fully written. A sprint whose plan is
     // still expanding has no day 1 to send or sweep.
-    where: { status: SprintStatus.ACTIVE, currentDay: { gt: 0 }, plan: { isNot: null } },
-    include: { user: { select: { id: true, email: true, displayName: true } } },
+    where: {
+      user: { bannedAt: null },
+      status: SprintStatus.ACTIVE,
+      currentDay: { gt: 0 },
+      plan: { isNot: null },
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          dailyOptOut: true,
+          marketingOptOut: true,
+          recoveryOptOut: true,
+          remindersMutedUntil: true,
+        },
+      },
+    },
   });
 
   const counts = { unlocked: 0, missed: 0, review: 0, failed: 0, completed: 0, errors: 0 };
@@ -131,22 +171,40 @@ export const GET = handler(async (req) => {
       counts.unlocked += result.unlocked;
       counts.missed += result.missed;
 
-      if (result.outcome === 'review' && !before) {
-        counts.review += 1;
-        await sendEmail({
-          to: sprint.user.email,
-          content: reviewOpenedEmail({
-            missedDays: sprint.consecutiveMisses + result.missed,
-            hoursToRespond: REVIEW_WINDOW_HOURS,
-            webUrl: `${env.appUrl}/dashboard`,
-            userId: sprint.user.id,
-          }),
-          kind: 'sprint_review',
-          idempotencyKey: `review:${sprint.id}:${now.toISOString().slice(0, 10)}`,
-          userId: sprint.user.id,
-          sprintId: sprint.id,
-          transactional: true,
+      if (result.outcome === 'review') counts.review += 1;
+      // Retry open reviews after quiet hours or a provider failure.
+      if (
+        (result.outcome === 'review' || (result.outcome === 'running' && before)) &&
+        canRemind(sprint.user, 'recovery', now) &&
+        !isQuietHours(now, sprint.timezone)
+      ) {
+        const fresh = await prisma.sprint.findUniqueOrThrow({
+          where: { id: sprint.id },
+          select: { reviewOpenedAt: true, consecutiveMisses: true, status: true },
         });
+        const opened = fresh.reviewOpenedAt;
+        if (opened && fresh.status === 'ACTIVE' && fresh.consecutiveMisses > 0) {
+          const end = new Date(opened.getTime() + REVIEW_WINDOW_HOURS * 3_600_000);
+          if (end > now) {
+            const delivery = await sendEmail({
+              to: sprint.user.email,
+              content: reviewOpenedEmail({
+                missedDays: fresh.consecutiveMisses,
+                deadline: sprintTime(end, sprint.timezone),
+                webUrl: `${env.appUrl}/dashboard#review`,
+                userId: sprint.user.id,
+              }),
+              kind: 'sprint_review',
+              idempotencyKey: `review:${sprint.id}:${opened.toISOString()}`,
+              userId: sprint.user.id,
+              sprintId: sprint.id,
+              scheduledFor: opened,
+              unsubscribeScope: 'recovery',
+              quietHoursTimezone: sprint.timezone,
+            });
+            if (delivery.status === 'failed') counts.errors++;
+          }
+        }
       }
 
       if (result.outcome === 'failed' || result.outcome === 'completed') {
@@ -154,8 +212,8 @@ export const GET = handler(async (req) => {
           where: { sprintId: sprint.id },
           select: { status: true },
         });
-        const progress = summarise(tasks);
-        const skipped = tasks.filter((t) => t.status === TaskStatus.OVERRIDDEN).length;
+        const progress = recordedProgress(tasks);
+        const skipped = progress.skipped;
 
         const finished = await prisma.sprint.findUniqueOrThrow({ where: { id: sprint.id } });
         const didComplete = finished.status === SprintStatus.COMPLETED;
@@ -180,23 +238,24 @@ export const GET = handler(async (req) => {
          */
         if (!didComplete && shouldPublish(finished)) {
           const reached = await progressOf(sprint.id);
-          await prisma.wallOfQuitters
-            .create({
-              data: {
-                userId: sprint.user.id,
-                sprintId: sprint.id,
-                displayName: sprint.user.displayName ?? 'Anonymous',
-                idea: sprint.ideaText ?? sprint.commitment.slice(0, 120),
-                quitDay: sprint.currentDay,
-                totalDays: reached.total,
-                quitReason: SILENT_EXIT_REASON,
-                quitCount: sprint.quitCount,
-                isVisible: true,
-              },
-            })
-            // sprintId is unique, so an entry already written by the quit
-            // route wins and this is a no-op rather than a crash.
-            .catch(() => null);
+          const displayName = sprint.user.displayName?.trim() || 'Anonymous';
+          const idea = sprint.ideaText ?? sprint.commitment.slice(0, 120);
+          const moderation = await wallReview(displayName, idea, SILENT_EXIT_REASON);
+          const entry = {
+            displayName,
+            idea,
+            moderation,
+            quitDay: finished.currentDay,
+            totalDays: reached.total,
+            quitReason: SILENT_EXIT_REASON,
+            quitCount: sprint.quitCount,
+            isVisible: true,
+            helpWanted: false,
+            blockerTag: null,
+          };
+          await prisma.$transaction((tx) =>
+            saveWallEntry(tx, { ...entry, userId: sprint.user.id, sprintId: sprint.id }),
+          );
         }
 
         // Point at the summary, not the dashboard. "Open my summary" used to
@@ -279,72 +338,16 @@ export const GET = handler(async (req) => {
     }
   }
 
-  /*
-   * ---- 5. People who have gone quiet --------------------------------------
-   *
-   * The gap this fills: somebody who simply stopped opening the email kept
-   * receiving the same daily task into a void, accrued misses until the sprint
-   * failed, and the first message that acknowledged any of it was "your sprint
-   * has ended". The warm ladder written for exactly this case had never been
-   * called from anywhere.
-   *
-   * It changes the message and nothing else. No consequence is softened, no
-   * clock is stopped - a design that paused the sprint for absentees would
-   * make "stop opening it" cheaper than every honest exit, which is the
-   * behaviour this product exists to end. What the ladder does is stop
-   * repeating a task nobody is reading, say what is coming, and point at the
-   * rebuild rather than at a dashboard full of missed days.
-   */
-  let nudged = 0;
-  for (const sprint of await silentSprints(now)) {
-    try {
-      const stage = stageFor(sprint.consecutiveMisses);
-      if (!stage) continue;
-
-      // Somebody using stuck, a skip or proof is present and struggling, not
-      // absent. They get the review flow, which is built for them.
-      if (await hasEngaged(sprint.id)) continue;
-
-      const result = await sendEmail({
-        to: sprint.user.email,
-        content: missedCheckinEmail({
-          stage,
-          // The rebuild, not the dashboard. Landing on a wall of missed days
-          // is what makes returning feel not worth starting.
-          webUrl: `${env.appUrl}/dashboard`,
-          userId: sprint.user.id,
-        }),
-        kind: `missed:${stage}`,
-        // One per stage per sprint, ever. The ladder must not restart and
-        // re-send its whole sequence every hour the sprint stays silent.
-        idempotencyKey: `missed:${sprint.id}:${stage}`,
-        userId: sprint.user.id,
-        sprintId: sprint.id,
-      });
-
-      if (result.status === 'sent') {
-        nudged += 1;
-        await track('sprint_dormant', {
-          userId: sprint.user.id,
-          sprintId: sprint.id,
-          props: { stage, consecutiveMisses: sprint.consecutiveMisses },
-        });
-      }
-    } catch (error) {
-      reportError(error, { scope: 'cron.dormancy', tags: { sprintId: sprint.id } });
-      counts.errors += 1;
-    }
-  }
-
+  // Recovery replaces the daily task in the check-in job. Only reviews run here.
   // ---- 6. Housekeeping ----------------------------------------------------
   const prunedLinks = await pruneMagicLinks();
+  await pruneRateLimits();
 
   const summary = {
     live: sprints.length,
     suspicionExpired: expiredSuspicion.count,
     autoResumed,
     planRescue: rescued ? `${rescued.done}/${rescued.total}` : null,
-    nudged,
     prunedLinks,
     ...counts,
   };

@@ -1,6 +1,7 @@
 import { fail, handler, ok } from '@/lib/api';
 import { computeMetrics, isAdmin } from '@/lib/admin';
 import { checkBearer } from '@/lib/crypto';
+import { parseRange } from '@/lib/range';
 import { env } from '@/lib/env';
 
 export const runtime = 'nodejs';
@@ -15,5 +16,6 @@ export const GET = handler(async (req) => {
     (await isAdmin()) || checkBearer(req.headers.get('authorization'), env.adminToken);
   if (!authorised) return fail(401, 'unauthorized', 'Admin only.');
 
-  return ok(await computeMetrics());
+  const range = parseRange(new URL(req.url).searchParams.get('range') ?? undefined);
+  return ok(await computeMetrics(range), { headers: { 'Cache-Control': 'private, no-store' } });
 });

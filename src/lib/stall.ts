@@ -32,14 +32,7 @@ import { MAX_PAUSE_DAYS, phaseForIndex } from './phases';
  * had, which days nothing depends on - are all sitting in the database.
  */
 
-export const STALL_LABEL: Record<StallReason, string> = {
-  TOO_DIFFICULT: 'Too difficult',
-  NOT_ENOUGH_TIME: "Didn't have enough time",
-  WRONG_TASK: 'Wrong task',
-  IDEA_CHANGED: 'The idea changed',
-  EXTERNAL_BLOCKER: 'Something outside this blocked me',
-  LOST_MOTIVATION: 'I lost motivation',
-};
+export { STALL_LABEL } from './blockers';
 
 export type StallDiagnosis = {
   /** Average estimate of the days actually finished, in minutes. */

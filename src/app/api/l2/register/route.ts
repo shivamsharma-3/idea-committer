@@ -1,11 +1,13 @@
+import { canClaimScore } from '@/lib/score-claim';
 import { prisma } from '@/lib/prisma';
-import { enforceRateLimit, handler, ok, parseBody } from '@/lib/api';
+import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { registerSchema } from '@/lib/validation';
 import { createMagicLink } from '@/lib/auth';
-import { AUTH_INTENT } from '@/lib/auth-intent';
+import { AUTH_INTENT, reminderDestination } from '@/lib/auth-intent';
 import { sendEmail } from '@/lib/email/client';
 import { magicLinkEmail } from '@/lib/email/templates';
 import { track } from '@/lib/analytics';
+import { allowsMail } from '@/lib/staging-policy.mjs';
 
 export const runtime = 'nodejs';
 
@@ -24,31 +26,47 @@ export const POST = handler(async (req) => {
   if (!parsed.ok) return parsed.response;
 
   const { email, sessionId, scoreId } = parsed.data;
+  if (!allowsMail(process.env, email))
+    return fail(403, 'private_stage', 'This preview accepts invited test accounts only.');
   const intent = parsed.data.intent ?? 'sprint';
 
-  // The destination comes from a closed set keyed by intent, never from the
-  // request body, so this route cannot be turned into an open redirect.
-  const { url, user, isNew } = await createMagicLink(email, AUTH_INTENT[intent].destination);
-
-  // Attribute the account back to the anonymous L1 session that produced it.
-  if (isNew && sessionId) {
-    await prisma.user.update({ where: { id: user.id }, data: { l1SessionId: sessionId } });
+  // Return links can only name known sprint pages or notification settings.
+  let destination =
+    intent === 'returning'
+      ? reminderDestination(parsed.data.returnPath)
+      : AUTH_INTENT[intent].destination;
+  if (intent === 'sprint' && scoreId) {
+    const selected =
+      sessionId &&
+      (await canClaimScore(scoreId)) &&
+      (await prisma.l1Score.findFirst({
+        where: { id: scoreId, sessionId, userId: null },
+        select: { id: true },
+      }));
+    if (!selected)
+      return fail(400, 'invalid_score', 'Please score your idea again in this browser.');
+    // Carry the exact selection through email, even on a different device.
+    // Setup marks it converted only after the link is used.
+    destination = `/setup?score=${selected.id}`;
   }
-  if (scoreId) {
-    await prisma.l1Score
-      .update({ where: { id: scoreId }, data: { convertedToSprint: true } })
-      .catch(() => undefined);
-  }
+  const { url, user, isNew } = await createMagicLink(email, destination);
 
-  await sendEmail({
+  const delivery = await sendEmail({
     to: email,
     content: magicLinkEmail(url, isNew, intent),
     kind: 'magic_link',
     // One link per address per minute, so a double-click does not send two.
-    idempotencyKey: `magic:${user.id}:${Math.floor(Date.now() / 60_000)}`,
+    idempotencyKey: `magic:${user.id}:${destination}:${Math.floor(Date.now() / 60_000)}`,
     userId: user.id,
     transactional: true,
   });
+  if (delivery.status === 'failed') {
+    return fail(
+      503,
+      'mail_unavailable',
+      'We could not deliver your link. Please try again shortly.',
+    );
+  }
 
   await track('l2_register_requested', {
     sessionId: sessionId ?? null,

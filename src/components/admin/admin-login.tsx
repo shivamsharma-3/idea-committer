@@ -1,13 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export function AdminLogin() {
-  const router = useRouter();
   const [token, setToken] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
@@ -17,20 +16,25 @@ export function AdminLogin() {
     setPending(true);
     setError(null);
 
-    const response = await fetch('/api/admin/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
-    });
+    try {
+      const response = await fetch('/api/admin/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
 
-    if (response.ok) {
-      window.location.href = '/admin';
-      return;
+      if (response.ok) {
+        window.location.reload();
+        return;
+      }
+
+      const body = await response.json().catch(() => ({ message: 'That did not work.' }));
+      setError(body.message ?? 'That did not work.');
+    } catch {
+      setError('Unable to sign in. Check your connection.');
+    } finally {
+      setPending(false);
     }
-
-    const body = await response.json().catch(() => ({ message: 'That did not work.' }));
-    setError(body.message ?? 'That did not work.');
-    setPending(false);
   }
 
   return (
@@ -45,7 +49,11 @@ export function AdminLogin() {
         className="mt-2"
         placeholder="ADMIN_TOKEN"
       />
-      {error && <p className="mt-2 text-[0.8125rem] text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-[0.8125rem] text-destructive">
+          {error}
+        </p>
+      )}
       <Button type="submit" disabled={pending || token.length === 0} className="mt-4">
         {pending ? 'Checking' : 'Sign in'}
       </Button>

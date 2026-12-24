@@ -75,7 +75,7 @@ export type FunnelStats = {
   verifiedShare: number | null;
 };
 
-export async function loadFunnel(since?: Date): Promise<FunnelStats> {
+export async function loadFunnel(since?: Date, strict = false): Promise<FunnelStats> {
   const where = since ? { createdAt: { gte: since } } : {};
 
   try {
@@ -83,6 +83,7 @@ export async function loadFunnel(since?: Date): Promise<FunnelStats> {
       by: ['name'],
       where: {
         ...where,
+        sprintId: { not: null },
         name: {
           in: [
             'idea_committed',
@@ -116,7 +117,8 @@ export async function loadFunnel(since?: Date): Promise<FunnelStats> {
       outcomeRate: completed > 0 ? shipped / completed : null,
       verifiedShare: deliverables > 0 ? verified / deliverables : null,
     };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return {
       committed: 0,
       started: 0,

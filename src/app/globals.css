@@ -21,7 +21,7 @@
     --card-foreground: 30 8% 12%;
 
     --muted: 38 18% 94%;
-    --muted-foreground: 30 6% 42%;
+    --muted-foreground: 30 6% 37%;
 
     --accent: 38 22% 92%;
     --accent-foreground: 30 8% 16%;
@@ -31,16 +31,16 @@
     --primary-foreground: 40 30% 98%;
 
     /* Brighter sage for nav hover — readable against the cream background. */
-    --nav-accent: 166 42% 40%;
+    --nav-accent: 166 42% 29%;
 
     --secondary: 38 18% 94%;
     --secondary-foreground: 30 8% 20%;
 
-    --destructive: 8 45% 45%;
+    --destructive: 8 53% 40%;
     --destructive-foreground: 40 30% 98%;
 
     --border: 34 14% 88%;
-    --input: 34 14% 88%;
+    --input: 34 6% 52%;
     --ring: 166 24% 30%;
 
     --radius: 0.75rem;
@@ -89,7 +89,7 @@
     --card-foreground: 38 18% 92%;
 
     --muted: 30 6% 15%;
-    --muted-foreground: 34 8% 62%;
+    --muted-foreground: 34 8% 68%;
 
     --accent: 30 6% 17%;
     --accent-foreground: 38 18% 92%;
@@ -102,11 +102,11 @@
     --secondary: 30 6% 15%;
     --secondary-foreground: 38 18% 92%;
 
-    --destructive: 8 45% 55%;
+    --destructive: 8 74% 72%;
     --destructive-foreground: 30 8% 10%;
 
     --border: 30 6% 19%;
-    --input: 30 6% 21%;
+    --input: 34 5% 49%;
     --ring: 166 26% 58%;
 
     /* Dark surfaces need light from above, not shadow below. */
@@ -128,7 +128,22 @@
 
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
+    color-scheme: light;
+    scroll-padding-block: 4.5rem 1.5rem;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  /* Let browsers break a long project name, email or URL inside a narrow card. */
+  main {
+    overflow-wrap: anywhere;
+  }
+
+  :where(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
   }
 
   body {
@@ -158,8 +173,20 @@
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-ring/60 ring-offset-2 ring-offset-background;
-    transition: box-shadow var(--dur-fast) var(--ease-out-quart);
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px hsl(var(--background));
+  }
+
+  main:focus, :is(h1, h2, h3)[tabindex='-1']:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 2px solid Highlight !important;
+    }
   }
 
   ::selection {
@@ -266,7 +293,6 @@
     transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))
       translateZ(0);
     transition: transform var(--dur-slow) var(--ease-out-expo);
-    will-change: transform;
   }
 
   .tilt-root[data-active='true'] .tilt-body {
@@ -551,6 +577,8 @@
   *,
   *::before,
   *::after {
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -598,8 +626,8 @@
     /* Supporting hues. Used for meaning, never for decoration: ochre marks
        the acquisition phase and anything time-pressured, clay marks cost,
        risk and the wall. */
-    --ochre: 32 74% 46%;
-    --clay: 12 54% 48%;
+    --ochre: 32 78% 32%;
+    --clay: 12 54% 39%;
     --moss: 156 38% 34%;
 
     /* A warm wash for large sections. Extremely low opacity by design — the
@@ -611,7 +639,7 @@
 
   .dark {
     --ochre: 36 82% 60%;
-    --clay: 12 62% 60%;
+    --clay: 12 65% 70%;
     --moss: 156 42% 50%;
 
     --mesh-warm:
@@ -1114,4 +1142,56 @@
   .seam-bottom::after {
     bottom: 0;
   }
+}
+
+/* Give narrow layouts room for text enlargement and mobile input focus. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden']), select, textarea, button[role='combobox']) {
+    font-size: max(1rem, 16px);
+    min-height: 2.75rem;
+  }
+  :is(button, a, summary):not(.sr-only) {
+    touch-action: manipulation;
+  }
+  main button:not([role], .sr-only, [data-radix-collection-item]),
+  main summary {
+    min-height: 2.75rem;
+  }
+}
+
+/* Keep an outline visible even on cards with a shadow or a selected ring. */
+:is(button, a, summary, select, input, textarea, [role='button']):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+html[data-switching-theme] *,
+html[data-switching-theme] *::before,
+html[data-switching-theme] *::after {
+  transition: none !important;
+}
+
+:is(input, textarea)::placeholder {
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Reserve the centre of the right gutter for the reading scale. */
+.page-dial {
+  top: calc(50% + 2rem);
+  transform: translateY(-50%);
+  right: 2px;
+  width: clamp(12px, calc((100vw - 74rem) / 2), 6.75rem);
+  height: min(48svh, 27.75rem);
+}
+
+.dial-compact { display: none; }
+@media (max-width: 1260px) {
+  .page-dial { width: 12px; height: min(44svh, 17rem); }
+  .dial-wide { display: none; }
+  .dial-compact { display: inline; }
 }

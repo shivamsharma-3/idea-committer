@@ -9,7 +9,7 @@ import { EXPERIENCE_LEVELS, type ExperienceLevel } from '@/lib/experience';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Choose your pace',
+  title: 'Customize your plan',
   robots: { index: false, follow: false },
 };
 
@@ -25,36 +25,37 @@ export default async function PacePage() {
 
   // Nothing to pace. Both of these are normal states, not errors.
   if (!sprint) redirect('/dashboard');
-  // Only a FINISHED plan sends them away; a half-expanded one means this page
-  // still has work to drive.
   if (sprint.currentDay > 0) redirect('/dashboard');
-
-  // A plan row with currentDay still 0 means the outline landed but expansion
-  // did not finish - almost always a closed tab. Drop straight back into the
-  // build rather than making them answer the same questions again.
-  const alreadyRunning = sprint.plan !== null;
+  // Only the plan page drives expansion. Resume it even after a tab closes.
+  if (sprint.plan) redirect('/sprint/plan');
 
   // The experience level was captured during L1 scoring, if they scored an
   // idea before registering. Reusing it saves asking the same question twice.
-  const lastScore = user.l1SessionId
-    ? await prisma.l1Score.findFirst({
-        where: { sessionId: user.l1SessionId, followUp: { not: Prisma.DbNull } },
-        orderBy: { createdAt: 'desc' },
-        select: { followUp: true },
-      })
-    : null;
+  const lastScore = await prisma.l1Score.findFirst({
+    where: {
+      userId: user.id,
+      convertedToSprint: true,
+      followUp: { not: Prisma.DbNull },
+      ...(sprint.ideaLibraryId
+        ? { ideaLibraryId: sprint.ideaLibraryId }
+        : { ideaText: sprint.ideaText ?? sprint.commitment }),
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { followUp: true },
+  });
 
   return (
-    <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6">
+    <div className="mx-auto w-full max-w-[46rem] px-5 py-7 sm:px-6 sm:py-10">
       <p className="eyebrow">Last step</p>
-      <h1 className="display mt-4 text-[clamp(2rem,6vw,3rem)]">Set the pace.</h1>
+      <h1 className="display mt-4 text-[clamp(2rem,6vw,3rem)]">Customize your plan</h1>
 
       <PaceForm
         commitment={sprint.commitment}
-        alreadyRunning={alreadyRunning}
         initial={{
           skills: user.skills,
           dailyHours: user.dailyHours,
+          dailyMinutes: sprint.dailyMinutes,
+          targetDays: sprint.targetDays,
           budget: user.budget,
           experienceLevel: readExperience(lastScore?.followUp),
           pace: user.preferredPace,

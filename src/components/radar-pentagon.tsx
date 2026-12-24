@@ -1,8 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { motion } from 'framer-motion';
-import { DIMENSIONS, DIMENSION_LABELS, type Scores } from '@/lib/scoring';
+import { DIMENSIONS, DIMENSION_LABELS, type Scores } from '@/lib/score-display';
 
 /**
  * Pentagon chart for the five L1 dimensions.
@@ -90,13 +89,9 @@ export function RadarPentagon({
       })}
 
       {/* The score shape */}
-      <motion.polygon
+      <polygon
         points={shape}
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        style={{ transformOrigin: `${CX}px ${CY}px` }}
-        className="fill-primary/[0.14] stroke-primary"
+        className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 fill-primary/[0.14] stroke-primary"
         strokeWidth={1.5}
         strokeLinejoin="round"
       />
@@ -122,7 +117,6 @@ export function RadarPentagon({
         const [x, y] = pointAt(index, LABEL_R);
         const anchor = x < CX - 6 ? 'end' : x > CX + 6 ? 'start' : 'middle';
         const dy = y > CY + 6 ? 12 : y < CY - 6 ? -4 : 4;
-        const dimmed = lowlight === key;
 
         return (
           <text
@@ -130,19 +124,13 @@ export function RadarPentagon({
             x={x}
             y={y + dy}
             textAnchor={anchor}
-            className={dimmed ? 'fill-muted-foreground/60' : 'fill-muted-foreground'}
+            className="fill-muted-foreground"
             fontSize="11.5"
           >
             <tspan>{DIMENSION_LABELS[key]}</tspan>
-            <tspan
-              x={x}
-              dy="15"
-              className={dimmed ? 'fill-muted-foreground/60' : 'fill-foreground'}
-              fontSize="12.5"
-              fontWeight={500}
-            >
+            <tspan x={x} dy="15" className="fill-foreground" fontSize="12.5" fontWeight={500}>
               {scores[key]}
-              <tspan className="fill-muted-foreground/70" fontWeight={400}>
+              <tspan className="fill-muted-foreground" fontWeight={400}>
                 /10
               </tspan>
             </tspan>

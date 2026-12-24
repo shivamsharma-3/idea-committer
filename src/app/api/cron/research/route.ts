@@ -5,6 +5,7 @@ import { env } from '@/lib/env';
 import { runDailyResearch } from '@/lib/research';
 import { isLlmConfigured } from '@/lib/openai';
 import { waitUntil } from '@vercel/functions';
+import { privateStage } from '@/lib/staging-policy.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -57,6 +58,7 @@ async function alreadyRanThisSlot(now: Date): Promise<boolean> {
 }
 
 export const GET = handler(async (req) => {
+  if (privateStage(process.env)) return fail(404, 'disabled', 'Research is disabled in staging.');
   if (!checkBearer(req.headers.get('authorization'), env.cronSecret)) {
     return fail(401, 'unauthorized', 'Bad cron secret.');
   }

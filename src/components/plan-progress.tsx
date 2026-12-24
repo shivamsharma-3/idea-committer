@@ -18,98 +18,99 @@ import { Hourglass } from '@/components/ui/loader';
  * landed. No duplicate client-side model of the plan, and nothing to keep in
  * sync.
  */
-export function PlanProgress({
-  done: initialDone,
-  total,
-}: {
-  done: number;
-  total: number;
-}) {
+export function PlanProgress({ done: initialDone, total }: { done: number; total: number }) {
   const router = useRouter();
   const [done, setDone] = React.useState(initialDone);
-  const [stalled, setStalled] = React.useState(false);
+  const [status, setStatus] = React.useState<'writing' | 'waiting' | 'stopped'>('writing');
+  const [attempt, setAttempt] = React.useState(0);
+  const progress = React.useRef(initialDone);
 
-  // The server is the source of truth. When a refresh brings in more days,
-  // take its number rather than holding a stale local one.
   React.useEffect(() => {
-    setDone((current) => (initialDone > current ? initialDone : current));
+    progress.current = Math.max(progress.current, initialDone);
+    setDone(progress.current);
   }, [initialDone]);
 
   React.useEffect(() => {
-    if (done >= total) return;
-
-    let cancelled = false;
-    let lastSeen = done;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
     let quiet = 0;
 
-    void (async () => {
-      for (let guard = 0; guard < 60 && !cancelled; guard += 1) {
-        let payload: { done: number; total: number; state: string } | null = null;
-
-        try {
-          const res = await fetch('/api/l2/plan/expand', { method: 'POST' });
-          if (res.ok) payload = await res.json();
-        } catch {
-          // A dropped connection costs one batch. Wait and carry on.
+    async function expand() {
+      try {
+        const res = await fetch('/api/l2/plan/expand', {
+          method: 'POST',
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if ([401, 403, 404, 409].includes(res.status)) {
+          setStatus('stopped');
+          return;
         }
-
-        if (cancelled) return;
-
-        if (payload) {
-          setDone(payload.done);
-          if (payload.done > lastSeen) {
-            lastSeen = payload.done;
-            quiet = 0;
-            setStalled(false);
-            // Bring in the days that just landed.
-            router.refresh();
-          } else {
-            quiet += 1;
-          }
-
-          if (payload.state === 'ready') {
-            router.refresh();
-            return;
-          }
-        } else {
-          quiet += 1;
+        if (!res.ok) throw new Error('Expansion unavailable');
+        const batch = await res.json();
+        if (controller.signal.aborted) return;
+        if (batch.state === 'ready') {
+          router.refresh();
+          return;
         }
-
-        // Nothing written two rounds running means the model's per-minute
-        // budget is spent. Hammering it just spends the next window on
-        // another rejection, so wait one out.
-        if (quiet >= 2) {
-          setStalled(true);
-          await new Promise((r) => setTimeout(r, 45_000));
-        }
+        if (batch.done > progress.current) {
+          progress.current = batch.done;
+          setDone(batch.done);
+          setStatus('writing');
+          quiet = 0;
+          router.refresh();
+        } else quiet++;
+      } catch {
+        if (controller.signal.aborted) return;
+        quiet++;
       }
-    })();
 
+      // Back off after a quiet batch. Give control back after repeated failures.
+      if (quiet >= 4) {
+        setStatus('stopped');
+        return;
+      }
+      if (quiet) setStatus('waiting');
+      timer = setTimeout(expand, quiet === 0 ? 0 : quiet === 1 ? 3000 : 45000);
+    }
+
+    void expand();
     return () => {
-      cancelled = true;
+      controller.abort();
+      clearTimeout(timer);
     };
-    // Deliberately not keyed on `done`: this loop owns its own progress and
-    // re-running it on every batch would start a second one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [total, router]);
-
-  if (done >= total) return null;
+  }, [router, attempt]);
 
   return (
     <div className="sticky top-14 z-30 -mx-4 mb-8 border-b bg-background/85 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6">
       <div className="flex items-center gap-3">
         <Hourglass size={30} value={total > 0 ? done / total : undefined} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1" role="status">
           <p className="text-[0.875rem] leading-snug">
             <span className="tabular-nums text-foreground">{done}</span> of{' '}
             <span className="tabular-nums">{total}</span> days written
           </p>
           <p className="text-[0.8125rem] leading-snug text-muted-foreground">
-            {stalled
-              ? 'Paused a moment - the Architect is rate limited. It picks up on its own.'
-              : 'The rest are being written now. You can start day 1 without waiting.'}
+            {status === 'stopped'
+              ? 'Plan paused. Your progress is saved.'
+              : status === 'waiting'
+                ? 'Taking longer than usual. We’ll retry automatically.'
+                : 'You can leave and return to My sprint.'}
           </p>
         </div>
+        {status === 'stopped' && (
+          <button
+            type="button"
+            className="link min-h-11 text-sm"
+            onClick={() => {
+              setStatus('writing');
+              setAttempt((n) => n + 1);
+              router.refresh();
+            }}
+          >
+            Try again
+          </button>
+        )}
       </div>
     </div>
   );

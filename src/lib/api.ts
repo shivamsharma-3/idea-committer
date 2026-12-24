@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ZodError, type ZodTypeAny, type output as ZodOutput } from 'zod';
+import { env } from './env';
 import { UnauthorizedError } from './auth';
 import { rateLimit, ipBucket } from './ratelimit';
 import { reportError } from './observability';
@@ -37,6 +38,14 @@ export async function parseBody<S extends ZodTypeAny>(
   req: Request,
   schema: S,
 ): Promise<{ ok: true; data: ZodOutput<S> } | { ok: false; response: NextResponse }> {
+  if (
+    (req.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() !==
+    'application/json'
+  ) {
+    return { ok: false, response: fail(415, 'json_required', 'Send a JSON request.') };
+  }
+  if (Number(req.headers.get('content-length')) > 1048576)
+    return { ok: false, response: fail(413, 'too_large', 'That request is too large.') };
   let raw: unknown;
   try {
     raw = await req.json();
@@ -46,7 +55,10 @@ export async function parseBody<S extends ZodTypeAny>(
 
   const result = schema.safeParse(raw);
   if (!result.success) {
-    return { ok: false, response: fail(400, 'invalid_input', firstMessage(result.error), fieldMap(result.error)) };
+    return {
+      ok: false,
+      response: fail(400, 'invalid_input', firstMessage(result.error), fieldMap(result.error)),
+    };
   }
   return { ok: true, data: result.data };
 }
@@ -103,14 +115,33 @@ function formatWait(seconds: number): string {
 export function handler(fn: (req: Request, ctx: unknown) => Promise<Response>) {
   return async (req: Request, ctx: unknown): Promise<Response> => {
     try {
-      return await fn(req, ctx);
+      // Browser mutations must originate on the configured application. The
+      // signed unsubscribe endpoint is separate for one-click email clients.
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        const origin = req.headers.get('origin');
+        const site = req.headers.get('sec-fetch-site');
+        const localForm = origin === 'null' && site === 'same-origin';
+        if (
+          (site && site !== 'same-origin' && site !== 'none') ||
+          (origin && !localForm && origin !== new URL(env.appUrl).origin)
+        ) {
+          return fail(
+            403,
+            'origin_denied',
+            'Open this page on the application site and try again.',
+          );
+        }
+      }
+      const response = await fn(req, ctx);
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
     } catch (error) {
       if (error instanceof UnauthorizedError) {
         return fail(401, 'unauthorized', 'You need to be signed in for that.');
       }
       reportError(error, {
         scope: 'api',
-        tags: { path: new URL(req.url).pathname, method: req.method },
+        tags: { method: req.method },
       });
       return fail(500, 'server_error', 'Something went wrong on our side.');
     }

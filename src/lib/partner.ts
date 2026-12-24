@@ -1,9 +1,11 @@
-import { PartnerStatus, SprintStatus, TaskStatus } from '@prisma/client';
+import { recordedProgress } from './accountability';
+import { PartnerStatus } from '@prisma/client';
 import { prisma } from './prisma';
 import { randomToken, sha256 } from './crypto';
 import { sendEmail } from './email/client';
 import { partnerInviteEmail } from './email/templates';
 import { env } from './env';
+import { allowsMail } from './staging-policy.mjs';
 import { track } from './analytics';
 
 /**
@@ -20,18 +22,6 @@ import { track } from './analytics';
  * every accountability feature that has ever been shipped.
  */
 
-export type PartnerView = {
-  sprinterName: string;
-  commitment: string;
-  status: SprintStatus;
-  currentDay: number;
-  totalDays: number;
-  completed: number;
-  missed: number;
-  /** Whole days, floored. Null before the plan exists or after it ends. */
-  daysLeft: number | null;
-};
-
 /**
  * Invites one partner and emails them the link.
  *
@@ -43,9 +33,10 @@ export async function invitePartner(args: {
   sprintId: string;
   email: string;
   sprinterName: string;
-  commitment: string;
+
   totalDays: number;
 }): Promise<{ ok: boolean }> {
+  if (!allowsMail(process.env, args.email)) return { ok: false };
   const token = randomToken(32);
 
   await prisma.accountabilityPartner.upsert({
@@ -58,14 +49,20 @@ export async function invitePartner(args: {
     },
     // Re-inviting the same address issues a fresh token rather than a second
     // row, so an invite that went to spam can simply be sent again.
-    update: { tokenHash: sha256(token), status: PartnerStatus.INVITED, invitedAt: new Date() },
+    update: {
+      tokenHash: sha256(token),
+      status: PartnerStatus.INVITED,
+      invitedAt: new Date(),
+      respondedAt: null,
+      lastViewedAt: null,
+    },
   });
 
   const result = await sendEmail({
     to: args.email,
     content: partnerInviteEmail({
       sprinterName: args.sprinterName,
-      commitment: args.commitment,
+
       totalDays: args.totalDays,
       viewUrl: `${env.appUrl}/watch/${token}`,
     }),
@@ -86,83 +83,62 @@ export async function invitePartner(args: {
     props: { status: result.status },
   });
 
+  if (!delivered)
+    await prisma.accountabilityPartner.updateMany({
+      where: { sprintId: args.sprintId, tokenHash: sha256(token) },
+      data: { status: 'REVOKED' },
+    });
   return { ok: delivered };
 }
 
-/**
- * Resolves a view token into the four facts a partner is allowed to see.
- *
- * Returns null for an unknown, revoked or declined token. Everything selected
- * here is a count or a status - there is no path from this function to a task
- * title, a proof submission, or anything the sprinter wrote, which is the
- * property that has to survive every future change to this file.
- */
-export async function partnerView(token: string): Promise<PartnerView | null> {
+/** A link preview cannot accept an invitation. No task titles, reasons or proof. */
+export async function partnerView(token: string) {
   if (!token || token.length < 16) return null;
-
+  const tokenHash = sha256(token);
   const partner = await prisma.accountabilityPartner.findUnique({
-    where: { tokenHash: sha256(token) },
-    include: {
+    where: { tokenHash },
+    select: {
+      status: true,
+      sprintId: true,
       sprint: {
         select: {
-          id: true,
-          commitment: true,
+          user: { select: { displayName: true } },
           status: true,
+          intensityLevel: true,
           currentDay: true,
           totalDuration: true,
-          endDate: true,
-          user: { select: { displayName: true } },
+          targetDays: true,
+          quitAt: true,
         },
       },
     },
   });
-
-  if (!partner || partner.status === PartnerStatus.REVOKED) return null;
-  if (partner.status === PartnerStatus.DECLINED) return null;
-
-  const [completed, missed] = await Promise.all([
-    prisma.executionTask.count({
-      where: {
-        sprintId: partner.sprintId,
-        status: { in: [TaskStatus.COMPLETED, TaskStatus.OVERRIDDEN] },
-      },
-    }),
-    prisma.executionTask.count({
-      where: { sprintId: partner.sprintId, status: TaskStatus.MISSED },
-    }),
-  ]);
-
-  // Viewing counts as accepting. Asking someone to click "accept" before they
-  // can see anything is a form standing in front of a page that is already
-  // read-only.
-  await prisma.accountabilityPartner
-    .update({
-      where: { id: partner.id },
-      data: {
-        lastViewedAt: new Date(),
-        ...(partner.status === PartnerStatus.INVITED
-          ? { status: PartnerStatus.ACCEPTED, respondedAt: new Date() }
-          : {}),
-      },
-    })
-    .catch(() => null);
-
+  if (
+    !partner ||
+    partner.sprint.intensityLevel !== 'ACCOUNTABLE' ||
+    partner.status === 'DECLINED' ||
+    partner.status === 'REVOKED'
+  )
+    return null;
+  const { sprint } = partner;
+  const name = sprint.user.displayName?.trim() || 'Someone you know';
+  if (partner.status === 'INVITED') return { invited: true as const, name };
+  const tasks = await prisma.executionTask.findMany({
+    where: { sprintId: partner.sprintId },
+    select: { status: true, missedAt: true },
+  });
+  const recorded = await prisma.accountabilityPartner.updateMany({
+    where: { tokenHash, status: 'ACCEPTED' },
+    data: { lastViewedAt: new Date() },
+  });
+  if (!recorded.count) return null;
   await track('partner_viewed', { sprintId: partner.sprintId });
-
-  const sprint = partner.sprint;
-  const daysLeft =
-    sprint.endDate && sprint.status === SprintStatus.ACTIVE
-      ? Math.max(0, Math.floor((sprint.endDate.getTime() - Date.now()) / 86_400_000))
-      : null;
-
   return {
-    sprinterName: sprint.user.displayName?.trim() || 'Someone you know',
-    commitment: sprint.commitment,
+    invited: false as const,
+    name,
     status: sprint.status,
     currentDay: sprint.currentDay,
-    totalDays: sprint.totalDuration,
-    completed,
-    missed,
-    daysLeft,
+    totalDays: sprint.totalDuration || sprint.targetDays || tasks.length,
+    ...recordedProgress(tasks, sprint),
   };
 }

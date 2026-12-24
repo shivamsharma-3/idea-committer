@@ -4,13 +4,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 
-/**
- * The warning the spec requires before a check-in unsubscribe: "This will pause
- * your sprint." Stated once, factually, with an equally weighted way out.
- */
-export function UnsubscribeConfirm({ token }: { token: string }) {
+export function UnsubscribeConfirm({ token, label }: { token: string; label: string }) {
   const [status, setStatus] = React.useState<'idle' | 'working' | 'done' | 'error'>('idle');
-  const [paused, setPaused] = React.useState(false);
 
   async function confirm() {
     setStatus('working');
@@ -18,12 +13,10 @@ export function UnsubscribeConfirm({ token }: { token: string }) {
       const response = await fetch(`/api/unsubscribe?token=${encodeURIComponent(token)}`, {
         method: 'POST',
       });
-      const data = await response.json();
       if (!response.ok) {
         setStatus('error');
         return;
       }
-      setPaused(Boolean(data.paused));
       setStatus('done');
     } catch {
       setStatus('error');
@@ -33,7 +26,7 @@ export function UnsubscribeConfirm({ token }: { token: string }) {
   if (!token) {
     return (
       <div>
-        <h1 className="display text-[1.75rem]">That link is incomplete</h1>
+        <h1 className="display text-[1.75rem]">This link is invalid</h1>
         <p className="mt-3 text-[0.9375rem] text-muted-foreground">
           Open the link from the bottom of one of our emails and it will work.
         </p>
@@ -44,17 +37,15 @@ export function UnsubscribeConfirm({ token }: { token: string }) {
   if (status === 'done') {
     return (
       <div>
-        <h1 className="display text-[1.75rem]">Done</h1>
-        <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {paused
-            ? 'The check-in emails have stopped and your sprint is paused. It is not cancelled and nothing was lost. Check in from the dashboard any time and it picks up from where it was.'
-            : 'You will not get those emails again.'}
+        <h1 className="display text-[1.75rem]">Emails stopped</h1>
+        <p className="mt-3 leading-relaxed text-muted-foreground">
+          You’ve turned off {label}. Your sprint schedule hasn’t changed.
         </p>
         <Link
-          href="/dashboard"
+          href="/notifications"
           className="mt-6 inline-block text-[0.875rem] underline decoration-border underline-offset-4"
         >
-          Go to my sprint
+          Manage notifications
         </Link>
       </div>
     );
@@ -62,11 +53,10 @@ export function UnsubscribeConfirm({ token }: { token: string }) {
 
   return (
     <div>
-      <h1 className="display text-[1.75rem]">Stop the check-in emails?</h1>
-      <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
-        This will pause your sprint. Paused is a state, not a failure: your commitment, your
-        check-ins and your day count all stay exactly as they are, and one check-in from the
-        dashboard starts them again.
+      <h1 className="display text-[1.75rem]">Stop {label}?</h1>
+      <p className="mt-3 leading-relaxed text-muted-foreground">
+        Your sprint will keep running. Deadlines stay the same, and you’ll still get sign-in links
+        and sprint confirmations.
       </p>
 
       <div className="mt-7 flex flex-wrap items-center gap-4">

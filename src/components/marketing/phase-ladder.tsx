@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Phase } from '@prisma/client';
-import { MAX_TASKS, MIN_TASKS, PHASE_LABEL, PHASE_ORDER, rulesFor } from '@/lib/phases';
+import { MAX_SPRINT_DAYS, MIN_SPRINT_DAYS, PHASE_LABEL, PHASE_ORDER, rulesFor } from '@/lib/phases';
 
 /**
  * The graduated-brutality curve, laid out as a ladder rather than a chart.
@@ -39,7 +39,7 @@ const TONE: Record<Phase, string> = {
 const CHARACTER: Record<Phase, string> = {
   HONEYMOON: 'Tiny tasks, neutral tone. Nothing is demanded yet.',
   BUILDING: 'Real development. Proof must match the deliverable it claims.',
-  GRIND: 'The hardest stretch, and the longest. Most sprints die here.',
+  GRIND: 'The hardest stretch, and the longest. Test and refine your work.',
   FINISH_LINE: 'Acquisition only. Building has stopped and no skips remain.',
 };
 
@@ -79,7 +79,9 @@ export function PhaseLadder() {
           >
             {/* At 10% of a phone's width there is no room for a label, and the
                 column below states the share anyway. */}
-            <span className="stat hidden text-[0.75rem] text-foreground/75 sm:inline">
+            <span
+              className={`stat hidden text-[0.75rem] sm:inline ${phase === 'FINISH_LINE' ? 'text-black' : 'text-foreground'}`}
+            >
               {SHARE[phase]}%
             </span>
           </div>
@@ -88,10 +90,10 @@ export function PhaseLadder() {
 
       {/* ---- What the bar is measuring. ---- */}
       <div className="mt-2.5 flex items-baseline justify-between font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">
-        <span>Task 1</span>
+        <span>Day 1</span>
         <span>Share of the plan</span>
         <span>
-          Task {MIN_TASKS}&ndash;{MAX_TASKS}
+          Day {MIN_SPRINT_DAYS}&ndash;{MAX_SPRINT_DAYS}
         </span>
       </div>
 

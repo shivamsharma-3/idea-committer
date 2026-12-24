@@ -4,19 +4,7 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
-/**
- * "I have been past this point."
- *
- * A relay with one direction and no return path. The sender never learns who
- * the entry belongs to; the owner never learns the sender's address; nothing
- * is published back onto the wall. If an offer is worth taking up, the message
- * itself has to carry enough for the reader to find them — which filters
- * offers far better than any form here could.
- *
- * The obvious version of this feature is a message thread, and it is the wrong
- * one. The people most motivated to contact a public failure are not, on
- * average, the people that failure needs to hear from.
- */
+/** The offer is a one-way, opt-in email. */
 export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) {
   const [open, setOpen] = React.useState(false);
   const [message, setMessage] = React.useState('');
@@ -26,7 +14,10 @@ export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) 
 
   if (sent) {
     return (
-      <p className="mt-3 border-l-2 border-primary bg-primary/[0.05] px-3.5 py-2.5 text-[0.875rem] leading-relaxed">
+      <p
+        role="status"
+        className="mt-3 border-l-2 border-primary bg-primary/[0.05] px-3.5 py-2.5 text-[0.875rem] leading-relaxed"
+      >
         {sent}
       </p>
     );
@@ -37,25 +28,23 @@ export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-3 text-[0.8125rem] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="mt-3 rounded-lg border border-primary/25 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/10"
       >
-        I have been past this point, offer to help
+        Offer a suggestion
       </button>
     );
   }
 
   return (
     <div className="mt-3.5 border-t pt-3.5">
-      <p className="text-[0.875rem] leading-relaxed">
-        What can you actually help with?
-      </p>
+      <p className="text-[0.875rem] leading-relaxed">What worked for you?</p>
       <p className="mt-1 max-w-[52ch] text-[0.8125rem] leading-relaxed text-muted-foreground">
-        This is passed on as one email and nothing else. You will not learn who they are, they
-        will not get your address, and there is no reply route back through us, so if you want
-        them to be able to reach you, put that in the message.
+        Share one practical step in 20–700 characters. This goes by email after review. Keep contact
+        details private. There is no reply thread.
       </p>
 
       <Textarea
+        aria-label="Your suggestion"
         rows={3}
         className="mt-3"
         value={message}
@@ -64,7 +53,12 @@ export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) 
         placeholder={`I got stuck on the same part of ${idea}. What worked was…`}
       />
 
-      {error && <p className="mt-2 text-[0.8125rem] text-clay">{error}</p>}
+      <p className="mt-1 text-right text-xs text-muted-foreground">{message.trim().length} / 700</p>
+      {error && (
+        <p role="alert" className="mt-2 text-[0.8125rem] text-clay">
+          {error}
+        </p>
+      )}
 
       <div className="mt-3 flex items-center gap-3">
         <Button
@@ -87,17 +81,21 @@ export function WallOffer({ entryId, idea }: { entryId: string; idea: string }) 
               }
               setSent(body.message);
             } catch {
-              setError('The network dropped. Nothing was sent.');
+              setError('Could not confirm submission. Check your connection.');
             } finally {
               setBusy(false);
             }
           }}
         >
-          {busy ? 'Passing it on…' : 'Send it'}
+          {busy ? 'Passing it on…' : 'Submit suggestion'}
         </Button>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          disabled={busy}
+          onClick={() => {
+            setOpen(false);
+            setError(null);
+          }}
           className="text-[0.8125rem] text-muted-foreground hover:text-foreground"
         >
           Cancel

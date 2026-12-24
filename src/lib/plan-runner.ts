@@ -83,7 +83,10 @@ export async function expandPlanChunk(
 
       // Only what the model actually wrote. Days it failed on are left with no
       // row at all, so `missingDays` returns them and the next call retries.
-      const writable = batch.tasks.filter((task) => !stubbed.has(task.dayNumber));
+      const gaps = new Set(missing);
+      const writable = batch.tasks.filter(
+        (task) => gaps.has(task.dayNumber) && !stubbed.has(task.dayNumber),
+      );
 
       await appendTasks(sprint, plan.id, writable, total);
       degraded.push(...batch.degraded);
@@ -111,7 +114,7 @@ export async function expandPlanChunk(
   const done = total - missing.length;
   const ready = missing.length === 0 ? await finishPlan(sprint.id, total) : false;
 
-  if (ready) {
+  if (ready === 'started') {
     await track('plan_generated', {
       userId: opts.userId ?? null,
       sprintId: sprint.id,

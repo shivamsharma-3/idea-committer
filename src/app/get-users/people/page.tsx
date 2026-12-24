@@ -1,9 +1,12 @@
+import { CampaignNav } from '@/components/get-users/campaign-nav';
+import { CopyButton } from '@/components/ui/copy-button';
+import { searchQueries } from '@/lib/acquire/channels';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CampaignStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { funnelFromProspects } from '@/lib/acquire/prospects';
+
 import { PeopleList } from '@/components/get-users/people-list';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +24,11 @@ export const metadata: Metadata = {
  * rate, and a tool that demands it before saying anything useful is one nobody
  * opens twice. Rows earn their place by being better, not by being required.
  */
-export default async function PeoplePage() {
+export default async function PeoplePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -61,50 +68,49 @@ export default async function PeoplePage() {
     );
   }
 
-  const funnel = funnelFromProspects(campaign.prospects);
-
+  const queries = (campaign.positioning as { searchQueries?: string[] } | null)?.searchQueries;
   return (
     <Shell>
-      <p className="eyebrow">Your list</p>
-      <h1 className="display mt-5 text-[clamp(1.75rem,5vw,2.75rem)] leading-tight">
-        The people, by name.
-      </h1>
-      <p className="mt-4 max-w-[54ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-        Add them as you find them, and move them along as things happen. The funnel is then counted
-        from real rows rather than from a number you remembered.
-      </p>
-
-      {campaign.prospects.length > 0 && (
-        <p className="mt-5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">
-          <span className="stat tabular-nums text-foreground">{funnel.found}</span> found ·{' '}
-          <span className="stat tabular-nums text-foreground">{funnel.contacted}</span> contacted ·{' '}
-          <span className="stat tabular-nums text-foreground">{funnel.replied}</span> replied ·{' '}
-          <span className="stat tabular-nums text-foreground">{funnel.paying}</span> paying
+      <CampaignNav current="people" />
+      <p className="eyebrow">Outreach tracker</p>
+      <h1 className="display mt-3 text-4xl sm:text-5xl">People</h1>
+      <details className="my-5 rounded-xl border bg-primary/[.04] px-5 py-4 text-sm">
+        <summary className="cursor-pointer font-medium">Where to find {campaign.audience}</summary>
+        <p className="my-3 text-muted-foreground">
+          Try these searches in relevant communities. Read the discussion and check community rules
+          before reaching out.
         </p>
-      )}
-
-      <div className="mt-8">
-        <PeopleList
-          initial={campaign.prospects.map((row) => ({
-            id: row.id,
-            name: row.name,
-            url: row.url,
-            channel: row.channel,
-            note: row.note,
-            stage: row.stage,
-          }))}
-        />
-      </div>
-
-      <p className="mt-10 border-t pt-6 text-[0.875rem]">
-        <Link href="/get-users/dashboard" className="link">
-          Back to this week
-        </Link>
-      </p>
+        {(queries?.length ? queries : searchQueries(campaign)).map((q, i) => (
+          <div key={i} className="flex items-center justify-between gap-4 border-t py-3">
+            <span>{q}</span>
+            <CopyButton text={q} />
+          </div>
+        ))}
+      </details>
+      <PeopleList
+        campaignId={campaign.id}
+        now={Date.now()}
+        waitingOnly={(await searchParams).view === 'waiting'}
+        initial={campaign.prospects.map(
+          ({ id, name, url, channel, note, stage, contactedAt, repliedAt }) => ({
+            id,
+            name,
+            url,
+            channel,
+            note,
+            stage,
+            contactedAt: contactedAt?.toISOString() ?? null,
+            repliedAt: repliedAt?.toISOString() ?? null,
+          }),
+        )}
+      />
     </Shell>
   );
 }
-
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-[48rem] px-6 py-14 sm:py-20">{children}</div>;
+  return (
+    <div className="mx-auto w-full max-w-measure px-5 pt-6 pb-16 [overflow-wrap:anywhere]">
+      {children}
+    </div>
+  );
 }

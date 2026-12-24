@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
+import { bucketQuitReasons } from '@/lib/ideas';
+import { STALL_LABEL } from '@/lib/blockers';
+import { saveWallEntry, wallReview } from '@/lib/wall';
 import { BanReason, IntensityLevel, SprintStatus, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth';
 import { quitSchema } from '@/lib/validation';
-import { summarise } from '@/lib/sprint';
+import { recordedProgress } from '@/lib/accountability';
 import { BAN_DAYS, rulesFor, SERIOUSNESS } from '@/lib/phases';
 import { moderateText, runSelfHarmProtocol } from '@/lib/moderation';
 import { countryFromRequest } from '@/lib/crisis';
@@ -66,7 +70,7 @@ export const POST = handler(async (req) => {
     where: { sprintId: sprint.id },
     select: { status: true },
   });
-  const progress = summarise(tasks);
+  const progress = recordedProgress(tasks);
 
   const now = new Date();
   const quitCount = await prisma.sprint.count({
@@ -74,9 +78,10 @@ export const POST = handler(async (req) => {
   });
 
   const rules = rulesFor(sprint.currentPhase);
-  const publishes =
-    sprint.intensityLevel === IntensityLevel.PUBLIC ||
-    sprint.intensityLevel === IntensityLevel.COHORT;
+  const publishes = sprint.intensityLevel === IntensityLevel.PUBLIC;
+  const displayName = user.displayName?.trim() || 'Anonymous';
+  const idea = sprint.idea?.name ?? sprint.ideaText ?? sprint.commitment.slice(0, 120);
+  const review = publishes ? await wallReview(displayName, idea, reason) : null;
 
   /*
    * Exploring sprints do not carry the lockout.
@@ -93,11 +98,12 @@ export const POST = handler(async (req) => {
    */
   const binds = SERIOUSNESS[sprint.seriousness].bindsToBan;
   const banLiftDate = binds ? new Date(now.getTime() + BAN_DAYS * 86_400_000) : null;
+  const token = rules.undoWindowHours > 0 ? randomToken(32) : null;
 
   // ---- 2. Close it --------------------------------------------------------
-  await prisma.$transaction(async (tx) => {
-    await tx.sprint.update({
-      where: { id: sprint.id },
+  const closed = await prisma.$transaction(async (tx) => {
+    const changed = await tx.sprint.updateMany({
+      where: { id: sprint.id, status: { in: [SprintStatus.ACTIVE, SprintStatus.PAUSED] } },
       data: {
         status: SprintStatus.QUIT,
         quitReason: reason,
@@ -106,6 +112,8 @@ export const POST = handler(async (req) => {
         quitCount: quitCount + 1,
       },
     });
+
+    if (!changed.count) return false;
 
     // Everything still open stops being answerable. Without this the sweeper
     // keeps marking days missed on a sprint nobody is running any more.
@@ -133,51 +141,53 @@ export const POST = handler(async (req) => {
       });
     }
 
-    if (publishes) {
-      await tx.wallOfQuitters.create({
-        data: {
-          userId: user.id,
-          sprintId: sprint.id,
-          displayName: user.displayName ?? 'Anonymous',
-          idea: sprint.idea?.name ?? sprint.ideaText ?? sprint.commitment.slice(0, 120),
-          quitDay: sprint.currentDay,
-          totalDays: sprint.totalDuration,
-          quitReason: reason,
-          quitCount: quitCount + 1,
-          blockerTag: parsed.data.blocker ?? null,
-          helpWanted: parsed.data.helpWanted,
-          isVisible: sprint.intensityLevel === IntensityLevel.PUBLIC,
-        },
-      });
+    let wallStatus: typeof review = null;
+    if (publishes && review) {
+      const entry = {
+        displayName,
+        idea,
+        moderation: review,
+        quitDay: sprint.currentDay,
+        totalDays: sprint.totalDuration,
+        quitReason: reason,
+        quitCount: quitCount + 1,
+        blockerTag: parsed.data.blocker ?? null,
+        helpWanted: parsed.data.helpWanted,
+        isVisible: true,
+      };
+      if (await saveWallEntry(tx, { ...entry, userId: user.id, sprintId: sprint.id }))
+        wallStatus = review;
     }
 
     // Library ideas carry an anonymised quit reason so the next person sees
     // why this one is harder than it looks.
     if (sprint.ideaLibraryId) {
+      const category = parsed.data.blocker
+        ? STALL_LABEL[parsed.data.blocker]
+        : (bucketQuitReasons([{ reason, category: null }])[0]?.label ?? 'Other');
       await tx.quitReason.create({
-        data: { ideaId: sprint.ideaLibraryId, reason },
+        data: { ideaId: sprint.ideaLibraryId, reason: category, category },
       });
       await tx.ideaLibrary.update({
         where: { id: sprint.ideaLibraryId },
         data: { quitCount: { increment: 1 } },
       });
     }
-  });
-
-  // ---- 3. The way back ----------------------------------------------------
-  let undoUrl: string | null = null;
-  if (rules.undoWindowHours > 0) {
-    const token = randomToken(32);
-    await prisma.quitUndo.create({
-      data: {
-        sprintId: sprint.id,
-        userId: user.id,
+    if (token) {
+      const undo = {
         tokenHash: sha256(token),
         expiresAt: new Date(now.getTime() + rules.undoWindowHours * 3_600_000),
-      },
-    });
-    undoUrl = `${env.appUrl}/api/l2/sprint/quit/undo/${token}`;
-  }
+      };
+      await tx.quitUndo.upsert({
+        where: { sprintId: sprint.id },
+        create: { ...undo, sprintId: sprint.id, userId: user.id },
+        update: { ...undo, id: randomUUID(), used: false, createdAt: now },
+      });
+    }
+    return { wallStatus };
+  });
+  if (!closed) return fail(409, 'sprint_over', 'This sprint has already closed.');
+  const undoUrl = token ? `${env.appUrl}/api/l2/sprint/quit/undo/${token}` : null;
 
   await sendEmail({
     to: user.email,
@@ -187,11 +197,11 @@ export const POST = handler(async (req) => {
       dayNumber: sprint.currentDay,
       lockoutDays: binds ? BAN_DAYS : null,
       totalDays: sprint.totalDuration,
-      onWall: publishes && sprint.intensityLevel === IntensityLevel.PUBLIC,
+      onWall: closed.wallStatus === 'APPROVED',
       userId: user.id,
     }),
     kind: 'sprint_quit',
-    idempotencyKey: `quit:${sprint.id}`,
+    idempotencyKey: `quit:${sprint.id}:${now.getTime()}`,
     userId: user.id,
     sprintId: sprint.id,
     transactional: true,
@@ -212,6 +222,7 @@ export const POST = handler(async (req) => {
 
   return ok({
     quit: true,
+    wallStatus: closed.wallStatus,
     undoWindowHours: rules.undoWindowHours,
     banLiftDate,
     completed: progress.completed,

@@ -4,6 +4,9 @@
  * documented fallback so the check-in loop keeps running when a vendor is down.
  */
 
+import { strongSecret, isHostedOrigin, isLoopback } from './release-policy.mjs';
+import { applicationOrigin, privateStage } from './staging-policy.mjs';
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -20,10 +23,29 @@ function optional(name: string, fallback = ''): string {
 
 export const env = {
   get appUrl() {
-    return optional('APP_URL', 'http://localhost:3000').replace(/\/$/, '');
+    const value = applicationOrigin(process.env) ?? 'http://localhost:3000';
+    if (!value) throw new Error('Unexpected Preview project or origin');
+    const local = !process.env.VERCEL && isLoopback(value) && isLoopback(process.env.DATABASE_URL);
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.NEXT_PHASE !== 'phase-production-build' &&
+      !local &&
+      !isHostedOrigin(value)
+    ) {
+      throw new Error('Configure a canonical HTTPS APP_URL');
+    }
+    return value.replace(/\/$/, '');
   },
   get appSecret() {
-    return required('APP_SECRET');
+    const value = required('APP_SECRET');
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.NEXT_PHASE !== 'phase-production-build' &&
+      !strongSecret(value)
+    ) {
+      throw new Error('Configure a strong APP_SECRET');
+    }
+    return value;
   },
   get databaseUrl() {
     return required('DATABASE_URL');
@@ -34,7 +56,7 @@ export const env = {
     return optional('RESEND_API_KEY');
   },
   get emailFrom() {
-    return optional('EMAIL_FROM', 'Idea Committer <checkin@localhost>');
+    return optional('EMAIL_FROM', 'Off Paper <checkin@localhost>');
   },
   get emailReplyToDomain() {
     return optional('EMAIL_REPLY_TO_DOMAIN');
@@ -137,10 +159,17 @@ export const env = {
 
   // Ops
   get cronSecret() {
-    return optional('CRON_SECRET');
+    const key = optional('CRON_SECRET');
+    return strongSecret(key) && key !== process.env.APP_SECRET && key !== process.env.ADMIN_TOKEN
+      ? key
+      : '';
   },
   get adminToken() {
-    return optional('ADMIN_TOKEN');
+    if (privateStage(process.env)) return '';
+    const key = optional('ADMIN_TOKEN');
+    return strongSecret(key) && key !== process.env.APP_SECRET && key !== process.env.CRON_SECRET
+      ? key
+      : '';
   },
   get safetyAlertEmails() {
     return optional('SAFETY_ALERT_EMAILS')

@@ -3,6 +3,7 @@ import { Pace, Phase, ProofKind, ToolChoice, type Budget, type IdeaLibrary } fro
 import { chatJson } from './openai';
 import { FAMILY_CHECKS, readChecks, type Check, type ProofFamily } from './verify';
 import { env } from './env';
+import { simulatedPreview } from './staging-policy.mjs';
 import { BASE_CONTRACT } from './tone';
 import { avoidsCode, EXPERIENCE_BRIEF, EXPERIENCE_LABEL, type ExperienceLevel } from './experience';
 import {
@@ -12,6 +13,7 @@ import {
   MIN_TASKS,
   PHASE_LABEL,
   phaseForIndex,
+  phaseCounts,
 } from './phases';
 
 /**
@@ -40,7 +42,10 @@ import {
 export type PlanInput = {
   ideaText: string;
   commitment: string;
-  idea?: Pick<IdeaLibrary, 'name' | 'description' | 'category' | 'difficulty' | 'requiredSkills'> | null;
+  idea?: Pick<
+    IdeaLibrary,
+    'name' | 'description' | 'category' | 'difficulty' | 'requiredSkills'
+  > | null;
   skills: string[];
   dailyHours: number | null;
   budget: Budget | null;
@@ -155,12 +160,15 @@ function describeInput(input: PlanInput): string {
       ? `TIME AVAILABLE: ${input.dailyMinutes} minutes a day. THIS IS A CEILING ON EVERY SINGLE DAY, not an average. Every day must deliver meaningful, visible progress without padding or clerical busywork.`
       : `HOURS PER DAY: ${input.dailyHours ?? 'not stated'}. Calibrate the scope of daily work to match this time investment.`,
     `BUDGET: ${input.budget ?? 'not stated'}`,
-    `PACE: ${input.pace} - ${PACE_GUIDE[input.pace]}`,
+    input.budget === 'ZERO'
+      ? 'Use only free tools and steps. Omit paid options, paid trials and purchases.'
+      : '',
+    input.dailyMinutes ? '' : `PACE: ${input.pace} - ${PACE_GUIDE[input.pace]}`,
     input.targetDays ? `DEADLINE THEY CHOSE: ${input.targetDays} days.` : '',
     input.firstMove
       ? `BIGGEST UNKNOWN, from their commitment score: ${input.firstMove}\nDay 1 must attack this. Everything else is worth less until it is smaller.`
       : '',
-    'AI-NATIVE EXECUTION REQUIREMENT: Today\'s builders use AI for every task where AI accelerates work. Every mechanical task (writing code, scaffolding UI, drafting marketing copy, writing SQL, creating configurations) must leverage modern AI tools (Cursor, Claude, v0, ChatGPT, Supabase, Lovable). Provide turnkey, copy-paste AI prompts inside quotes. The builder\'s time is reserved for high-leverage decisions, reviewing and running AI outputs, configuring keys, deploying live, and talking to real customers.',
+    "AI-NATIVE EXECUTION REQUIREMENT: Today's builders use AI for every task where AI accelerates work. Every mechanical task (writing code, scaffolding UI, drafting marketing copy, writing SQL, creating configurations) must leverage modern AI tools (Cursor, Claude, v0, ChatGPT, Supabase, Lovable). Provide turnkey, copy-paste AI prompts inside quotes. The builder's time is reserved for high-leverage decisions, reviewing and running AI outputs, configuring keys, deploying live, and talking to real customers.",
   ]
     .filter(Boolean)
     .join('\n');
@@ -185,7 +193,7 @@ const outlineSchema = z.object({
  * choosing the length. Sending both instructions and hoping the model picks
  * the right one is how "7 days" became a 21-day plan.
  */
-function outlineSystem(targetDays: number | null): string {
+function outlineSystem(targetDays: number | null, budget: PlanInput['budget']): string {
   const duration = targetDays
     ? `- THE DURATION IS ALREADY DECIDED: exactly ${targetDays} days, so exactly ${targetDays} titles. This is not a suggestion and you may not lengthen it.
 - Scope the OUTCOME to fit ${targetDays} days rather than compressing ${targetDays * 3} days of work into it. Cut features, cut polish, cut anything that is not needed for the thing to exist and be seen. A smaller finished thing beats a larger unfinished one, and the person chose this deadline knowing what it meant.
@@ -204,8 +212,8 @@ ${duration}
   * Next 20%: real development, multi-step, moderate.
   * Next 45%: the hardest work. Complex features, real problem-solving.
   * Final 25%: ACQUISITION ONLY. No building, no polish, no refactoring.
-${acquisitionRules(targetDays)}
-- Each title names a concrete action and its object. "Build the thing" is a failure. "Wire the Stripe checkout to the pricing page" is correct.
+${acquisitionRules(targetDays, budget)}
+- Each title names a concrete action and its object. "Build the thing" is a failure. "Connect checkout to the pricing page" is correct.
 - No numbering, no "Day 4:" prefixes.
 - ZERO UNCONTROLLED DEPENDENCIES & SELF-CONTAINED ACTIONS:
   * Every day must be 100% achievable by the builder working alone today.
@@ -227,15 +235,16 @@ Return JSON: {totalDays, rationale, titles:[...]}`;
  * plan; it produces two days of titles that each promise three things and a
  * person who fails both of them.
  */
-function acquisitionRules(targetDays: number | null): string {
+function acquisitionRules(targetDays: number | null, budget: PlanInput['budget']): string {
   const short = targetDays !== null && targetDays <= 10;
-  const paidPlatform = short
-    ? '- Assume no domain purchase and no paid platform at all. There is not enough runway for a purchase to pay for itself, and a free subdomain launches just as publicly.'
-    : '- The first half must not require a domain or any paid platform. Put a domain purchase around the two-thirds mark, if one is needed at all.';
+  const paidPlatform =
+    short || budget === 'ZERO'
+      ? '- Assume no domain purchase and no paid platform at all. There is not enough runway for a purchase to pay for itself, and a free subdomain launches just as publicly.'
+      : '- The first half must not require a domain or any paid platform. Put a domain purchase around the two-thirds mark, if one is needed at all.';
 
   const acquisition = short
-    ? '- The final quarter is still ACQUISITION ONLY, but it is short: pick the ONE channel where this idea\'s buyers already are, and spend those days posting there and talking to people directly. No Product Hunt launch - a launch on day six of a seven-day sprint lands on an empty page.'
-    : '- The final quarter must include a Product Hunt launch, at least two named-community posts, a cold outreach task, and an SEO basics task.';
+    ? "- The final quarter is still ACQUISITION ONLY, but it is short: pick the ONE channel where this idea's buyers already are, and spend those days posting there and talking to people directly. No Product Hunt launch - a launch on day six of a seven-day sprint lands on an empty page."
+    : '- Choose one or two channels the intended buyers already use. Spend the final quarter inviting specific people, measuring responses and refining the offer. Fit outreach volume to their daily time.';
 
   return `${paidPlatform}\n${acquisition}`;
 }
@@ -254,7 +263,10 @@ const resourceSchema = z.preprocess(
   (value) => {
     if (typeof value !== 'string') return value;
     const url = value.match(/https?:\/\/\S+/)?.[0] ?? '';
-    const title = value.replace(url, '').replace(/[\s\-–—:|,]+$/, '').trim();
+    const title = value
+      .replace(url, '')
+      .replace(/[\s\-–—:|,]+$/, '')
+      .trim();
     return { title: title || url || 'Reference', url, description: '' };
   },
   z.object({
@@ -321,7 +333,7 @@ EVERY TASK NEEDS
      - The user must NEVER be blocked waiting for third-party actions (replies, approvals, reviews). Every day must be 100% completable by the builder working today.
      - If outreach was sent on an earlier day, subsequent work must provide a self-sufficient forward step or self-audit fallback rather than halting for responses.
   8. PACE CALIBRATION & SUBSTANTIVE MILESTONES:
-     - Calibrate the depth of work to the user's chosen pace (SLOW: 1-2h, MODERATE: 3-4h, FAST: 5+h).
+     - Fit each task and its proof into TIME AVAILABLE. When no minute limit is given, use the stated pace.
      - Higher paces mean higher leverage and larger functional scope (e.g. shipping a complete working Stripe checkout or deploying a multi-step user flow with AI assistance), NOT more manual typing.
      - estimatedHours must honestly reflect how long an AI-augmented human will take to execute and verify the task.
 - deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
@@ -387,7 +399,7 @@ Rules that matter:
 Return an empty array whenever nothing honest can be asserted.
 
 CONSTRAINTS
-- Respect the budget. If it is ZERO, every recommendation is FREE and no task requires a purchase except the domain.
+- Respect the budget. If it is ZERO, every recommendation is FREE and every task must work without a purchase. Use a free hosted URL. Set toolPaid and toolPaidUrl to null.
 - Acquisition tasks must be specific enough to execute without thinking. "Post on Reddit" is a failure. "Post in r/freelance titled 'I built X to fix Y, here is what it cost me' with a screenshot of the dashboard" is correct.
 - Do not re-do work an earlier title already covers.
 
@@ -457,7 +469,9 @@ function toGenerated(
 
   // Tool consistency check: ensure taskTitle does not advertise a different tool
   // than the one prescribed in toolFree / toolPaid / taskDescription.
-  const endToolMatch = taskTitle.match(/\s+(?:with|using|via)\s+([A-Za-z0-9.]+(?:\s+[A-Za-z0-9.]+)?)\s*$/i);
+  const endToolMatch = taskTitle.match(
+    /\s+(?:with|using|via)\s+([A-Za-z0-9.]+(?:\s+[A-Za-z0-9.]+)?)\s*$/i,
+  );
   if (endToolMatch) {
     const candidateTool = endToolMatch[1].trim();
     const inDesc = taskDescription.toLowerCase().includes(candidateTool.toLowerCase());
@@ -595,11 +609,62 @@ export type PlanOutline = {
  */
 export async function planOutline(input: PlanInput): Promise<PlanOutline | null> {
   const target = normaliseTarget(input.targetDays);
+  if (simulatedPreview(process.env)) {
+    const totalDays = target ?? 7;
+    const reach = phaseCounts(totalDays).FINISH_LINE;
+    const project = input.idea?.name || 'your idea';
+    const early = [
+      input.firstMove && input.firstMove.length <= 110
+        ? input.firstMove
+        : input.firstMove
+          ? 'Test your first assumption'
+          : 'Describe your first user',
+      'Interview one potential user',
+      'Sketch the smallest useful version',
+    ];
+    const build = ['Draft', 'Test', 'Revise', 'Simplify', 'Review'];
+    const parts = [
+      'the core workflow',
+      'a worked example',
+      'the first screen',
+      'the getting-started guide',
+      'the main offer',
+      'the signup process',
+      'the help copy',
+    ];
+    const outreach = [
+      'Invite five potential users',
+      'Collect the first responses',
+      'Share a worked example',
+      'Ask one user for feedback',
+      'Contact a second group',
+      'Test a different invitation',
+      'Follow up with early testers',
+      'Review signup numbers',
+      'Ask for a referral',
+      'Compare outreach channels',
+      'Follow up on objections',
+      'Measure repeat usage',
+    ];
+    const titles = Array.from({ length: totalDays }, (_, i) => {
+      if (i === totalDays - 1) return 'Review feedback and choose your next change';
+      if (i >= totalDays - reach) return outreach[i - totalDays + reach]!;
+      if (i === totalDays - reach - 1) return 'Publish a test version';
+      if (i < early.length) return early[i]!;
+      const pos = i - early.length;
+      return build[pos % build.length] + ' ' + parts[Math.floor(pos / build.length)];
+    });
+    return {
+      titles,
+      totalDays,
+      rationale: 'Sample schedule for ' + project + ' based on your time budget.',
+    };
+  }
 
   const outline = await chatJson(
     {
       model: env.summaryModel,
-      system: outlineSystem(target),
+      system: outlineSystem(target, input.budget),
       user: describeInput(input),
       maxTokens: 2_600,
       temperature: 0.4,
@@ -658,8 +723,7 @@ function contoursOf(titles: string[], from: number, to: number): string {
   const lines = titles
     .slice(start, end)
     .map(
-      (title, i) =>
-        `${start + i + 1}. [${PHASE_LABEL[phaseForIndex(start + i, total)]}] ${title}`,
+      (title, i) => `${start + i + 1}. [${PHASE_LABEL[phaseForIndex(start + i, total)]}] ${title}`,
     );
 
   if (start > 0) lines.unshift(`(days 1-${start} come before this)`);
@@ -689,7 +753,56 @@ export async function expandRange(
   const total = outline.titles.length;
   const end = Math.min(startIndex + count, total);
   const window = outline.titles.slice(startIndex, end);
-  const defaultHours = input.pace === 'FAST' ? 4 : input.pace === 'MODERATE' ? 3 : 1.5;
+  const defaultHours = input.dailyMinutes
+    ? input.dailyMinutes / 60
+    : input.pace === 'FAST'
+      ? 4
+      : input.pace === 'MODERATE'
+        ? 3
+        : 1.5;
+
+  if (simulatedPreview(process.env)) {
+    const prompts: Record<string, string> = {
+      'Describe your first user':
+        'Name one person, their current workaround and one thing they wish was easier.',
+      'Interview one potential user':
+        'Ask about the last time this happened. Capture the workaround and one detail that surprised you.',
+      'Sketch the smallest useful version':
+        'Draw a single path from the problem to the result. Leave one nonessential feature out.',
+      'Draft the core workflow':
+        'Walk through a realistic example from start to finish. Mark any step that requires an explanation.',
+      'Publish a test version':
+        'Make one working example available to a tester. Check that they can use it without your help.',
+      'Invite five potential users':
+        'Draft a short invitation based on a specific need. Ask permission before sending a link.',
+      'Review feedback and choose your next change':
+        'Compare the feedback you received. Pick one change and explain what would show it helped.',
+    };
+    return {
+      degraded: [],
+      tasks: window.map((taskTitle, i) =>
+        toGenerated(
+          taskSchema.parse({
+            taskTitle,
+            taskDescription:
+              startIndex + i === 0 && input.firstMove
+                ? taskTitle === input.firstMove
+                  ? 'Record the smallest test you tried, what happened and what you will change.'
+                  : input.firstMove
+                : (prompts[taskTitle] ??
+                  'Try this with one realistic example. Record the result and one decision for your next step.'),
+            deliverable: 'Write at least 20 words describing the result and your next decision.',
+            proofKind: 'DOCUMENT',
+            checks: [{ type: 'min_words', count: 20 }],
+            estimatedHours: Math.max(0.25, Math.min(0.75, (input.dailyMinutes ?? 45) / 60)),
+          }),
+          startIndex + i,
+          total,
+          sprintStart,
+        ),
+      ),
+    };
+  }
 
   const batch = await chatJson(
     {
@@ -723,7 +836,19 @@ export async function expandRange(
     const index = startIndex + i;
     const raw = batch?.tasks[i];
     if (raw) {
-      tasks.push(toGenerated(raw, index, total, sprintStart));
+      // Budget limits apply even if a model returns a paid recommendation.
+      const task =
+        input.budget === 'ZERO'
+          ? {
+              ...raw,
+              toolPaid: null,
+              toolPaidUrl: null,
+              aiRecommended: raw.toolFree ? ('FREE' as const) : null,
+              aiRecommendationReason:
+                raw.aiRecommended === 'FREE' ? raw.aiRecommendationReason : null,
+            }
+          : raw;
+      tasks.push(toGenerated(task, index, total, sprintStart));
     } else {
       // One bad batch degrades those days, never the whole plan.
       degraded.push(index + 1);
@@ -752,14 +877,40 @@ export const pacePlanBatch = pace;
  */
 export function fallbackPlan(input: PlanInput): GeneratedPlan {
   const skeleton: Array<[string, string, string]> = [
-    ['Write down exactly what you are building', 'Restate your commitment as a one-paragraph spec: what it does, who it is for, and what the first usable version contains.', 'A written spec of at least 150 words.'],
-    ['List every piece it needs', 'Break the spec into a flat list of components. Do not estimate yet, just enumerate.', 'A list of at least 8 components.'],
-    ['Pick your stack and set up the project', 'Choose your tools, create the project, get a blank version running.', 'A screenshot of the running blank project.'],
-    ['Build the smallest working slice', 'Implement the single most important thing this product does, badly. No styling.', 'A screenshot or recording of that one thing working.'],
-    ['Put it somewhere with a public URL', 'Deploy the rough version to a free host.', 'A live public URL.'],
+    [
+      'Write down exactly what you are building',
+      'Restate your commitment as a one-paragraph spec: what it does, who it is for, and what the first usable version contains.',
+      'A written spec of at least 150 words.',
+    ],
+    [
+      'List every piece it needs',
+      'Break the spec into a flat list of components. Do not estimate yet, just enumerate.',
+      'A list of at least 8 components.',
+    ],
+    [
+      'Pick your stack and set up the project',
+      'Choose your tools, create the project, get a blank version running.',
+      'A screenshot of the running blank project.',
+    ],
+    [
+      'Build the smallest working slice',
+      'Implement the single most important thing this product does, badly. No styling.',
+      'A screenshot or recording of that one thing working.',
+    ],
+    [
+      'Put it somewhere with a public URL',
+      'Deploy the rough version to a free host.',
+      'A live public URL.',
+    ],
   ];
 
-  const hours = input.pace === 'FAST' ? 3 : input.pace === 'MODERATE' ? 2 : 1.5;
+  const hours = input.dailyMinutes
+    ? input.dailyMinutes / 60
+    : input.pace === 'FAST'
+      ? 3
+      : input.pace === 'MODERATE'
+        ? 2
+        : 1.5;
 
   return {
     totalDays: MIN_SPRINT_DAYS,

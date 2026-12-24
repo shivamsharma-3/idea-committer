@@ -1,8 +1,9 @@
 import { IntensityLevel, SprintStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
-import { requireUser } from '@/lib/auth';
+import { cooldownUntil, requireUser } from '@/lib/auth';
 import { sprintSetupSchema } from '@/lib/validation';
+import { dueDates } from '@/lib/sprint';
 import { zonedParts, zonedTimeToUtc, formatMinuteLabel } from '@/lib/time';
 import { assignToCohort } from '@/lib/cohort';
 import { sendEmail } from '@/lib/email/client';
@@ -20,6 +21,9 @@ const MIN_LEAD_MS = 30 * 60_000;
 
 export const POST = handler(async (req) => {
   const user = await requireUser();
+  if (cooldownUntil(user)) {
+    return fail(409, 'cooldown', 'Wait until your cooldown ends before starting a new sprint.');
+  }
 
   const limited = await enforceRateLimit(req, 'sprint_setup', 10, 3600);
   if (limited) return limited;
@@ -27,6 +31,8 @@ export const POST = handler(async (req) => {
   const parsed = await parseBody(req, sprintSetupSchema);
   if (!parsed.ok) return parsed.response;
   const data = parsed.data;
+  if (data.intensityLevel === 'ACCOUNTABLE' && data.partnerEmail === user.email.toLowerCase())
+    return fail(400, 'same_email', 'Choose someone else as your partner.');
 
   const running = await prisma.sprint.findFirst({
     where: { userId: user.id, status: { in: [SprintStatus.ACTIVE, SprintStatus.PAUSED] } },
@@ -36,7 +42,7 @@ export const POST = handler(async (req) => {
   }
 
   const draft = await prisma.sprint.findFirst({
-    where: { userId: user.id, status: SprintStatus.SETUP },
+    where: { id: data.sprintId, userId: user.id, status: SprintStatus.SETUP },
     orderBy: { createdAt: 'desc' },
   });
   if (!draft) return fail(404, 'not_found', 'There is no sprint being set up.');
@@ -65,11 +71,10 @@ export const POST = handler(async (req) => {
   );
 
   if (startDate.getTime() - now.getTime() < MIN_LEAD_MS) {
-    const tomorrow = zonedParts(new Date(now.getTime() + 86_400_000), data.timezone);
     startDate = zonedTimeToUtc(
-      tomorrow.year,
-      tomorrow.month,
-      tomorrow.day,
+      todayParts.year,
+      todayParts.month,
+      todayParts.day + 1,
       data.checkinMinute,
       data.timezone,
     );
@@ -85,66 +90,66 @@ export const POST = handler(async (req) => {
    * arrives after the email, and the number they remember is the first one.
    */
   const plannedDays = draft.targetDays ?? MIN_SPRINT_DAYS;
-  const lastDayParts = zonedParts(
-    new Date(startDate.getTime() + (plannedDays - 1) * 86_400_000),
-    data.timezone,
-  );
-  const endDate = zonedTimeToUtc(
-    lastDayParts.year,
-    lastDayParts.month,
-    lastDayParts.day,
-    data.checkinMinute,
-    data.timezone,
-  );
+  // Match the planner for weekdays, custom schedules and daylight saving.
+  const dates = dueDates(startDate, plannedDays, data);
+  if (dates.length !== plannedDays) return fail(400, 'schedule', 'Choose a valid schedule.');
+  startDate = dates[0]!;
+  const endDate = dates[dates.length - 1]!;
 
   // ---- Visibility ---------------------------------------------------------
   const cohortId =
-    data.intensityLevel === IntensityLevel.COHORT
-      ? await assignToCohort(user.id, startDate)
-      : null;
+    data.intensityLevel === IntensityLevel.COHORT ? await assignToCohort(user.id, startDate) : null;
 
   const publicSlug =
     data.intensityLevel === IntensityLevel.PUBLIC
       ? `${slugify(data.displayName ?? 'sprint')}-${randomToken(4).toLowerCase()}`
       : null;
 
-  const sprint = await prisma.sprint.update({
-    where: { id: draft.id },
-    data: {
-      commitment: data.commitment,
-      scheduleType: data.scheduleType,
-      customDays: data.scheduleType === 'CUSTOM' ? data.customDays : [],
-      timezone: data.timezone,
-      checkinMinute: data.checkinMinute,
-      intensityLevel: data.intensityLevel,
-      antiCharityId: charity?.id ?? null,
-      status: SprintStatus.ACTIVE,
-      setupStep: 5,
-      startDate,
-      endDate,
-      cohortId,
-      publicSlug,
-    },
-  });
-
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      timezone: data.timezone,
-      ...(charity ? { antiCharityId: charity.id } : {}),
-      ...(data.displayName ? { displayName: data.displayName } : {}),
-      lastActiveAt: new Date(),
-    },
-  });
-
-  // The library's headline number. Counted at launch rather than at pick, so
-  // "12 tried" means twelve people actually started, not twelve who browsed.
-  if (sprint.ideaLibraryId) {
-    await prisma.ideaLibrary.update({
-      where: { id: sprint.ideaLibraryId },
-      data: { attemptCount: { increment: 1 } },
+  // Claim the draft once before triggering invitations, mail or analytics.
+  const sprint = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.sprint.updateMany({
+      where: { id: draft.id, userId: user.id, status: SprintStatus.SETUP },
+      data: {
+        commitment: data.commitment,
+        scheduleType: data.scheduleType,
+        customDays: data.scheduleType === 'CUSTOM' ? data.customDays : [],
+        timezone: data.timezone,
+        checkinMinute: data.checkinMinute,
+        intensityLevel: data.intensityLevel,
+        antiCharityId: charity?.id ?? null,
+        status: SprintStatus.ACTIVE,
+        setupStep: 5,
+        startDate,
+        endDate,
+        cohortId,
+        publicSlug,
+      },
     });
-  }
+
+    if (claimed.count !== 1) return null;
+    const sprint = await tx.sprint.findUniqueOrThrow({ where: { id: draft.id } });
+    await tx.user.update({
+      where: { id: user.id },
+      data: {
+        timezone: data.timezone,
+        ...(charity ? { antiCharityId: charity.id } : {}),
+        ...(data.displayName ? { displayName: data.displayName } : {}),
+        lastActiveAt: new Date(),
+      },
+    });
+
+    // The library's headline number. Counted at launch rather than at pick, so
+    // "12 tried" means twelve people actually started, not twelve who browsed.
+    if (sprint.ideaLibraryId) {
+      await tx.ideaLibrary.update({
+        where: { id: sprint.ideaLibraryId },
+        data: { attemptCount: { increment: 1 } },
+      });
+    }
+
+    return sprint;
+  });
+  if (!sprint) return fail(409, 'sprint_running', 'This sprint has already started.');
 
   /*
    * The accountability partner, invited before the launch email goes out.
@@ -158,7 +163,6 @@ export const POST = handler(async (req) => {
       sprintId: sprint.id,
       email: data.partnerEmail,
       sprinterName: user.displayName ?? data.displayName ?? 'Someone you know',
-      commitment: sprint.commitment,
       totalDays: plannedDays,
     }).catch(() => null);
   }
@@ -232,15 +236,18 @@ function slugify(value: string): string {
   );
 }
 
-function describeFirstCheckin(
-  start: Date,
-  now: Date,
-  timezone: string,
-  minute: number,
-): string {
+function describeFirstCheckin(start: Date, now: Date, timezone: string, minute: number): string {
   const startDay = zonedParts(start, timezone);
   const today = zonedParts(now, timezone);
   const sameDay =
     startDay.year === today.year && startDay.month === today.month && startDay.day === today.day;
-  return `${sameDay ? 'today' : 'tomorrow'} at ${formatMinuteLabel(minute)}`;
+  const date = sameDay
+    ? 'today'
+    : new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      }).format(start);
+  return `${date} at ${formatMinuteLabel(minute)}`;
 }

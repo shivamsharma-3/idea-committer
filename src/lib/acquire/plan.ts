@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { chatJson } from '../openai';
 import { env } from '../env';
-import { parseEach } from '../llm-parse';
 import type { Check } from '../verify';
 import type { ChannelId, ChannelScore, Intake } from './channels';
 
@@ -89,7 +88,7 @@ For DIRECT OUTBOUND / COLD EMAIL / LINKEDIN (B2B / Local Practices / Companies):
 - Day 1 (Source Initial Targets): Find 10 target practices, companies, or clinics using Google Maps, industry directories, or registries.
   Deliverable: "10 URLs of target businesses or practices" (proofType: TEXT, checks: [min_urls: 10]).
 - Day 2 (Expand & Identify Decision-Makers): Find 10 more targets and identify the named decision-maker (owner, office manager, billing lead) for all 20.
-  Deliverable: "List of 20 named decision-makers and contact details" (proofType: TEXT, checks: [min_words: 100]).
+  Deliverable: "An anonymized list of 20 buyer roles and types of contact channel" (proofType: TEXT, checks: [min_words: 100]).
 - Day 3 (Contact First 10): Send personalized, question-first outreach to the first 10 decision-makers asking about their current workflow.
   Deliverable: "Screenshots of 10 personalized outreach messages sent" (proofType: SCREENSHOT, checks: []).
 - Day 4 (Contact Next 10): Send personalized outreach to the remaining 10 decision-makers.
@@ -198,7 +197,9 @@ export async function campaignPlan(
   primary: ChannelScore | null,
   backup: ChannelScore | null,
   queries: string[],
+  pace: 'short' | 'full' = 'full',
 ): Promise<{ days: CampaignDay[]; degraded: number[] }> {
+  if (pace === 'short') return { days: shortWeek(primary, intake), degraded: [] };
   const raw = await chatJson(
     {
       model: env.summaryModel,
@@ -215,11 +216,12 @@ export async function campaignPlan(
     },
   );
 
-  const parsed = raw
-    ? parseEach(taskSchema, raw.tasks.slice(0, CAMPAIGN_DAYS), (reason, index) =>
-        console.error(`[acquire/plan] dropped day ${index + 1}: ${reason}`),
-      )
-    : [];
+  // A malformed day must not shift the rest of the week into earlier slots.
+  const parsed =
+    raw?.tasks.slice(0, CAMPAIGN_DAYS).map((item) => {
+      const checked = taskSchema.safeParse(item);
+      return checked.success ? checked.data : null;
+    }) ?? [];
 
   const fallback = fallbackDays(primary, intake);
   const days: CampaignDay[] = [];
@@ -263,14 +265,16 @@ function toDay(
    */
   const title = task.title.trim().replace(/^day\s*\d+\s*[-–—:.]\s*/i, '');
 
-  let deliverable = task.deliverable.trim();
+  let deliverable =
+    task.proofType === 'SCREENSHOT'
+      ? 'A private note on what you did and learned. Leave out names and contact details.'
+      : task.deliverable.trim();
   // Ensure day 6 does not strand users on third-party call bookings
   if (
     /booked\s+(?:discovery\s+)?calls?/i.test(deliverable) &&
     !/notes|objections|or|invites?|sent/i.test(deliverable)
   ) {
-    deliverable =
-      'Screenshots of sent call invites or written notes on call booking outcomes and objections';
+    deliverable = 'Notes on invitations sent, responses or unanswered messages';
   }
 
   return {
@@ -290,12 +294,110 @@ function toDay(
   };
 }
 
-const FILLER_CHANNEL = /^(primary|backup|secondary|primary channel|backup channel|n\/a|none|mixed|various)$/i;
+const FILLER_CHANNEL =
+  /^(primary|backup|secondary|primary channel|backup channel|n\/a|none|mixed|various)$/i;
 
-function resolveChannel(value: string | null | undefined, primary: ChannelScore | null): string | null {
+function resolveChannel(
+  value: string | null | undefined,
+  primary: ChannelScore | null,
+): string | null {
   const trimmed = value?.trim();
   if (!trimmed || FILLER_CHANNEL.test(trimmed)) return primary?.label ?? null;
   return trimmed;
+}
+
+// Small sessions have their own deliverables. Compressing a two-hour task
+// into a smaller estimate would leave the work and its proof unchanged.
+export function shortWeek(primary: ChannelScore | null, intake: Intake): CampaignDay[] {
+  const excerpt = (text: string, limit: number) =>
+    text.length <= limit ? text : text.slice(0, limit - 1).replace(/\s+\S*$/, '') + '…';
+  const audience = excerpt(intake.idealUsers.trim() || intake.audience.trim(), 100);
+  const problem = excerpt(intake.problem.trim().replace(/[.!?]+$/, ''), 140);
+  const beforeLaunch = intake.stage === 'NOT_LAUNCHED';
+  const direct = primary?.channel === 'cold_email' || primary?.channel === 'linkedin';
+  const channel = primary?.label ?? 'your chosen channel';
+  const session = (
+    dayNumber: number,
+    title: string,
+    description: string,
+    deliverable: string,
+    whyThisTask: string,
+    checks: Check[] = [],
+  ): CampaignDay => ({
+    dayNumber,
+    week: 1,
+    title,
+    description,
+    deliverable,
+    whyThisTask,
+    channel,
+    proofType: checks.length ? 'TEXT' : 'SCREENSHOT',
+    checks,
+    estimatedHours: 0.5,
+    unverifiable: !checks.length,
+  });
+  return [
+    session(
+      1,
+      'Find five potential users',
+      direct
+        ? `Search public business directories for “${audience}”. Save five relevant profiles or websites.`
+        : `Use the searches on your People page to find “${audience}” on ${channel}. Save five relevant discussions or profiles.`,
+      'Five distinct public links',
+      'Start with people who have a reason to care about the problem.',
+      [{ type: 'min_urls', count: 5 }],
+    ),
+    session(
+      2,
+      'Write one question for each person',
+      `For each example, write a question about this problem in their words. Your starting point is “${problem}”. Ask about the last time it happened.`,
+      'Five questions without personal details',
+      'Specific questions make it easier to tell whether your idea would help.',
+    ),
+    session(
+      3,
+      'Start a conversation',
+      direct
+        ? 'Choose two people. Use an appropriate business contact channel to ask your question once. Keep drafts unsent where contact is unwelcome.'
+        : 'Answer two questions where community rules allow it. Share something useful and ask how the person solves the problem today. Save a draft if replies are closed.',
+      'A note on what you sent or drafted',
+      'A small first round gives you a chance to improve the next one.',
+    ),
+    session(
+      4,
+      'Review what you heard',
+      'Summarize one response and the workaround it describes. If nobody replied, find a public example and rewrite one question.',
+      'The workaround and one better question',
+      'Real examples show how people solve this today.',
+      [{ type: 'min_words', count: 15 }],
+    ),
+    session(
+      5,
+      beforeLaunch ? 'Check your idea against one example' : 'Offer a small test',
+      beforeLaunch
+        ? 'Choose a real example from day one. Sketch how your idea would help with that exact situation. Name one assumption you still need to check.'
+        : 'If someone asked for help, invite them to try one part of your product. Otherwise draft the invitation and keep it unsent.',
+      beforeLaunch ? 'One example and the assumption to test' : 'One invitation, sent or drafted',
+      beforeLaunch
+        ? 'A concrete example gives you a way to test the idea before building.'
+        : 'A specific trial takes less time to evaluate than a full product tour.',
+    ),
+    session(
+      6,
+      'Try the revised question',
+      'Use the remaining three examples. Personalize each question and share it only where welcome. Skip anyone who declined.',
+      'A note on the questions you tried or saved',
+      'Comparing the two rounds helps you choose which question to keep.',
+    ),
+    session(
+      7,
+      'Choose one change for next week',
+      'Record how many people you found, contacted and heard back from. Include zeroes. Pick one change to test where people dropped off.',
+      'Your counts and one change to test',
+      'A specific next test is useful even when nobody replied.',
+      [{ type: 'min_words', count: 15 }],
+    ),
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -348,8 +450,8 @@ export function fallbackDays(
     return [
       day(
         1,
-        'Find 20 target practices or businesses',
-        `Search directories, Maps, or ${channel} to identify 20 specific practices or businesses matching ${who}. Collect their website URLs or profiles. Do not send messages today.`,
+        'Find 20 potential customers',
+        `Search directories, Maps, or ${channel} to identify 20 people or organizations matching ${who}. Collect their website URLs or profiles. Do not send messages today.`,
         '20 target website URLs or directory entries',
         `Targeted outbound starts with specific, verifiable businesses rather than a general category.`,
         'TEXT',
@@ -359,8 +461,8 @@ export function fallbackDays(
       day(
         2,
         'Identify decision-makers at each target',
-        `Identify the specific decision-maker (owner, office manager, or billing lead) for each of yesterday's 20 targets. Note their name, title, and direct contact method.`,
-        'List of 20 named decision-makers, titles, and contact details',
+        `Identify the specific decision-maker (owner, team lead or manager) for each of yesterday's 20 targets. Keep names and contact details private. Record just the role and type of contact channel.`,
+        '20 roles and channel types, with no names or contact details',
         'Outreach to a named role beats generic inbox emails that get deleted by front-desk staff.',
         'TEXT',
         [{ type: 'min_words', count: 100 }],
@@ -369,7 +471,7 @@ export function fallbackDays(
       day(
         3,
         'Contact the first 10 decision-makers',
-        `Send a personalized 1-on-1 message via ${channel} to the first 10 contacts. Reference their specific practice and ask an open question about how they currently handle the problem.`,
+        `Send a personalized 1-on-1 message via ${channel} to the first 10 contacts. Mention a detail about their work and ask an open question about how they currently handle the problem.`,
         'Screenshots of 10 personalized outreach messages sent',
         'Personalized 1-on-1 outreach asking about their workflow earns real conversations.',
         'SCREENSHOT',
@@ -389,8 +491,8 @@ export function fallbackDays(
       day(
         5,
         'Converse and learn workflow challenges',
-        'Talk to anyone who responded. Ask what tools or workarounds they currently use, why they fail, and what objections they have. Record their exact words.',
-        'Detailed notes on your conversations and stated objections',
+        'Talk to anyone who responded. Ask what tools or workarounds they currently use, why they fail, and what objections they have. Record the main themes. If there are no replies, review your opening lines and write two possible revisions.',
+        'Conversation notes or a review of unanswered messages',
         'Listening before offering demos gives you the exact language your buyers use.',
         'TEXT',
         [{ type: 'min_words', count: 150 }],
@@ -409,7 +511,7 @@ export function fallbackDays(
       day(
         7,
         'Audit your outreach conversion funnel',
-        'Review your funnel metrics (20 practices found → 20 contacts identified → 10 reached → 5 talked → 2-3 demos booked). Identify where drop-offs occurred and write the single change for next week.',
+        'Review the people you found, messages you sent, replies, conversations and demos. Identify where drop-offs occurred and write the single change for next week.',
         'Your funnel breakdown and the single change you will test next',
         'Measuring where the outreach funnel leaked tells you whether to change the target list, the message, or the pitch.',
         'TEXT',
@@ -423,11 +525,16 @@ export function fallbackDays(
     day(
       1,
       'Find 20 people talking about this problem',
-      `Search ${channel} using the strings you were given. Collect links to 20 people or threads where somebody actively describes this problem or complains about current workarounds. Do not pitch anybody today.`,
+      `Search ${channel} using the search phrases on your People page. Collect links to 20 people or threads where somebody actively describes this problem or complains about current workarounds. Do not pitch anybody today.`,
       '20 URLs, one per line',
       `You cannot talk to ${who} as an abstract category. Today turns the category into 20 specific people or discussions you can point at.`,
       'TEXT',
-      host ? [{ type: 'min_urls', count: 20 }, { type: 'urls_on_host', value: host, count: 12 }] : [{ type: 'min_urls', count: 20 }],
+      host
+        ? [
+            { type: 'min_urls', count: 20 },
+            { type: 'urls_on_host', value: host, count: 12 },
+          ]
+        : [{ type: 'min_urls', count: 20 }],
       2,
     ),
     day(
@@ -435,16 +542,21 @@ export function fallbackDays(
       'Leave 10 genuinely useful public replies',
       `Go to 10 of yesterday's threads on ${channel}. Leave an honest, peer-level comment that actually solves their question or shares an insight. Do NOT drop links or pitch your product.`,
       '10 public comment URLs',
-      'Being genuinely useful in public is the only outreach that earns credibility and cannot get you banned as a spammer.',
+      'Follow community rules. A helpful reply can start a conversation without a sales pitch.',
       'TEXT',
-      host ? [{ type: 'min_urls', count: 10 }, { type: 'urls_on_host', value: host, count: 6 }] : [{ type: 'min_urls', count: 10 }],
+      host
+        ? [
+            { type: 'min_urls', count: 10 },
+            { type: 'urls_on_host', value: host, count: 6 },
+          ]
+        : [{ type: 'min_urls', count: 10 }],
       2,
     ),
     day(
       3,
       'Start 5 direct conversations',
       'Reach out directly to 5 people who posted or engaged on those threads. Reference what they specifically said and ask an open question about how they currently handle the problem.',
-      'Screenshots of 5 sent conversation starters',
+      'Private notes on five conversation starters',
       'Starting 5 genuine 1-on-1 conversations about their workflow beats sending 50 blast messages that get ignored.',
       'SCREENSHOT',
       [],
@@ -453,8 +565,8 @@ export function fallbackDays(
     day(
       4,
       'Talk to respondents and learn what they struggle with',
-      'Have conversations with anyone who replied. Ask what tools they tried, why they stopped, and what their current workaround costs them. Write down their exact words and objections.',
-      'Detailed notes on your conversations and their stated objections',
+      'Have conversations with anyone who replied. Ask what tools they tried, why they stopped, and what their current workaround costs them. Summarize what you heard. If nobody replied, review your questions and write two possible revisions.',
+      'Conversation notes or a review of unanswered messages',
       'Listening before pitching prevents you from building features nobody asked for and gives you the exact vocabulary your buyers use.',
       'TEXT',
       [{ type: 'min_words', count: 150 }],
@@ -463,9 +575,9 @@ export function fallbackDays(
     day(
       5,
       'Invite 3 relevant people to try it',
-      'Pick 3 people who expressed clear interest or frustration in their conversations. Send them a personal invitation to test or preview what you built, framed around their specific problem.',
-      'Screenshots of 3 personal invitations sent',
-      'You are not blasting an audience; you are offering a solution to 3 individuals whose exact problem you spent the week understanding.',
+      'Pick 3 people who expressed clear interest or frustration in their conversations. Invite them to try your product. If nobody has shown interest, draft three invitations and keep them unsent.',
+      'Three personal invitations sent or drafted',
+      'A relevant invitation connects the product to something the person has already described.',
       'SCREENSHOT',
       [],
       1,
@@ -473,9 +585,9 @@ export function fallbackDays(
     day(
       6,
       'Follow up with everyone who showed interest',
-      'Send a short, friendly follow-up to anyone who replied earlier in the week or who received an invitation and went quiet. Keep it under 3 sentences.',
-      'Screenshots of follow-up messages sent',
-      'Most replies come from the second touchpoint. One polite follow-up is professional; three is where you become spam.',
+      'Review the thread first. If a follow-up is welcome, send one short note. Otherwise record why you chose to stop.',
+      'A record of follow-ups or decisions to stop',
+      'Respect a decline and avoid repeated reminders.',
       'SCREENSHOT',
       [],
       1,
@@ -516,4 +628,3 @@ const CHANNEL_HOST: Record<ChannelId, string | null> = {
 function hostFor(channel: ChannelId | undefined): string | null {
   return channel ? CHANNEL_HOST[channel] : null;
 }
-

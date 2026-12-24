@@ -300,6 +300,13 @@ model User {
   /// Bumped to invalidate every session cookie already issued.
   sessionEpoch    Int       @default(1)
   marketingOptOut Boolean   @default(false)
+  dailyOptOut     Boolean   @default(false)
+  /// Legacy accounts inherit their previous opt-out until they choose.
+  recoveryOptOut  Boolean?
+  /// Null follows task opening time. Changing delivery never moves a deadline.
+  reminderMinute  Int?
+  remindersMutedUntil DateTime?
+  notificationsReadAt DateTime?
   bannedAt        DateTime?
   createdAt       DateTime  @default(now())
   lastActiveAt    DateTime  @default(now())
@@ -309,6 +316,7 @@ model User {
   campaigns         Campaign[]
   magicLinks        MagicLinkToken[]
   preferences       UserIdeaPreference[]
+  ownedScores       L1Score[]
   proofs            ProofSubmission[]
   skipRequests      SkipRequest[]
   stuckDays         StuckDay[]
@@ -417,6 +425,10 @@ model UserIdeaPreference {
 // ---------------------------------------------------------------------------
 
 model L1Score {
+  /// Set for signed-in scoring or claimed specifically through a verified sign-in.
+  userId        String?
+  user          User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
   id            String  @id @default(uuid())
   sessionId     String
   ideaText      String

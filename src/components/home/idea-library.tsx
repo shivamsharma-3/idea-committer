@@ -1,14 +1,14 @@
 'use client';
 
+import { Tilt } from '@/components/ui/tilt';
+
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { IdeaCard, type IdeaCardData } from './idea-card';
+
 import { Button } from '@/components/ui/button';
-import { getSessionId } from '@/lib/session-id';
-import { Reveal } from '@/components/ui/reveal';
-import { Tilt } from '@/components/ui/tilt';
-import { TTFD_LABEL } from '@/lib/ideas';
+import { TTFD_LABEL } from '@/lib/idea-display';
 import type { TimeToFirstDollar } from '@prisma/client';
 
 /**
@@ -82,13 +82,13 @@ function Select({
   options: Option[];
 }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex min-w-0 flex-col gap-1">
       <span className="sr-only">{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        className="h-10 rounded-lg border border-input bg-card px-3 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-foreground transition-colors hover:border-primary/40"
+        className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base sm:text-sm text-foreground transition-colors hover:border-primary/40"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -119,6 +119,57 @@ export function IdeaLibrary({
   const [speed, setSpeed] = React.useState('');
   const [sort, setSort] = React.useState('popular');
   const [query, setQuery] = React.useState('');
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const [retry, setRetry] = React.useState(0);
+  const [more, setMore] = React.useState(false);
+  const [moreFailed, setMoreFailed] = React.useState(false);
+  const pending = React.useRef<AbortController | null>(null);
+  const selectedParams = React.useMemo(() => {
+    const params = new URLSearchParams({ sort });
+    if (category) params.set('category', category);
+    if (difficulty) params.set('difficulty', difficulty);
+    if (cost) params.set('cost', cost);
+    if (speed) params.set('ttfd', speed);
+    if (query.trim()) params.set('q', query.trim());
+    return params.toString();
+  }, [category, difficulty, cost, speed, query, sort]);
+  async function loadMore() {
+    if (loading || more || failed) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setMore(true);
+    setMoreFailed(false);
+    try {
+      const response = await fetch('/api/ideas?' + selectedParams + '&offset=' + ideas.length, {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error();
+      const body = await response.json();
+      if (controller.signal.aborted) return;
+      const known = new Set(ideas.map((row) => row.id));
+      const next = body.ideas.filter((row: IdeaCardData) => !known.has(row.id));
+      if (!next.length && body.total > ideas.length) throw new Error();
+      setIdeas([...ideas, ...next]);
+      setTotal(body.total);
+      requestAnimationFrame(() => document.getElementById('library-row-' + ideas.length)?.focus());
+    } catch {
+      if (!controller.signal.aborted) setMoreFailed(true);
+    } finally {
+      if (!controller.signal.aborted) setMore(false);
+    }
+  }
+  React.useEffect(() => () => pending.current?.abort(), []);
+  const applied = [category, difficulty, cost, speed, sort !== 'popular'].filter(Boolean).length;
+
+  function reset() {
+    setCategory('');
+    setDifficulty('');
+    setCost('');
+    setSpeed('');
+    setQuery('');
+    setSort('popular');
+  }
 
   // Skips the fetch on first render so the server-rendered page is not
   // immediately replaced by an identical client fetch.
@@ -130,28 +181,24 @@ export function IdeaLibrary({
       return;
     }
 
+    pending.current?.abort();
+    setMore(false);
+    setMoreFailed(false);
     const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
     const timer = setTimeout(async () => {
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (category) params.set('category', category);
-      if (difficulty) params.set('difficulty', difficulty);
-      if (cost) params.set('cost', cost);
-      if (speed) params.set('ttfd', speed);
-      if (query.trim()) params.set('q', query.trim());
-      params.set('sort', sort);
-
       try {
-        const response = await fetch(`/api/ideas?${params}`, { signal: controller.signal });
-        if (response.ok) {
-          const body = await response.json();
-          setIdeas(body.ideas);
-          setTotal(body.total);
-        }
+        const response = await fetch(`/api/ideas?${selectedParams}`, { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const body = await response.json();
+        if (controller.signal.aborted) return;
+        setIdeas(body.ideas);
+        setTotal(body.total);
       } catch {
-        // Aborted or offline. Keep whatever is on screen.
+        if (!controller.signal.aborted) setFailed(true);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 250);
 
@@ -159,21 +206,18 @@ export function IdeaLibrary({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [category, difficulty, cost, speed, sort, query]);
+  }, [selectedParams, retry]);
 
   async function choose(idea: IdeaCardData) {
     if (!idea.id) return;
     setChoosing(idea.id);
-    // Scoring for a library idea needs two more answers, so it happens on the
-    // score page rather than here.
-    const sessionId = getSessionId();
-    router.push(`/score/${idea.id}?s=${encodeURIComponent(sessionId)}`);
+    router.push(`/begin?idea=${encodeURIComponent(idea.id)}`);
   }
 
   return (
     <div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative flex-1 sm:min-w-[14rem]">
+      <div className="flex flex-wrap gap-2 sm:gap-3">
+        <div className="relative min-w-[8rem] flex-1 lg:min-w-[14rem]">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
@@ -181,47 +225,105 @@ export function IdeaLibrary({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search ideas"
             aria-label="Search ideas"
-            className="h-10 w-full rounded-lg border border-input bg-card pl-9 pr-3 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-shadow focus:shadow-glow"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-card pl-9 pr-3 text-base sm:text-sm transition-shadow focus:shadow-glow"
           />
         </div>
-        <Select label="Category" value={category} onChange={setCategory} options={CATEGORIES} />
-        <Select label="Difficulty" value={difficulty} onChange={setDifficulty} options={DIFFICULTIES} />
-        <Select label="Cost" value={cost} onChange={setCost} options={COSTS} />
-        <Select label="First revenue" value={speed} onChange={setSpeed} options={SPEEDS} />
-        <Select label="Sort by" value={sort} onChange={setSort} options={SORTS} />
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="idea-filters"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium md:hidden"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal aria-hidden className="size-4" />
+          Filters{applied > 0 && ' (' + applied + ')'}
+        </button>
+        <div
+          id="idea-filters"
+          className={
+            (filtersOpen ? 'grid' : 'hidden') +
+            ' w-full gap-3 sm:grid-cols-2 md:grid md:grid-cols-3 lg:grid-cols-5'
+          }
+        >
+          <Select label="Category" value={category} onChange={setCategory} options={CATEGORIES} />
+          <Select
+            label="Difficulty"
+            value={difficulty}
+            onChange={setDifficulty}
+            options={DIFFICULTIES}
+          />
+          <Select label="Cost" value={cost} onChange={setCost} options={COSTS} />
+          <Select label="First revenue" value={speed} onChange={setSpeed} options={SPEEDS} />
+          <Select label="Sort by" value={sort} onChange={setSort} options={SORTS} />
+        </div>
       </div>
 
-      <p className="eyebrow mt-4" aria-live="polite">
-        {loading ? 'Filtering' : `${total} ${total === 1 ? 'idea' : 'ideas'}`}
-      </p>
-
-      {ideas.length === 0 && !loading ? (
-        <div className="mt-8 rounded-xl border border-dashed p-12 text-center"><div className="dotfield mx-auto mb-5 h-16 w-16 rounded-lg opacity-50" />
-          <p className="text-[0.9375rem]">Nothing matches those filters.</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-4"
-            onClick={() => {
-              setCategory('');
-              setDifficulty('');
-              setCost('');
-              setSpeed('');
-              setQuery('');
-            }}
+      <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2">
+        <p className="eyebrow" role="status">
+          {loading
+            ? 'Filtering'
+            : failed
+              ? 'Previous results'
+              : total > ideas.length
+                ? `Showing ${ideas.length} of ${total} ideas`
+                : `${total} ${total === 1 ? 'idea' : 'ideas'}`}
+        </p>
+        {(query || applied > 0) && (
+          <button
+            type="button"
+            className="text-sm font-medium text-primary underline underline-offset-4"
+            onClick={reset}
           >
             Clear filters
-          </Button>
+          </button>
+        )}
+      </div>
+      <p className="mb-4 text-[.8125rem] leading-5 text-muted-foreground">
+        Research is automated. Review the sources in each guide. Costs and timing are estimates.
+      </p>
+      {failed && (
+        <p role="alert" className="my-3 text-sm text-destructive">
+          Couldn’t refresh the library.{' '}
+          <button className="underline" onClick={() => setRetry((value) => value + 1)}>
+            Try again
+          </button>
+        </p>
+      )}
+
+      {ideas.length === 0 && !loading && !failed ? (
+        <div className="mt-3 rounded-xl border border-dashed p-6 sm:p-12 text-center">
+          <div className="dotfield mx-auto mb-5 h-16 w-16 rounded-lg opacity-50" />
+          <p className="text-[0.9375rem]">Nothing matches those filters.</p>
         </div>
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ideas.map((idea, index) => (
-            <Reveal key={idea.id ?? idea.name} delay={Math.min(index, 8) * 45}>
-              <Tilt className="h-full">
+            <div
+              key={idea.id ?? idea.name}
+              id={'library-row-' + index}
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-20 rounded-2xl"
+            >
+              <Tilt className="h-full" max={4}>
                 <IdeaCard idea={idea} onChoose={choose} choosing={choosing === idea.id} />
               </Tilt>
-            </Reveal>
+            </div>
           ))}
+        </div>
+      )}
+      {ideas.length < total && !failed && (
+        <div className="mt-8 text-center">
+          {moreFailed && (
+            <p role="alert" className="mb-3 text-sm text-destructive">
+              Couldn’t load more ideas. Try again.
+            </p>
+          )}
+          <Button variant="outline" disabled={loading || more} onClick={loadMore}>
+            {more ? 'Loading ideas…' : `Show ${Math.min(24, total - ideas.length)} more ideas`}
+          </Button>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {ideas.length} of {total} ideas
+          </p>
         </div>
       )}
     </div>

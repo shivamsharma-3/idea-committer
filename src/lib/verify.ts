@@ -1,4 +1,5 @@
 import { lookup } from 'node:dns/promises';
+import { privateStage } from './staging-policy.mjs';
 import { isIP } from 'node:net';
 
 /**
@@ -317,6 +318,7 @@ async function fetchGoogleWorkspaceDoc(rawUrl: string): Promise<Fetched | null> 
  * attack the address check exists to stop.
  */
 export async function fetchForCheck(rawUrl: string): Promise<Fetched | null> {
+  if (privateStage(process.env)) return null;
   const googleWorkspace = await fetchGoogleWorkspaceDoc(rawUrl);
   if (googleWorkspace) return googleWorkspace;
 
@@ -1258,6 +1260,9 @@ export async function verifyProof(
   checks: Check[],
   submission: VerificationSubmission,
 ): Promise<Verification> {
+  if (privateStage(process.env) && checks.some(c => needsNetwork(c.type))) {
+    return { verdict: 'undecided', results: [], summary: 'External link checks are disabled in private staging.' };
+  }
   if (checks.length === 0) {
     return { verdict: 'undecided', results: [], summary: 'Nothing here could be checked automatically.' };
   }

@@ -1,23 +1,10 @@
 'use client';
 
-import * as React from 'react';
+import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Copy,
-  Check,
-  Target,
-  Compass,
-  Building,
-  Search,
-  MapPin,
-  ExternalLink,
-  MessageSquare,
-  Mail,
-  Linkedin,
-} from 'lucide-react';
+import { ArrowRight, Building, MapPin, Linkedin } from 'lucide-react';
 import type { ChannelScore } from '@/lib/acquire/channels';
-import type { Positioning, PositioningFormat } from '@/lib/acquire/diagnose';
+import type { Positioning } from '@/lib/acquire/diagnose';
 import { cn } from '@/lib/utils';
 
 export type AcquireResult = {
@@ -30,65 +17,6 @@ export type AcquireResult = {
   positioning: Positioning | null;
 };
 
-const FORMAT_LABEL: Record<PositioningFormat, { label: string; icon?: React.ComponentType<{ className?: string }> }> = {
-  oneLiner: { label: 'One line' },
-  headline: { label: 'Landing page headline' },
-  explanation: { label: 'Short explanation' },
-  dm: { label: 'Direct message', icon: MessageSquare },
-  email: { label: 'Cold email', icon: Mail },
-  redditReply: { label: 'Reddit reply' },
-  linkedinPost: { label: 'LinkedIn post', icon: Linkedin },
-};
-
-function CopyableBlock({
-  label,
-  content,
-  large = false,
-  icon: Icon,
-}: {
-  label: string;
-  content: string;
-  large?: boolean;
-  icon?: React.ComponentType<{ className?: string }>;
-}) {
-  const [copied, setCopied] = React.useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
-  };
-
-  return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5 transition-colors hover:border-border/80">
-      <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          {Icon && <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
-          <span className="font-mono text-[0.625rem] sm:text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold truncate">
-            {label}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted border border-border/60 px-2 py-0.5 rounded transition-colors shrink-0"
-        >
-          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-          <span>{copied ? 'Copied' : 'Copy'}</span>
-        </button>
-      </div>
-      <p
-        className={cn(
-          'mt-3 whitespace-pre-line leading-relaxed text-foreground',
-          large ? 'text-[1rem] sm:text-[1.0625rem] font-medium' : 'text-[0.875rem]'
-        )}
-      >
-        {content}
-      </p>
-    </div>
-  );
-}
-
 export function Readout({
   result,
   answers,
@@ -96,71 +24,49 @@ export function Readout({
   result: AcquireResult;
   answers: { audience: string };
 }) {
-  const { diagnosis, primary, backup, channels, queries, positioning } = result;
-
-  const isDirectOutbound =
-    primary?.channel === 'cold_email' ||
-    primary?.channel === 'linkedin' ||
-    primary?.label.toLowerCase().includes('outbound');
-
+  const { diagnosis, primary, backup, channels, queries } = result;
+  const isDirectOutbound = primary?.channel === 'cold_email' || primary?.channel === 'linkedin';
   return (
-    <div className="space-y-10">
-      {/* ── 1. The Situation & Bottleneck ─────────────────────────────────── */}
+    <div className="space-y-8 [overflow-wrap:anywhere]">
       <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-primary uppercase tracking-wider">
-            <Target className="h-3 w-3" /> Weekly Objective
-          </span>
-        </div>
-
-        <h1 className="display text-[clamp(1.5rem,3.6vw,2.25rem)] leading-tight font-bold text-foreground">
+        <p className="eyebrow">This week</p>
+        <h1 className="display max-w-[23ch] text-4xl leading-tight sm:text-5xl">
           {diagnosis.firstGoal}
         </h1>
-
-        <div className="rounded-xl border border-border bg-card p-4 sm:p-6 space-y-4 shadow-sm">
-          <div className="rounded-lg bg-primary/[0.04] border-l-2 border-primary p-4">
-            <p className="font-mono text-[0.625rem] uppercase tracking-wider text-primary font-bold">
-              The Exact Bottleneck
-            </p>
-            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-foreground">
-              {diagnosis.diagnosis}
-            </p>
-          </div>
-
-          <div className="rounded-lg bg-amber-500/[0.06] border-l-2 border-amber-500 p-4">
-            <p className="font-mono text-[0.625rem] uppercase tracking-wider text-amber-500 dark:text-amber-400 font-bold">
-              The Assumption Most Likely to Be Wrong
-            </p>
-            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-foreground">
-              {diagnosis.biggestRisk}
-            </p>
-          </div>
+        <p className="max-w-[58ch] leading-relaxed text-muted-foreground">{diagnosis.diagnosis}</p>
+        <div className="flex flex-wrap items-center gap-5 pt-2">
+          <Button asChild size="lg">
+            <Link href="/get-users/plan">
+              Plan my week <ArrowRight />
+            </Link>
+          </Button>
+          <Link href="/get-users/funnel" className="link py-2 text-sm">
+            Check my funnel
+          </Link>
         </div>
-
-        {diagnosis.source === 'rules' && (
-          <p className="text-[0.75rem] text-muted-foreground italic">
-            Computed from verified heuristic rules for this stage and audience.
+        <details className="text-sm">
+          <summary className="cursor-pointer py-2 font-medium">What to watch for</summary>
+          <p className="max-w-[58ch] leading-relaxed text-muted-foreground">
+            {diagnosis.biggestRisk}
           </p>
-        )}
+          {diagnosis.source === 'rules' && (
+            <p className="mt-2 text-muted-foreground">Based on your stage and audience.</p>
+          )}
+        </details>
       </section>
-
-      {/* ── 2. Channels ───────────────────────────────────────────────────── */}
-      <section className="space-y-4 border-t border-border pt-8">
+      <section className="space-y-4 border-t pt-7">
         <div>
-          <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-            Channel Focus
-          </span>
-          <h2 className="display-lower mt-1 text-[1.375rem]">Two channels. Not ten.</h2>
-          <p className="mt-1.5 max-w-[64ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-            Scored for <span className="font-medium text-foreground">{answers.audience}</span> based on
-            reach without prior audience, decision-maker findability, and speed to real conversations.
-          </p>
+          <h2 className="display text-2xl">Where to find people</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{answers.audience}</p>
         </div>
-
         <div className="grid gap-4 sm:grid-cols-2">
           {[
-            { role: 'Primary', channel: primary, note: 'The week is built around this channel' },
-            { role: 'Backup', channel: backup, note: 'Use if the primary channel has no active threads' },
+            { role: 'Primary', channel: primary, note: 'Start here' },
+            {
+              role: 'Backup',
+              channel: backup,
+              note: 'Try this if you get no response',
+            },
           ].map(({ role, channel, note }) =>
             channel ? (
               <div key={role} className="rounded-xl border border-border bg-card p-5 space-y-3">
@@ -169,8 +75,8 @@ export function Readout({
                     className={cn(
                       'inline-flex items-center rounded-md px-2 py-0.5 font-mono text-[0.625rem] font-semibold uppercase tracking-wider border',
                       role === 'Primary'
-                        ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                        : 'bg-muted text-muted-foreground border-border'
+                        ? 'bg-primary/10 text-primary border-primary/20'
+                        : 'bg-muted text-muted-foreground border-border',
                     )}
                   >
                     {role} Channel
@@ -179,12 +85,14 @@ export function Readout({
                     {note}
                   </span>
                 </div>
-                <p className="display-lower text-[1.25rem] font-semibold text-foreground">{channel.label}</p>
+                <p className="display-lower text-[1.25rem] font-semibold text-foreground">
+                  {channel.label}
+                </p>
                 <p className="text-[0.875rem] leading-relaxed text-muted-foreground">
                   {channel.why}
                 </p>
               </div>
-            ) : null
+            ) : null,
           )}
         </div>
 
@@ -229,7 +137,8 @@ export function Readout({
                   <MapPin className="h-3.5 w-3.5" /> Google Maps &amp; Local
                 </div>
                 <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
-                  Search local areas for target practices. Note their official website and team pages.
+                  Look for organizations that fit your audience. Check their websites and team
+                  pages.
                 </p>
               </div>
 
@@ -238,7 +147,7 @@ export function Readout({
                   <Building className="h-3.5 w-3.5" /> Industry Registries
                 </div>
                 <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
-                  Check association member directories and state licensing boards to find verified independent practices.
+                  Try professional directories or public member lists for the industry you serve.
                 </p>
               </div>
 
@@ -247,7 +156,8 @@ export function Readout({
                   <Linkedin className="h-3.5 w-3.5" /> LinkedIn People Search
                 </div>
                 <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">
-                  Search by titles: Owner, Billing Manager, or Office Lead at independent practices in your target geography.
+                  Search for the role responsible for this work, then narrow by industry and
+                  location.
                 </p>
               </div>
             </div>
@@ -255,13 +165,13 @@ export function Readout({
             {queries.length > 0 && (
               <div className="mt-4 rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5">
                 <p className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-                  Pain Research Queries (Use on Google / Reddit to read real complaints)
+                  Search phrases
                 </p>
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {queries.map((query) => (
                     <li
                       key={query}
-                      className="rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-[0.75rem] text-muted-foreground truncate"
+                      className="rounded-md border border-border/60 bg-background px-3 py-1.5 font-mono text-[0.75rem] text-muted-foreground break-words"
                     >
                       {query}
                     </li>
@@ -301,62 +211,17 @@ export function Readout({
           <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
             How to describe it
           </span>
-          <h2 className="display-lower mt-1 text-[1.375rem]">
-            Your outreach messages are ready.
-          </h2>
+          <h2 className="display-lower mt-1 text-[1.375rem]">Write your first message</h2>
           <p className="mt-1.5 max-w-[64ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-            One-liner, cold email, DM, LinkedIn post — written for{' '}
-            <span className="font-medium text-foreground">{answers.audience}</span>.
-            Personalise the highlighted parts before sending.
+            Personalize the draft with one detail before you send it.
           </p>
         </div>
         <Link
           href="/get-users/messaging"
           className="inline-flex items-center gap-2 font-mono text-[0.8125rem] text-primary hover:opacity-80"
         >
-          Copy your outreach messages <ArrowRight className="h-3.5 w-3.5" />
+          Open drafts <ArrowRight className="h-3.5 w-3.5" />
         </Link>
-      </section>
-
-      {/* ── 5. This week's goal ────────────────────────────────────────── */}
-      <section className="space-y-4 border-t border-border pt-8">
-        <div>
-          <span className="font-mono text-[0.6875rem] uppercase tracking-wider text-muted-foreground font-semibold">
-            Execution
-          </span>
-          <h2 className="display-lower mt-1 text-[1.375rem]">This week&apos;s goal</h2>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card/60 px-5 py-4">
-          {isDirectOutbound ? (
-            <p className="font-mono text-[0.8125rem] tracking-wide text-foreground">
-              10 found &rarr; 10 more found &rarr; 10 contacted &rarr; 10 more contacted &rarr; conversations &rarr; discovery calls
-            </p>
-          ) : (
-            <p className="font-mono text-[0.8125rem] tracking-wide text-foreground">
-              20 found &rarr; 10 engaged &rarr; 5 conversations &rarr; 3 invited &rarr; 2 tried
-            </p>
-          )}
-          <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-            Day 7 is a funnel audit: count the drop-offs and write the one change for next week.
-          </p>
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center gap-4">
-          <Link
-            href="/get-users/plan"
-            className="inline-flex items-center gap-3 rounded-lg bg-foreground px-5 py-2.5 font-mono text-[0.75rem] font-medium uppercase tracking-wider text-background transition-opacity hover:opacity-90"
-          >
-            <span>Start Day 1</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/get-users/funnel"
-            className="font-mono text-[0.8125rem] text-muted-foreground hover:text-foreground underline underline-offset-4"
-          >
-            Track conversion funnel numbers
-          </Link>
-        </div>
       </section>
     </div>
   );

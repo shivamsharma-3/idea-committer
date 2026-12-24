@@ -62,7 +62,11 @@ export async function moderateText(
     return {
       flagged: opts.surface === 'public' ? true : heuristicSelfHarm,
       selfHarm: heuristicSelfHarm,
-      categories: heuristicSelfHarm ? ['self-harm'] : opts.surface === 'public' ? ['unverified'] : [],
+      categories: heuristicSelfHarm
+        ? ['self-harm']
+        : opts.surface === 'public'
+          ? ['unverified']
+          : [],
       degraded: true,
     };
   }
@@ -126,7 +130,7 @@ export async function runSelfHarmProtocol(args: {
     });
     incidentId = incident.id;
   } catch (error) {
-    console.error('[safety] failed to record incident', error);
+    console.error('[safety] failed to record incident');
   }
 
   // Pause, never fail. The sprint keeps its data, its day count and its
@@ -138,7 +142,7 @@ export async function runSelfHarmProtocol(args: {
         data: { status: SprintStatus.PAUSED },
       });
     } catch (error) {
-      console.error('[safety] failed to pause sprint', error);
+      console.error('[safety] failed to pause sprint');
     }
   }
 
@@ -152,20 +156,22 @@ export async function runSelfHarmProtocol(args: {
   // the email layer, which itself moderates outbound copy.
   try {
     const { sendSafetyAlert } = await import('./email/client');
-    await sendSafetyAlert({
+    const accepted = await sendSafetyAlert({
       userId: args.userId,
       incidentId,
       sprintId: args.sprintId ?? null,
       categories: args.categories,
     });
-    if (incidentId) {
+    if (!accepted) {
+      console.error('[safety] no alert delivery confirmed');
+    } else if (incidentId) {
       await prisma.safetyIncident.update({
         where: { id: incidentId },
         data: { notifiedAt: new Date() },
       });
     }
   } catch (error) {
-    console.error('[safety] failed to alert on-call', error);
+    console.error('[safety] failed to alert on-call');
   }
 
   if (!env.safetyAlertEmails.length) {

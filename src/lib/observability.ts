@@ -37,30 +37,18 @@ export type ErrorContext = {
   tags?: Record<string, string>;
 };
 
-function frames(stack: string | undefined) {
-  if (!stack) return undefined;
-  return {
-    values: [
-      {
-        type: 'Error',
-        value: stack.split('\n')[0] ?? 'Error',
-        stacktrace: { frames: [] as unknown[] },
-      },
-    ],
-  };
-}
-
-/**
- * Fire-and-forget. Never throws, never blocks a response, and never carries
- * user-written content: only the error itself and the tags you pass.
- */
+// Keep arbitrary error messages, stack traces, URLs and record identifiers
+// out of both telemetry and the local application log.
 export function reportError(error: unknown, context: ErrorContext = {}): void {
   const raw = env.sentryDsn;
-  const err = error instanceof Error ? error : new Error(String(error));
+  const scope = context.scope && /^[\w.-]{1,64}$/.test(context.scope) ? context.scope : 'app';
+  const kind = error instanceof TypeError ? 'TypeError' : 'Error';
+  const method = context.tags?.method;
+  const tags = method && /^(GET|POST|PATCH|PUT|DELETE)$/.test(method) ? { method } : {};
 
   if (!raw) {
     // Local and self-hosted default: the platform log is the sink.
-    if (!env.isProd) console.error(`[${context.scope ?? 'app'}]`, err);
+    if (!env.isProd) console.error(`[${scope}]`, kind);
     return;
   }
 
@@ -77,12 +65,9 @@ export function reportError(error: unknown, context: ErrorContext = {}): void {
     level: 'error',
     release: env.releaseTag,
     environment: env.isProd ? 'production' : 'development',
-    logger: context.scope ?? 'app',
-    tags: context.tags,
-    exception: frames(err.stack) ?? {
-      values: [{ type: err.name, value: err.message }],
-    },
-    message: { formatted: err.message },
+    logger: scope,
+    tags,
+    message: { formatted: `${kind} in ${scope}` },
   };
 
   const envelope =

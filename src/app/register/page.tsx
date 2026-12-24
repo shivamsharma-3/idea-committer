@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { BAN_DAYS } from '@/lib/phases';
+import { Mail } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { RegisterForm } from '@/components/register-form';
 import { getCurrentUser } from '@/lib/auth';
-import { AUTH_INTENT, parseIntent } from '@/lib/auth-intent';
+import { AUTH_INTENT, parseIntent, reminderDestination } from '@/lib/auth-intent';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,9 +24,10 @@ export async function generateMetadata({
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ score?: string; intent?: string }>;
+  searchParams: Promise<{ score?: string; intent?: string; to?: string }>;
 }) {
-  const { score, intent: rawIntent } = await searchParams;
+  const { score, intent: rawIntent, to } = await searchParams;
+  const returnPath = reminderDestination(to);
   const intent = parseIntent(rawIntent);
   const config = AUTH_INTENT[intent];
 
@@ -37,30 +38,36 @@ export default async function RegisterPage({
     if (intent === 'sprint') {
       redirect(score ? `/setup?score=${encodeURIComponent(score)}` : '/setup');
     }
-    redirect(config.destination);
+    redirect(intent === 'returning' ? returnPath : config.destination);
   }
 
+  const sprint = intent === 'sprint';
   return (
-    <div className="mx-auto w-full max-w-measure px-4 py-16 sm:px-6 sm:py-24">
-      <p className="eyebrow">Registration</p>
-      <h1 className="display mt-5 text-[clamp(2.25rem,7vw,3.5rem)]">{config.title}</h1>
-      <p className="mt-4 text-[0.9375rem] leading-relaxed text-muted-foreground">{config.blurb}</p>
-
-      <div className="mt-10">
-        <RegisterForm scoreId={score} intent={intent} />
+    <div className="mx-auto w-full max-w-[36rem] px-5 py-10 sm:px-6 sm:py-16">
+      <p className="eyebrow flex items-center gap-2">
+        <Mail aria-hidden className="size-4" />
+        Email sign-in
+      </p>
+      <h1 className="display mt-6 text-[clamp(2.25rem,7vw,3rem)] leading-tight">
+        {sprint && score ? 'Continue with your idea' : config.title}
+      </h1>
+      <p className="mt-3 text-[.9375rem] leading-relaxed text-muted-foreground">
+        {intent === 'returning'
+          ? config.blurb
+          : sprint
+            ? 'We’ll email you a sign-in link. You’ll choose a check-in time, set your privacy and review everything before you start.'
+            : 'Sign in to answer seven questions about your product and audience. You’ll get a plan for reaching potential users.'}
+      </p>
+      <div className="mt-7 rounded-2xl border bg-card p-5 shadow-md sm:p-7">
+        <RegisterForm
+          scoreId={score}
+          intent={intent}
+          returnPath={intent === 'returning' ? returnPath : undefined}
+        />
       </div>
-
-      <div className="mt-12 border-t pt-8">
-        <ul className="max-w-[52ch] space-y-3 text-[0.875rem] leading-relaxed text-muted-foreground">
-          <li>No password. You sign in with a link each time.</li>
-          <li>Private by default. You choose who can see your progress before you start.</li>
-          <li>Three skips across the whole sprint. Emergencies are approved without questions.</li>
-          <li>
-            Quitting after you launch means you cannot start another sprint for {BAN_DAYS} days. You are
-            told this again, in writing, before you launch.
-          </li>
-        </ul>
-      </div>
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Free to use · No password or card required
+      </p>
     </div>
   );
 }

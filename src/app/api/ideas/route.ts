@@ -35,10 +35,14 @@ export const GET = handler(async (req) => {
   const url = new URL(req.url);
   const params = url.searchParams;
 
-  const take = Math.min(48, Number(params.get('limit') ?? 24) || 24);
-  const skip = Math.max(0, Number(params.get('offset') ?? 0) || 0);
+  const take = Math.min(48, Math.max(1, Math.floor(Number(params.get('limit'))) || 24));
+  const offset = Number(params.get('offset'));
+  const skip = Number.isSafeInteger(offset) ? Math.max(0, offset) : 0;
   const sortKey = (params.get('sort') ?? 'popular') as IdeaSort;
-  const orderBy = SORTS[sortKey] ?? SORTS.popular;
+  const orderBy: Prisma.IdeaLibraryOrderByWithRelationInput[] = [
+    ...(Object.hasOwn(SORTS, sortKey) ? SORTS[sortKey] : SORTS.popular),
+    { id: 'asc' },
+  ];
 
   const search = params.get('q')?.trim();
   const skills = params.getAll('skill').filter(Boolean);

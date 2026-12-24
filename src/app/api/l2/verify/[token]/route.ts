@@ -1,3 +1,6 @@
+import { handler, routeParams } from '@/lib/api';
+import { emailConfirmation } from '@/lib/email-confirmation';
+import { forgetScore } from '@/lib/score-claim';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { consumeMagicLink, setSession } from '@/lib/auth';
@@ -12,17 +15,19 @@ export const runtime = 'nodejs';
  * to whichever place they actually need: setup if they have no sprint yet, the
  * dashboard if one is running, the summary if it has finished.
  */
-export async function GET(
-  _req: Request,
-  { params }: { params: Promise<{ token: string }> },
-) {
-  const { token } = await params;
+export function GET() {
+  return emailConfirmation('signin');
+}
+
+export const POST = handler(async (_req, ctx) => {
+  const { token } = await routeParams<{ token: string }>(ctx);
   const result = await consumeMagicLink(token);
 
   if (!result.ok) {
-    return NextResponse.redirect(`${env.appUrl}/link-expired?reason=${result.reason}`);
+    return NextResponse.redirect(`${env.appUrl}/link-expired?reason=${result.reason}`, 303);
   }
 
+  await forgetScore();
   await setSession(result.user);
   await track('l2_magic_link_used', { userId: result.user.id });
 
@@ -42,18 +47,24 @@ export async function GET(
    */
   const asked = result.redirect;
   let destination = asked ?? '/setup';
+  const scoreId = asked?.match(/^\/setup\?score=([\da-f-]{36})$/i)?.[1];
+  if (scoreId) {
+    // Never reassign a score already claimed through another email.
+    const claim = await prisma.l1Score.updateMany({
+      where: { id: scoreId, userId: null },
+      data: { userId: result.user.id },
+    });
+    if (!claim.count) destination = '/dashboard';
+  }
 
   if (!asked && sprint) {
     if (sprint.status === SprintStatus.SETUP) destination = '/setup';
-    else if (
-      sprint.status === SprintStatus.ACTIVE ||
-      sprint.status === SprintStatus.PAUSED
-    ) {
+    else if (sprint.status === SprintStatus.ACTIVE || sprint.status === SprintStatus.PAUSED) {
       destination = '/dashboard';
     } else {
-      destination = `/sprint/${sprint.id}/summary`;
+      destination = `/sprint/summary/${sprint.id}`;
     }
   }
 
-  return NextResponse.redirect(`${env.appUrl}${destination}`);
-}
+  return NextResponse.redirect(`${env.appUrl}${destination}`, 303);
+});

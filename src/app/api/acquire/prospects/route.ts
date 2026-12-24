@@ -8,8 +8,16 @@ import { moderateText } from '@/lib/moderation';
 export const runtime = 'nodejs';
 
 const createSchema = z.object({
+  campaignId: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(120),
-  url: z.string().trim().url().max(500).optional().or(z.literal('')),
+  url: z
+    .string()
+    .trim()
+    .url()
+    .max(500)
+    .regex(/^https?:\/\//i, 'Use an http or https profile link.')
+    .optional()
+    .or(z.literal('')),
   channel: z.string().trim().max(60).optional().or(z.literal('')),
   note: z.string().trim().max(600).optional().or(z.literal('')),
 });
@@ -51,10 +59,16 @@ export const POST = handler(async (req) => {
   const campaign = await currentCampaign(user.id);
   if (!campaign) return fail(404, 'no_campaign', 'Start a campaign before adding people to it.');
 
+  if (input.campaignId && campaign.id !== input.campaignId)
+    return fail(409, 'changed', 'Your campaign changed. Reload the list.');
   if (input.note) {
     const moderation = await moderateText(input.note, { surface: 'private' });
     if (moderation.flagged && !moderation.selfHarm) {
-      return fail(422, 'moderation', 'That note cannot be saved. Keep it to what they said about the problem.');
+      return fail(
+        422,
+        'moderation',
+        'That note cannot be saved. Keep it to what they said about the problem.',
+      );
     }
   }
 
@@ -93,6 +107,11 @@ export const PATCH = handler(async (req) => {
   });
   if (!existing) return fail(404, 'not_found', 'That person is not on your list.');
 
+  if (note) {
+    const moderation = await moderateText(note, { surface: 'private' });
+    if (moderation.flagged && !moderation.selfHarm)
+      return fail(422, 'moderation', 'That note cannot be saved.');
+  }
   const reached = (target: ProspectStage) =>
     stage != null && RANK[stage] >= RANK[target] && stage !== ProspectStage.DEAD;
 

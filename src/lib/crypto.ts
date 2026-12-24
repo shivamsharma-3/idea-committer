@@ -50,7 +50,7 @@ export function verifyPayload<T = Record<string, unknown>>(token: string): T | n
 
 /** Bearer-token check for cron and admin routes. Constant time. */
 export function checkBearer(header: string | null, expected: string): boolean {
-  if (!expected) return false;
+  if (!expected || !/^Bearer\s+/i.test(header ?? '')) return false;
   const provided = (header || '').replace(/^Bearer\s+/i, '');
   if (!provided) return false;
   return safeEqual(sha256(provided), sha256(expected));

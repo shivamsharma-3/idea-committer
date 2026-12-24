@@ -10,38 +10,25 @@ import { LoadingPanel } from '@/components/ui/loader';
 import { EXPERIENCE_LEVELS, EXPERIENCE_LABEL, type ExperienceLevel } from '@/lib/experience';
 import { cn } from '@/lib/utils';
 
-/**
- * The pace screen: the last thing asked before a plan exists.
- *
- * It also collects skills, hours and budget. Those were not asked during setup
- * because nothing read them yet - the planner is the first consumer, and a
- * plan built without them is generic in exactly the way that makes people
- * abandon it on day three.
- *
- * Generation takes minutes and cannot fit in one request, so this page drives
- * it: one call to draft the outline, then a loop of expand calls each writing
- * a few days, until every task exists. That loop is also where the progress
- * count comes from, which is why it is a real "17 of 30 days written" rather
- * than a spinner and a guess.
- *
- * Closing the tab does not lose the work - the hourly sweep finishes stranded
- * plans - it only means finishing later.
- */
-
+// This screen creates the outline. The plan page expands it and handles retries.
 const PACE_OPTIONS: Array<{ value: Pace; title: string; body: string; badge?: string }> = [
   {
     value: Pace.AI_RECOMMENDED,
-    title: 'Let the Architect decide',
-    body: 'It weighs the idea against the hours you actually have and picks one.',
+    title: 'Suggest a pace',
+    body: 'Based on your idea and available time.',
     badge: 'Recommended',
   },
   { value: Pace.SLOW, title: 'Slow', body: '1-2 hours a day. More days, smaller steps.' },
-  { value: Pace.MODERATE, title: 'Moderate', body: '3-4 hours a day. Balanced tasks and milestones.' },
-  { value: Pace.FAST, title: 'Fast', body: '5+ hours a day. Bigger tasks, less hand-holding.' },
+  {
+    value: Pace.MODERATE,
+    title: 'Moderate',
+    body: '3-4 hours a day. Balanced tasks and milestones.',
+  },
+  { value: Pace.FAST, title: 'Fast', body: '5+ hours a day. Larger tasks.' },
 ];
 
 const BUDGET_OPTIONS: Array<{ value: Budget; label: string }> = [
-  { value: Budget.ZERO, label: 'Nothing' },
+  { value: Budget.ZERO, label: 'Free tools only' },
   { value: Budget.UNDER_50, label: 'Under $50' },
   { value: Budget.UNDER_200, label: 'Under $200' },
   { value: Budget.OVER_200, label: 'Over $200' },
@@ -49,9 +36,9 @@ const BUDGET_OPTIONS: Array<{ value: Budget; label: string }> = [
 
 /** The outline stage only. Short, so these do not over-promise. */
 const WAITING_STEPS = [
-  'Reading your commitment and working out how long this actually takes.',
-  'Deciding how many days, and what belongs in each phase.',
-  'Naming every day, in order.',
+  'Reviewing your idea and available time.',
+  'Planning your milestones.',
+  'Mapping out your daily tasks.',
 ];
 
 export type PaceFormProps = {
@@ -59,33 +46,24 @@ export type PaceFormProps = {
   initial: {
     skills: string[];
     dailyHours: number | null;
+    dailyMinutes: number | null;
+    targetDays: number | null;
     budget: Budget | null;
     experienceLevel: ExperienceLevel | null;
     pace: Pace | null;
   };
-  /** True when a run was already in flight when the page loaded. */
-  alreadyRunning: boolean;
 };
 
-/**
- * 'outlining' is a separate state from 'working' on purpose.
- *
- * The expand loop is triggered by entering 'working', so flipping to it before
- * the outline POST returns fires the first expand call against a sprint that
- * has no plan row yet - which fails with "no plan to expand" while the outline
- * is still being drawn. The two stages are sequential and the state has to say
- * so.
- */
-type Phase = 'form' | 'outlining' | 'working' | 'error';
+type Phase = 'form' | 'outlining' | 'error';
 
-export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps) {
-  const [phase, setPhase] = React.useState<Phase>(alreadyRunning ? 'working' : 'form');
+export function PaceForm({ commitment, initial }: PaceFormProps) {
+  const [phase, setPhase] = React.useState<Phase>('form');
   const [error, setError] = React.useState<string | null>(null);
 
   const [pace, setPace] = React.useState<Pace>(initial.pace ?? Pace.AI_RECOMMENDED);
   const [skills, setSkills] = React.useState(initial.skills.join(', '));
   const [hours, setHours] = React.useState(initial.dailyHours ? String(initial.dailyHours) : '');
-  const [budget, setBudget] = React.useState<Budget | null>(initial.budget);
+  const [budget, setBudget] = React.useState<Budget>(initial.budget ?? Budget.ZERO);
   const [experience, setExperience] = React.useState<ExperienceLevel | null>(
     initial.experienceLevel,
   );
@@ -94,7 +72,7 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
     setError(null);
     setPhase('outlining');
 
-    const parsedHours = hours.trim() === '' ? null : Number(hours);
+    const parsedHours = initial.dailyMinutes || hours.trim() === '' ? null : Number(hours);
 
     try {
       const res = await fetch('/api/l2/plan', {
@@ -115,7 +93,7 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
 
       if (!res.ok && res.status !== 202) {
         const data = (await res.json().catch(() => null)) as { message?: string } | null;
-        setError(data?.message ?? 'The Architect could not be reached.');
+        setError(data?.message ?? 'We couldn’t build your plan. Try again.');
         setPhase('error');
         return;
       }
@@ -124,16 +102,16 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
       // page can show the whole shape immediately and fill in the detail as
       // it arrives - which beats holding someone on a spinner for the minutes
       // that takes. It also drives the remaining expansion from there.
-      window.location.href = '/sprint/plan';
+      window.location.replace('/sprint/plan');
     } catch {
-      setError('The network dropped before the Architect started.');
+      setError('Check your connection and try again.');
       setPhase('error');
     }
   }
 
-  if (phase === 'working' || phase === 'outlining') {
+  if (phase === 'outlining') {
     return (
-      <div className="mt-10">
+      <div className="mt-7">
         <div className="border-l-2 border-primary bg-muted/40 p-4">
           <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
             Building a plan for
@@ -148,7 +126,7 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
           waits on a spinner for the several minutes that takes.
         */}
         <LoadingPanel
-          title="Working out the shape of your sprint."
+          title="Building your plan…"
           steps={WAITING_STEPS}
           interval={7_000}
           className="mt-4"
@@ -158,73 +136,81 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
   }
 
   return (
-    <div className="mt-10">
-      <div className="border-l-2 border-primary bg-muted/40 p-4">
-        <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
-          Your commitment
-        </p>
-        <p className="mt-1.5 text-[0.9375rem] leading-relaxed">{commitment}</p>
-      </div>
+    <div className="mt-7">
+      <details className="group rounded-xl border bg-muted/30 px-4">
+        <summary className="cursor-pointer py-3 text-sm font-medium text-primary">
+          {initial.dailyMinutes
+            ? `${initial.targetDays ? initial.targetDays + ' days · ' : ''}${initial.dailyMinutes} minutes a day`
+            : 'Your commitment'}
+          <span className="sr-only"> — Show idea</span>
+        </summary>
+        <p className="break-words pb-4 text-[0.9375rem] leading-relaxed">{commitment}</p>
+      </details>
 
-      <section className="mt-10">
-        <h2 className="display text-[1.5rem] leading-snug">How hard do you want this?</h2>
-        <p className="mt-2.5 max-w-[38rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          This sets how much lands on each day and how long the sprint runs. It cannot be
-          changed once the plan is built.
-        </p>
-        <div className="mt-7 grid gap-2.5">
-          {PACE_OPTIONS.map((option) => (
-            <OptionCard
-              key={option.value}
-              selected={pace === option.value}
-              onClick={() => setPace(option.value)}
-              title={option.title}
-              body={option.body}
-              badge={option.badge}
-            />
-          ))}
-        </div>
-      </section>
+      {!initial.dailyMinutes && (
+        <section className="mt-7">
+          <h2 className="display text-[1.5rem] leading-snug">Choose your pace</h2>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            {PACE_OPTIONS.map((option) => (
+              <OptionCard
+                key={option.value}
+                selected={pace === option.value}
+                onClick={() => setPace(option.value)}
+                title={option.title}
+                body={option.body}
+                badge={option.badge}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
-      <section className="mt-12">
-        <h2 className="display text-[1.5rem] leading-snug">How do you build?</h2>
-        <p className="mt-2.5 max-w-[38rem] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          This decides which tools the plan is allowed to reach for.
-        </p>
-        <div className="mt-7 grid gap-2.5">
-          {EXPERIENCE_LEVELS.map((level) => (
-            <OptionCard
-              key={level}
-              selected={experience === level}
-              onClick={() => setExperience(level)}
-              title={EXPERIENCE_LABEL[level]}
-              body={EXPERIENCE_BODY[level]}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-12 grid gap-7 sm:grid-cols-2">
+      <section className="mt-6 grid gap-5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="hours">Hours a day, realistically</Label>
-          <Input
-            id="hours"
-            type="number"
-            min={1}
-            max={16}
-            inputMode="numeric"
-            value={hours}
-            onChange={(e) => setHours(e.target.value)}
-            placeholder="3"
-            className="mt-2"
-          />
-          <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-            The number you will still have on a bad week, not your best day.
-          </p>
+          <Label htmlFor="experience">Coding experience (optional)</Label>
+          <select
+            id="experience"
+            value={experience ?? ''}
+            onChange={(event) =>
+              setExperience(EXPERIENCE_LEVELS.find((level) => level === event.target.value) ?? null)
+            }
+            className="mt-2 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
+          >
+            <option value="">No preference</option>
+            {EXPERIENCE_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {level === 'NO_CODE_AI' ? 'No-code or AI tools' : EXPERIENCE_LABEL[level]}
+              </option>
+            ))}
+          </select>
+          {experience && (
+            <p className="mt-2 text-[.8125rem] text-muted-foreground">
+              {EXPERIENCE_BODY[experience]}
+            </p>
+          )}
         </div>
+        {!initial.dailyMinutes && (
+          <div>
+            <Label htmlFor="hours">Hours a day, realistically</Label>
+            <Input
+              id="hours"
+              type="number"
+              min={1}
+              max={16}
+              inputMode="numeric"
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+              placeholder="3"
+              className="mt-2"
+            />
+            <p className="mt-2 text-[0.8125rem] text-muted-foreground">
+              Choose a pace you can maintain.
+            </p>
+          </div>
+        )}
 
         <div>
-          <Label htmlFor="skills">What you are already good at</Label>
+          <Label htmlFor="skills">Skills you already have (optional)</Label>
           <Input
             id="skills"
             value={skills}
@@ -233,22 +219,28 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
             className="mt-2"
           />
           <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-            Comma separated. The plan spends fewer days on these.
+            Separate skills with commas.
           </p>
         </div>
       </section>
 
-      <section className="mt-10">
-        <Label>What you can spend on tools</Label>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+      <section className="mt-7">
+        <p id="budget-label" className="text-sm font-medium">
+          Tool budget
+        </p>
+        <div
+          role="group"
+          aria-labelledby="budget-label"
+          className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        >
           {BUDGET_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               aria-pressed={budget === option.value}
-              onClick={() => setBudget(budget === option.value ? null : option.value)}
+              onClick={() => setBudget(option.value)}
               className={cn(
-                'rounded-full border px-3.5 py-1.5 text-[0.8125rem] transition-colors',
+                'min-h-11 rounded-xl border px-1.5 py-1.5 text-[0.8125rem] transition-colors',
                 budget === option.value
                   ? 'border-primary bg-primary/10 text-foreground'
                   : 'border-border text-muted-foreground hover:border-input',
@@ -258,9 +250,6 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
             </button>
           ))}
         </div>
-        <p className="mt-2.5 text-[0.8125rem] text-muted-foreground">
-          Every task names a free option regardless. This only decides what else gets suggested.
-        </p>
       </section>
 
       {error && (
@@ -269,18 +258,19 @@ export function PaceForm({ commitment, initial, alreadyRunning }: PaceFormProps)
         </p>
       )}
 
-      <div className="mt-10 flex items-center gap-4">
+      <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button onClick={submit}>Build my plan</Button>
-        <p className="text-[0.8125rem] text-muted-foreground">Takes a few minutes.</p>
+        <p className="text-[0.8125rem] text-muted-foreground">
+          Return to My sprint to pick up where you left off.
+        </p>
       </div>
     </div>
   );
 }
 
 const EXPERIENCE_BODY: Record<ExperienceLevel, string> = {
-  NO_CODE_AI:
-    'You ship with AI and no-code tools. No task will require writing code by hand.',
-  BEGINNER: 'You can follow a tutorial and change things, but not build from nothing yet.',
-  INTERMEDIATE: 'You have shipped something before and can debug your own work.',
-  ADVANCED: 'You build custom backends and do not need the steps spelled out.',
+  NO_CODE_AI: 'Use visual tools and AI without writing code.',
+  BEGINNER: 'I can adapt a tutorial.',
+  INTERMEDIATE: 'I can build and debug my own projects.',
+  ADVANCED: 'I build custom systems independently.',
 };

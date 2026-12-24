@@ -105,16 +105,18 @@ export const POST = handler(async (req) => {
     where: { id: user.id },
     data: {
       ...(body.skills.length ? { skills: body.skills } : {}),
-      ...(body.dailyHours !== null ? { dailyHours: body.dailyHours } : {}),
+      ...(!sprint.dailyMinutes && body.dailyHours !== null ? { dailyHours: body.dailyHours } : {}),
       ...(body.budget !== null ? { budget: body.budget } : {}),
-      preferredPace: body.pace,
+      ...(!sprint.dailyMinutes ? { preferredPace: body.pace } : {}),
       lastActiveAt: new Date(),
     },
   });
 
   const ideaText = sprint.ideaText ?? sprint.idea?.name ?? sprint.commitment;
   const skills = body.skills.length ? body.skills : user.skills;
-  const dailyHours = body.dailyHours ?? user.dailyHours;
+  const dailyHours = sprint.dailyMinutes
+    ? sprint.dailyMinutes / 60
+    : (body.dailyHours ?? user.dailyHours);
 
   /*
    * The commitment score's biggest unknown, if this idea was scored.
@@ -127,10 +129,9 @@ export const POST = handler(async (req) => {
   const score = await prisma.l1Score
     .findFirst({
       where: {
-        OR: [
-          ...(sprint.ideaLibraryId ? [{ ideaLibraryId: sprint.ideaLibraryId }] : []),
-          ...(user.l1SessionId ? [{ sessionId: user.l1SessionId }] : []),
-        ],
+        userId: user.id,
+        convertedToSprint: true,
+        ...(sprint.ideaLibraryId ? { ideaLibraryId: sprint.ideaLibraryId } : { ideaText }),
       },
       orderBy: { createdAt: 'desc' },
       select: { firstMove: true },
@@ -140,7 +141,16 @@ export const POST = handler(async (req) => {
   let pace: Exclude<Pace, 'AI_RECOMMENDED'>;
   let paceReason: string | null = null;
 
-  if (body.pace === Pace.AI_RECOMMENDED) {
+  if (sprint.dailyMinutes) {
+    // A sprint-specific time budget takes priority over an older profile preference.
+    pace =
+      sprint.dailyMinutes <= 120
+        ? Pace.SLOW
+        : sprint.dailyMinutes >= 300
+          ? Pace.FAST
+          : Pace.MODERATE;
+    paceReason = `Based on your choice of ${sprint.dailyMinutes} minutes per day.`;
+  } else if (body.pace === Pace.AI_RECOMMENDED) {
     const recommended = await recommendPace({
       ideaText,
       commitment: sprint.commitment,
@@ -185,7 +195,14 @@ export const POST = handler(async (req) => {
   }
 
   const draft: PlanDraft = { version: 1, input, outline };
-  const { totalTasks } = await beginPlan(sprint, draft, pace);
+  const { totalTasks, created } = await beginPlan(sprint, draft, pace);
+  if (!created) {
+    const done = await prisma.executionTask.count({ where: { sprintId: sprint.id } });
+    return ok(
+      { state: done >= totalTasks ? 'ready' : 'expanding', done, total: totalTasks },
+      { status: 202 },
+    );
+  }
 
   await track('plan_requested', {
     userId: user.id,

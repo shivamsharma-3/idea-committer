@@ -13,8 +13,8 @@ import {
   band,
   type Dimension,
   type Scores,
-  type ScoreSource,
-} from '@/lib/scoring';
+} from '@/lib/score-display';
+import type { ScoreSource } from '@/lib/scoring';
 
 export type ScoreWarning = { dimension: Dimension; concern: string; suggestion: string };
 
@@ -53,7 +53,10 @@ export function ScoreView({
   return (
     <div>
       <p className="eyebrow">Your idea</p>
-      <h1 className="display-lower mt-4 max-w-[26ch] text-balance text-[clamp(1.75rem,4.5vw,2.75rem)]">
+      <h1
+        tabIndex={-1}
+        className="display-lower mt-4 max-w-[26ch] text-balance text-[clamp(1.75rem,4.5vw,2.75rem)]"
+      >
         {ideaLabel}
       </h1>
 
@@ -74,11 +77,11 @@ export function ScoreView({
           </p>
 
           {source === 'partial' ? (
-            <p className="mt-4 text-[0.8125rem] text-muted-foreground/80">
+            <p className="mt-4 text-[0.8125rem] text-muted-foreground">
               Clarity, market, and speed scored with the model; fit and risk estimated from rules.
             </p>
           ) : source === 'heuristic' || (degraded && !source) ? (
-            <p className="mt-4 text-[0.8125rem] text-muted-foreground/80">
+            <p className="mt-4 text-[0.8125rem] text-muted-foreground">
               Scored without the model, so this is a rough read.
             </p>
           ) : null}
@@ -87,7 +90,7 @@ export function ScoreView({
 
       {/* ---- Per-dimension detail ---------------------------------------- */}
       <section className="mt-14">
-        <p className="eyebrow">The five dimensions</p>
+        <h2 className="eyebrow">The five dimensions</h2>
         <dl className="mt-5 space-y-2">
           {DIMENSIONS.map((key) => (
             <div key={key} className="card-rich flex items-baseline gap-4 p-4">
@@ -100,8 +103,8 @@ export function ScoreView({
               <dd
                 className={
                   scores[key] < WARN_THRESHOLD
-                    ? 'stat text-[1.5rem] text-destructive'
-                    : 'stat text-[1.5rem]'
+                    ? 'stat shrink-0 whitespace-nowrap text-[1.5rem] text-destructive'
+                    : 'stat shrink-0 whitespace-nowrap text-[1.5rem]'
                 }
               >
                 {scores[key]}
@@ -138,8 +141,8 @@ export function ScoreView({
         <p className="max-w-[42rem] text-[1.125rem] leading-relaxed font-serif">
           Idea Score: <span className="tabular-nums font-semibold text-primary">{total}</span>/50.{' '}
           {verdict === 'poor'
-            ? 'This idea faces significant friction, but with the right AI scaffolding and targeted outreach, the plan will isolate and solve the biggest unknowns first.'
-            : 'Your builder profile and AI stack are primed. Ready to generate your turnkey day-by-day sprint plan?'}
+            ? 'Consider narrowing the scope or picking a different idea before you commit.'
+            : 'Next, choose your check-in time and who can see your progress.'}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -148,13 +151,11 @@ export function ScoreView({
             disabled={starting}
             onClick={() => {
               setStarting(true);
-              const dest = scoreId
-                ? `/setup?score=${encodeURIComponent(scoreId)}`
-                : '/setup';
+              const dest = scoreId ? `/setup?score=${encodeURIComponent(scoreId)}` : '/setup';
               router.push(dest);
             }}
           >
-            {starting ? 'Generating Plan...' : 'Generate My AI Sprint Plan'}
+            {starting ? 'Opening setup…' : 'Set up my sprint'}
           </Button>
           <Button variant="quiet" onClick={() => router.push('/ideas')}>
             Pick a different idea

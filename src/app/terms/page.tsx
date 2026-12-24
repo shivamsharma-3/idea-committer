@@ -4,7 +4,7 @@ import { LegalPage, List, Section } from '@/components/legal-page';
 
 export const metadata: Metadata = {
   title: 'Terms',
-  description: 'The terms you agree to by using Idea Committer.',
+  description: 'The terms you agree to by using Off Paper.',
 };
 
 export default function TermsPage() {
@@ -12,7 +12,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of Service" updated="31 August 2026">
       <Section title="What this service is">
         <p>
-          Idea Committer scores an idea, then runs a 30-day sprint where we email you one question
+          Off Paper scores an idea, then runs a 30-day sprint where we email you one question
           a day and an AI coach replies to what you write. It is a structure for finishing things.
           It is not therapy, not medical or mental-health care, not legal advice, and not financial
           advice.

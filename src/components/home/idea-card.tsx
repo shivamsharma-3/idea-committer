@@ -9,9 +9,9 @@ import {
   DIFFICULTY_LABEL,
   TTFD_LABEL,
   getAiBuildProfile,
-} from '@/lib/ideas';
+} from '@/lib/idea-display';
 import type { Difficulty, IdeaCategory, TimeToFirstDollar, UpfrontCost } from '@prisma/client';
-import { MAX_SPRINT_DAYS, MIN_SPRINT_DAYS } from '@/lib/phases';
+
 import { cn } from '@/lib/utils';
 
 export type IdeaCardData = {
@@ -51,6 +51,9 @@ export function IdeaCard({
   onChoose: (idea: IdeaCardData) => void;
   choosing?: boolean;
 }) {
+  function valid(url?: string) {
+    return url && /^https?:\/\//i.test(url);
+  }
   const [showQuits, setShowQuits] = React.useState(false);
   const [showExamples, setShowExamples] = React.useState(false);
 
@@ -60,7 +63,7 @@ export function IdeaCard({
   const aiProfile = getAiBuildProfile(idea.category, idea.requiredSkills);
 
   return (
-    <article className="card-rich flex h-full flex-col p-5">
+    <article className="card-rich flex h-full min-w-0 flex-col p-5">
       <span className="tilt-sheen" aria-hidden />
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="rounded-full bg-primary/12 px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-primary">
@@ -75,31 +78,10 @@ export function IdeaCard({
         </span>
       </div>
 
-      <h3 className="display-lower tilt-lift mt-3 text-[1.1875rem]">{idea.name}</h3>
-      <p className="mt-1.5 text-[0.875rem] leading-relaxed text-muted-foreground">
+      <h3 className="display-lower tilt-lift mt-4 text-[1.375rem] leading-tight">{idea.name}</h3>
+      <p className="mt-1.5 text-pretty text-[0.875rem] leading-relaxed text-muted-foreground">
         {idea.description}
       </p>
-
-      {/* AI Velocity Blueprint */}
-      <div className="mt-3.5 rounded-lg border border-primary/15 bg-primary/[0.03] p-3 text-[0.8125rem]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-foreground">
-            <Sparkles className="size-3 text-primary" />
-            AI Velocity Blueprint
-          </span>
-          <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[0.625rem] text-primary">
-            {aiProfile.timeToPrototype}
-          </span>
-        </div>
-        <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
-          {aiProfile.workflow}
-        </p>
-        {idea.firstStep && (
-          <p className="mt-2 border-t border-border/60 pt-1.5 font-mono text-[0.75rem] text-foreground/90">
-            <span className="font-semibold text-primary">Day 1 Kickstart:</span> {idea.firstStep}
-          </p>
-        )}
-      </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.8125rem]">
         <div>
@@ -112,92 +94,55 @@ export function IdeaCard({
         </div>
       </dl>
 
-      {/*
-        The line that reconciles the two numbers on this card.
-
-        "First dollar: under a week" sat next to a button that produced a
-        thirty-day plan, and nothing on the screen explained the gap. Neither
-        number was wrong; the relationship between them was missing - and a
-        reader who spots two claims that cannot both be true stops believing
-        the third one as well.
-      */}
-      <p className="mt-2 text-[0.75rem] leading-relaxed text-muted-foreground">
-        When money could first arrive, not how long the sprint runs. You choose that, between{' '}
-        {MIN_SPRINT_DAYS} and {MAX_SPRINT_DAYS} days.
-      </p>
-
-      {idea.requiredSkills.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {idea.requiredSkills.map((skill) => (
-            <li
-              key={skill}
-              className="rounded-md bg-muted px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
-            >
-              {skill}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {idea.whyThisFits && (
-        <div className="mt-4 rounded-lg border-l-[3px] border-primary bg-primary/[0.06] p-3.5">
-          <p className="eyebrow">Why this fits you</p>
-          <p className="mt-1 text-[0.8125rem] leading-relaxed">{idea.whyThisFits}</p>
+      <details className="group mt-4 border-t">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+          Build guide &amp; sources
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        {/* Prototype plan */}
+        <div className="mt-1 rounded-lg border border-primary/15 bg-primary/[0.03] p-3 text-[0.8125rem]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-foreground">
+              <Sparkles className="size-3 text-primary" />
+              Prototype plan
+            </span>
+            <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[0.625rem] text-primary">
+              {aiProfile.timeToPrototype}
+            </span>
+          </div>
+          <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
+            {aiProfile.workflow}
+          </p>
+          {idea.firstStep && (
+            <p className="mt-2 border-t border-border/60 pt-1.5 font-mono text-[0.75rem] text-foreground/90">
+              <span className="font-semibold text-primary">First step ·</span> {idea.firstStep}
+            </p>
+          )}
         </div>
-      )}
 
-      {idea.validation && !idea.source && (
-        <p className="mt-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
-          <span className="text-foreground">Evidence: </span>
-          {idea.validation}
-        </p>
-      )}
+        {idea.requiredSkills.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {idea.requiredSkills.map((skill) => (
+              <li
+                key={skill}
+                className="rounded-md bg-muted px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+              >
+                {skill}
+              </li>
+            ))}
+          </ul>
+        )}
 
-      {/* ---- Quit data ------------------------------------------------- */}
-      <div className="mt-4 border-t pt-3.5">
-        {hasQuitData ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setShowQuits((v) => !v)}
-              aria-expanded={showQuits}
-              className="flex w-full items-center justify-between text-left text-[0.8125rem] text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <span>
-                <span className="tabular-nums text-foreground">{attempts}</span> tried ·{' '}
-                <span className="tabular-nums text-foreground">{quits}</span> quit
-              </span>
-              <ChevronDown
-                className={cn('size-3.5 transition-transform', showQuits && 'rotate-180')}
-              />
-            </button>
-            {showQuits && (
-              <ul className="mt-2 space-y-1 text-[0.8125rem] text-muted-foreground">
-                {(idea.quitBreakdown ?? []).length === 0 ? (
-                  <li>No reasons recorded yet.</li>
-                ) : (
-                  idea.quitBreakdown!.map((row) => (
-                    <li key={row.label}>
-                      {row.label} <span className="tabular-nums">({row.count})</span>
-                    </li>
-                  ))
-                )}
-              </ul>
-            )}
-          </>
-        ) : (
-          <p className="text-[0.8125rem] text-muted-foreground">
-            {attempts === 0
-              ? 'No attempts yet.'
-              : `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}. Too few for a rate.`}
+        {idea.validation && !idea.source && (
+          <p className="mt-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+            <span className="text-foreground">Evidence: </span>
+            {idea.validation}
           </p>
         )}
-      </div>
 
-      {/* ---- Source and examples --------------------------------------- */}
-      {(idea.source || (idea.successExamples?.length ?? 0) > 0) && (
-        <div className="mt-3 text-[0.8125rem] text-muted-foreground">
-          {/*
+        {(idea.source || (idea.successExamples?.length ?? 0) > 0) && (
+          <div className="mt-3 text-[0.8125rem] text-muted-foreground">
+            {/*
             "Found on", not "Validated via". Nobody validated it: a model read
             a public post and proposed the idea. Claiming validation on a card
             with no evidence behind it is the small overstatement that makes a
@@ -207,64 +152,121 @@ export function IdeaCard({
             and look. One the model reasoned out unaided says so plainly rather
             than borrowing the credibility of the sourced ones.
           */}
-          {idea.source && (
-            <p>
-              {idea.sourceUrl ? (
-                <>
-                  Found on{' '}
-                  <a
-                    href={idea.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="underline underline-offset-4 hover:text-foreground"
-                  >
-                    {idea.source}
-                  </a>
-                </>
-              ) : (
-                idea.source
-              )}
-            </p>
-          )}
-          {(idea.successExamples?.length ?? 0) > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowExamples((v) => !v)}
-                aria-expanded={showExamples}
-                className="mt-1 underline underline-offset-4 hover:text-foreground"
-              >
-                {showExamples ? 'Hide examples' : `${idea.successExamples!.length} examples`}
-              </button>
-              {showExamples && (
-                <ul className="mt-1.5 space-y-1">
-                  {idea.successExamples!.map((example) => (
-                    <li key={example.name}>
-                      {example.url ? (
-                        <a
-                          href={example.url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="underline underline-offset-4 hover:text-foreground"
-                        >
-                          {example.name}
-                        </a>
-                      ) : (
-                        example.name
-                      )}
-                      {example.description ? ` · ${example.description}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
+            {idea.source && (
+              <p>
+                {valid(idea.sourceUrl) ? (
+                  <>
+                    Found on{' '}
+                    <a
+                      href={idea.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="underline underline-offset-4 hover:text-foreground"
+                    >
+                      {idea.source}
+                    </a>
+                  </>
+                ) : (
+                  <span>{idea.source} · No source linked</span>
+                )}
+              </p>
+            )}
+            {(idea.successExamples?.length ?? 0) > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowExamples((v) => !v)}
+                  aria-expanded={showExamples}
+                  className="mt-1 underline underline-offset-4 hover:text-foreground"
+                >
+                  {showExamples ? 'Hide examples' : `${idea.successExamples!.length} examples`}
+                </button>
+                {showExamples && (
+                  <ul className="mt-1.5 space-y-1">
+                    {idea.successExamples!.map((example) => (
+                      <li key={example.name}>
+                        {valid(example.url) ? (
+                          <a
+                            href={example.url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="underline underline-offset-4 hover:text-foreground"
+                          >
+                            {example.name}
+                          </a>
+                        ) : (
+                          example.name
+                        )}
+                        {example.description ? ` · ${example.description}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </details>
+      {idea.whyThisFits && (
+        <div className="mt-4 rounded-lg border-l-[3px] border-primary bg-primary/[0.06] p-3.5">
+          <p className="eyebrow">Why this fits you</p>
+          <p className="mt-1 text-[0.8125rem] leading-relaxed">{idea.whyThisFits}</p>
         </div>
       )}
 
-      <div className="mt-5 pt-1">
-        <Button onClick={() => onChoose(idea)} disabled={choosing} className="w-full" size="sm">
-          {choosing ? 'Calibrating Sprint...' : 'Select & Calibrate Sprint →'}
+      <div className="mt-auto">
+        {/* ---- Quit data ------------------------------------------------- */}
+        <div className="mt-2 border-t pt-3">
+          {hasQuitData ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowQuits((v) => !v)}
+                aria-expanded={showQuits}
+                className="flex w-full items-center justify-between text-left text-[0.8125rem] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <span>
+                  <span className="tabular-nums text-foreground">{attempts}</span> tried ·{' '}
+                  <span className="tabular-nums text-foreground">{quits}</span> quit
+                </span>
+                <ChevronDown
+                  className={cn('size-3.5 transition-transform', showQuits && 'rotate-180')}
+                />
+              </button>
+              {showQuits && (
+                <ul className="mt-2 space-y-1 text-[0.8125rem] text-muted-foreground">
+                  {(idea.quitBreakdown ?? []).length === 0 ? (
+                    <li>No reasons recorded yet.</li>
+                  ) : (
+                    idea.quitBreakdown!.map((row) => (
+                      <li key={row.label}>
+                        {row.label} <span className="tabular-nums">({row.count})</span>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="text-[0.8125rem] text-muted-foreground">
+              {attempts === 0
+                ? 'No attempts yet.'
+                : `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}. Too few for a rate.`}
+            </p>
+          )}
+        </div>
+
+        {/* ---- Source and examples --------------------------------------- */}
+      </div>
+      <div className="pt-4">
+        <Button
+          aria-label={`Choose idea · ${idea.name}`}
+          onClick={() => onChoose(idea)}
+          disabled={choosing}
+          className="w-full min-h-11"
+          size="sm"
+        >
+          {choosing ? 'Opening…' : 'Choose this idea →'}
         </Button>
       </div>
     </article>

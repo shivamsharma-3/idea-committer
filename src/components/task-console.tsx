@@ -1,48 +1,44 @@
 'use client';
 
 import * as React from 'react';
-import { ProofType } from '@prisma/client';
+import { useRouter } from 'next/navigation';
+import { ProofType, type TaskStatus, type ProofKind } from '@prisma/client';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { stripMarkdown } from '@/lib/prose';
-import { HelpCircle, SlidersHorizontal, Forward, RotateCcw } from 'lucide-react';
 
-/**
- * Everything a person can do with today's task.
- *
- * The actions sit in a deliberate hierarchy. Submitting proof is the primary
- * button and always visible. "I'm stuck" sits next to it because being stuck
- * is the normal reason a day fails, and the cheapest intervention is making
- * help easier to reach than a skip. The rest are behind a disclosure -
- * available without hunting, but not offered.
- *
- * Their order in that row is the order of increasing cost, which is also the
- * order somebody should reach for them: ask why this day exists (free), move
- * it (costs nothing but the order), do it your own way (free), skip it (costs
- * one of three). Putting the cheapest answer to "this seems pointless" first
- * is the whole reason the question is answerable at all - the alternative was
- * following it anyway or burning a skip.
- *
- * Every response from the server is rendered inline rather than in a toast.
- * A proof verdict is a paragraph of reasoning the user needs to act on, and
- * toasts disappear before anyone has read them.
- */
+import {
+  HelpCircle,
+  SlidersHorizontal,
+  Forward,
+  RotateCcw,
+  ArrowRight,
+  CheckCircle2,
+  Link2,
+  ImageIcon,
+  FileText,
+  Video,
+  CircleAlert,
+} from 'lucide-react';
 
 export type TaskConsoleProps = {
   taskId: string;
   dayNumber: number;
-  deliverable: string;
+  status: TaskStatus;
+  proofKind: ProofKind;
+  paused: boolean;
+  lastReview: string | null;
+  previousContent: string | null;
+  previousType: ProofType | null;
+  next: { day: number; title: string; opens: string | null } | null;
+  minWords: number;
   resubmissionsLeft: number;
   skipsUsed: number;
   maxSkips: number;
-  /** Already submitted and approved. The console becomes a receipt. */
-  done: boolean;
   /** Set once a dispute is recorded, so proof is judged against it. */
   userApproach: string | null;
-  stuckStyle: 'modal' | 'inline';
   priorHelp: Array<{ askedAt: string; block: string; help: string }>;
   /** Questions already asked about this day, and what they were told. */
   priorQuestions: Array<{ askedAt: string; question: string; answer: string; verdict: string }>;
@@ -53,30 +49,76 @@ export type TaskConsoleProps = {
 type Panel = 'none' | 'stuck' | 'skip' | 'dispute' | 'question' | 'request_attempts';
 
 type Verdict = {
+  checks: { outcome: 'pass' | 'fail' | 'inconclusive'; detail: string }[];
   verdict: string;
   consequence: 'complete' | 'resubmit' | 'missed' | 'clarify';
   note: string;
   resubmissionsLeft: number;
 };
 
-const PROOF_TYPES: Array<{ value: ProofType; label: string; hint: string }> = [
-  { value: ProofType.URL, label: 'A link', hint: 'Anything live: the page, the repo, the post.' },
-  { value: ProofType.SCREENSHOT, label: 'A screenshot', hint: 'Paste an image URL.' },
-  { value: ProofType.TEXT, label: 'Written', hint: 'Describe what you did and what exists now.' },
-  { value: ProofType.RECORDING, label: 'A recording', hint: 'Loom, Drive, anywhere it plays.' },
+const PROOF_TYPES = [
+  { value: ProofType.URL, label: 'Link', icon: Link2, hint: 'Paste the full link to your work.' },
+  {
+    value: ProofType.TEXT,
+    label: 'Written',
+    icon: FileText,
+    hint: 'Describe the result and include specific evidence.',
+  },
+  {
+    value: ProofType.SCREENSHOT,
+    label: 'Screenshot',
+    icon: ImageIcon,
+    hint: 'Paste a shareable image link.',
+  },
+  {
+    value: ProofType.RECORDING,
+    label: 'Recording',
+    icon: Video,
+    hint: 'Paste a link to a video the reviewer can play.',
+  },
 ];
 
+function validLink(text: string) {
+  try {
+    const url = new URL(text);
+    return /^https?:\/\//i.test(text) && !/\s/.test(text) && !!url.hostname;
+  } catch {
+    return false;
+  }
+}
+
 export function TaskConsole(props: TaskConsoleProps) {
+  const router = useRouter();
   const [panel, setPanel] = React.useState<Panel>('none');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [paused, setPaused] = React.useState<string | null>(null);
 
-  const [proofType, setProofType] = React.useState<ProofType>(ProofType.URL);
-  const [content, setContent] = React.useState('');
+  const suggested =
+    props.proofKind === 'VIDEO'
+      ? ProofType.RECORDING
+      : props.minWords || props.proofKind === 'HUMAN' || props.proofKind === 'DOCUMENT'
+        ? ProofType.TEXT
+        : ProofType.URL;
+  const [proofType, setProofType] = React.useState<ProofType>(props.previousType ?? suggested);
+  // Drafts stay in memory and belong to a single proof type on this task.
+  const [drafts, setDrafts] = React.useState<Partial<Record<ProofType, string>>>(() =>
+    props.previousType && props.previousContent
+      ? { [props.previousType]: props.previousContent }
+      : {},
+  );
+  const content = drafts[proofType] ?? '';
+  const trimmed = content.trim();
+  const written = proofType === ProofType.TEXT;
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  const short = written && words < props.minWords;
+  const invalid = !written && !!trimmed && !validLink(trimmed);
+  const [checking, setChecking] = React.useState(false);
   const [verdict, setVerdict] = React.useState<Verdict | null>(null);
 
-  const [overrideResubmissionsLeft, setOverrideResubmissionsLeft] = React.useState<number | null>(null);
+  const [overrideResubmissionsLeft, setOverrideResubmissionsLeft] = React.useState<number | null>(
+    null,
+  );
   const [requestReason, setRequestReason] = React.useState('');
   const [requestSuccess, setRequestSuccess] = React.useState<string | null>(null);
 
@@ -109,8 +151,33 @@ export function TaskConsole(props: TaskConsoleProps) {
     explanation: string;
   } | null>(null);
 
-  const resubmissionsLeft = overrideResubmissionsLeft ?? verdict?.resubmissionsLeft ?? props.resubmissionsLeft;
-  const complete = props.done || verdict?.consequence === 'complete';
+  const resubmissionsLeft =
+    overrideResubmissionsLeft ?? verdict?.resubmissionsLeft ?? props.resubmissionsLeft;
+  const complete = props.status === 'COMPLETED' || verdict?.consequence === 'complete';
+  const missed = props.status === 'MISSED' || verdict?.consequence === 'missed';
+  const skipped = props.status === 'OVERRIDDEN' || skipResult?.decision === 'APPROVED';
+  const review = requestSuccess ? null : (verdict?.note ?? props.lastReview);
+  const results = !!verdict?.checks?.length && (
+    <ul className="mt-3 space-y-1.5 text-[.8125rem] leading-relaxed">
+      {verdict.checks.map((check, i) => (
+        <li key={i}>
+          <span className="font-medium">
+            {check.outcome === 'pass'
+              ? 'Passed'
+              : check.outcome === 'fail'
+                ? 'Needs work'
+                : 'Unconfirmed'}
+          </span>{' '}
+          · {check.detail}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const receipt = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (verdict || deferred || skipResult || paused) receipt.current?.focus();
+  }, [verdict, deferred, skipResult, paused]);
 
   async function requestMoreAttempts(reason?: string) {
     const res = await post<{ ok: boolean; resubmissionsLeft: number; message: string }>(
@@ -122,12 +189,8 @@ export function TaskConsole(props: TaskConsoleProps) {
       setError(null);
       setRequestSuccess(res.message);
       setPanel('none');
-      if (verdict && verdict.consequence === 'resubmit') {
-        setVerdict({
-          ...verdict,
-          resubmissionsLeft: res.resubmissionsLeft,
-        });
-      }
+      setVerdict(null);
+      router.refresh();
     }
   }
 
@@ -152,7 +215,7 @@ export function TaskConsole(props: TaskConsoleProps) {
       }
       return data as T;
     } catch {
-      setError('The network dropped. Nothing was submitted.');
+      setError('Connection lost. Check your sprint before trying again.');
       return null;
     } finally {
       setBusy(false);
@@ -163,7 +226,12 @@ export function TaskConsole(props: TaskConsoleProps) {
   // matters once someone has said what triggers it.
   if (paused !== null) {
     return (
-      <div className="mt-10 rounded-xl border border-primary/40 bg-primary/[0.04] p-6">
+      <div
+        ref={receipt}
+        tabIndex={-1}
+        role="status"
+        className="rounded-xl border border-primary/40 bg-primary/[0.04] p-6"
+      >
         <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed">{paused}</p>
         <p className="mt-5 text-[0.875rem] text-muted-foreground">
           Your sprint is paused. Nothing is lost and nothing counts against you.
@@ -172,190 +240,249 @@ export function TaskConsole(props: TaskConsoleProps) {
     );
   }
 
-  if (complete) {
+  if (complete || missed || skipped || deferred || props.paused) {
     return (
-      <div className="mt-10 rounded-xl border border-primary/40 bg-primary/[0.04] p-6">
-        <p className="eyebrow text-primary">Day {props.dayNumber} done</p>
-        {verdict?.note && (
-          <p className="mt-3 text-[0.9375rem] leading-relaxed">{verdict.note}</p>
+      <div
+        ref={receipt}
+        tabIndex={-1}
+        role="status"
+        className="scroll-mt-20 rounded-2xl border bg-card p-6 shadow-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+      >
+        {complete && <CheckCircle2 className="mb-4 size-9 text-primary" />}
+        <h2 className="display text-3xl">
+          {complete
+            ? `Day ${props.dayNumber} complete`
+            : skipped
+              ? 'Day skipped'
+              : missed
+                ? 'Day missed'
+                : deferred
+                  ? 'Task moved'
+                  : 'Sprint paused'}
+        </h2>
+        {deferred ? (
+          <p className="mt-3 text-sm leading-relaxed">
+            Moved to day {deferred.movedTo}. Your new task is “{deferred.swappedWith.title}”.
+          </p>
+        ) : (
+          <>
+            {review && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{review}</p>}
+            {results}
+            {complete && (trimmed || props.previousContent) && (
+              <details className="mt-4 text-sm">
+                <summary className="cursor-pointer font-medium text-primary">
+                  View submitted proof
+                </summary>
+                <p className="mt-3 whitespace-pre-wrap break-words leading-relaxed">
+                  {trimmed || props.previousContent}
+                </p>
+              </details>
+            )}
+            <div className="mt-5 border-t pt-5 text-sm leading-relaxed text-muted-foreground">
+              {props.paused ? (
+                'Resume your sprint from the dashboard to continue.'
+              ) : skipped ? (
+                (skipResult?.note ??
+                'This day was skipped. Check the updated dates on your dashboard.')
+              ) : props.next ? (
+                <>
+                  <p className="eyebrow">Next · Day {props.next.day}</p>
+                  <p className="mt-2 font-medium text-foreground">{props.next.title}</p>
+                  {props.next.opens && <p className="mt-1">Scheduled for {props.next.opens}</p>}
+                </>
+              ) : (
+                'This was the final day. Your sprint summary will appear on the dashboard after the next update.'
+              )}
+            </div>
+          </>
         )}
-        <p className="mt-4 text-[0.875rem] text-muted-foreground">
-          Tomorrow&rsquo;s task unlocks at your check-in time.
-        </p>
+        <Button asChild className="mt-6 w-full">
+          <a href={deferred ? `/sprint/day/${props.dayNumber}` : '/dashboard'}>
+            {deferred ? 'Open the new task' : 'Back to my sprint'} <ArrowRight data-arrow />
+          </a>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="mt-10">
-      {/* ---- Proof --------------------------------------------------------- */}
-      <section className="rounded-xl border p-5 sm:p-6">
-        <h2 className="display text-[1.25rem]">Show it happened.</h2>
-        <p className="mt-2 text-[0.875rem] leading-relaxed text-muted-foreground">
-          Graded against one thing only: <span className="text-foreground">{stripMarkdown(props.deliverable)}</span>
+    <div>
+      <section className="rounded-2xl border bg-card p-5 shadow-md sm:p-6">
+        <h2 className="display text-[1.75rem]">Your proof</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Share a link or write a note. Your proof stays private.
         </p>
-
-        <div className="mt-5 flex flex-wrap gap-1.5">
-          {PROOF_TYPES.map((option) => (
+        {review && (
+          <div
+            ref={receipt}
+            tabIndex={-1}
+            role="status"
+            className="mt-4 scroll-mt-20 rounded-xl border border-ochre/30 bg-ochre/[.07] p-4 text-sm leading-relaxed"
+          >
+            <h3 className="flex items-center gap-2 font-medium">
+              <CircleAlert className="size-4 shrink-0" />
+              {verdict?.consequence === 'clarify' ? 'More detail needed' : 'Review feedback'}
+            </h3>
+            <p className="mt-2 whitespace-pre-line">{review}</p>
+            {results}
+          </div>
+        )}
+        <div role="group" aria-label="Proof format" className="mt-5 grid grid-cols-2 gap-2">
+          {PROOF_TYPES.map(({ value, label, icon: Icon }) => (
             <button
-              key={option.value}
+              key={value}
               type="button"
-              aria-pressed={proofType === option.value}
-              onClick={() => setProofType(option.value)}
+              disabled={busy}
+              aria-pressed={proofType === value}
+              onClick={() => {
+                setProofType(value);
+                setError(null);
+              }}
               className={cn(
-                'rounded-full border px-3.5 py-1.5 text-[0.8125rem] transition-colors',
-                proofType === option.value
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'border-border text-muted-foreground hover:border-input',
+                'flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-1 text-[.8125rem]',
+                proofType === value
+                  ? 'border-primary bg-primary/[.08] font-medium text-primary'
+                  : 'text-muted-foreground hover:border-primary/60',
               )}
             >
-              {option.label}
+              <Icon className="size-4 shrink-0" />
+              {label}
             </button>
           ))}
         </div>
-
-        <div className="mt-4">
-          <Label htmlFor="proof" className="sr-only">
-            Your proof
+        <div className="mt-5">
+          <Label htmlFor="proof-content" className="mb-2 block">
+            {written ? 'What did you finish?' : 'Shareable URL'}
           </Label>
-          {proofType === ProofType.TEXT ? (
+          {written ? (
             <Textarea
-              id="proof"
+              id="proof-content"
+              aria-describedby="proof-hint"
               rows={5}
+              maxLength={10000}
+              className="resize-y text-base"
+              disabled={busy}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="What did you actually do, and what exists now that did not this morning?"
+              onChange={(event) => setDrafts({ ...drafts, [proofType]: event.target.value })}
+              placeholder="I finished… The result was…"
             />
           ) : (
             <Input
-              id="proof"
+              id="proof-content"
+              type="url"
+              inputMode="url"
+              maxLength={10000}
+              aria-describedby="proof-hint"
+              aria-invalid={invalid}
+              className="text-base"
+              disabled={busy}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(event) => setDrafts({ ...drafts, [proofType]: event.target.value })}
               placeholder="https://"
             />
           )}
-          <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-            {PROOF_TYPES.find((p) => p.value === proofType)?.hint}
-          </p>
-        </div>
-
-        {verdict && verdict.consequence !== 'complete' && (
-          <div
-            role="alert"
-            className={cn(
-              'mt-5 rounded-lg border-l-2 p-4',
-              verdict.consequence === 'missed'
-                ? 'border-destructive bg-destructive/[0.05]'
-                : 'border-primary bg-muted/50',
+          <div id="proof-hint" className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {invalid ? (
+              <p className="text-destructive">Enter a complete http:// or https:// link.</p>
+            ) : (
+              PROOF_TYPES.find((p) => p.value === proofType)?.hint
             )}
-          >
-            <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
-              {verdict.consequence === 'resubmit' && 'Not quite'}
-              {verdict.consequence === 'missed' && 'That was a different task'}
-              {verdict.consequence === 'clarify' && 'Needs a second look'}
-            </p>
-            <p className="mt-2 text-[0.9375rem] leading-relaxed">{verdict.note}</p>
-            {verdict.consequence === 'resubmit' && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-muted-foreground">
-                <p>
-                  {resubmissionsLeft > 0
-                    ? `${resubmissionsLeft} ${resubmissionsLeft === 1 ? 'resubmission' : 'resubmissions'} left. The day is still open.`
-                    : 'No resubmissions left, but the day stays open until its deadline.'}
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => requestMoreAttempts()}
-                  className="font-medium text-primary hover:underline cursor-pointer disabled:opacity-50"
-                >
-                  Request more attempts
-                </button>
-              </div>
+            {written && (
+              <p className="mt-2 flex justify-between gap-2">
+                <span>
+                  {words} {words === 1 ? 'word' : 'words'}
+                  {short
+                    ? ` · ${props.minWords - words} more needed`
+                    : props.minWords > 0 && ' · Minimum met'}
+                </span>
+                <span>{content.length}/10,000</span>
+              </p>
             )}
           </div>
-        )}
-
+        </div>
         {requestSuccess && (
-          <div
-            role="status"
-            className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/[0.08] p-3 text-[0.875rem] text-foreground"
-          >
-            <span>{requestSuccess}</span>
-            <button
-              type="button"
-              onClick={() => setRequestSuccess(null)}
-              className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              Dismiss
-            </button>
-          </div>
+          <p role="status" className="mt-4 text-sm text-primary">
+            {requestSuccess}
+          </p>
         )}
-
-        {error && (
-          <div
-            role="alert"
-            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/[0.05] p-3 text-[0.875rem] text-destructive"
-          >
-            <span>{error}</span>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => requestMoreAttempts()}
-              className="text-xs font-semibold text-primary underline underline-offset-2 hover:opacity-80 cursor-pointer disabled:opacity-50"
-            >
-              Request more attempts
-            </button>
-          </div>
+        {error && panel === 'none' && (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            {error}
+          </p>
         )}
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Button
-            disabled={busy || content.trim().length === 0}
-            onClick={async () => {
-              const result = await post<Verdict>(`/api/l2/task/${props.taskId}/proof`, {
-                proofType,
-                content: content.trim(),
-                storageUrl: null,
-              });
-              if (result) setVerdict(result);
-            }}
-          >
-            {busy ? 'Checking…' : 'Submit proof'}
-          </Button>
-
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => setPanel(panel === 'stuck' ? 'none' : 'stuck')}
-          >
-            I&rsquo;m stuck
-          </Button>
-        </div>
+        <Button
+          className="mt-5 w-full"
+          size="lg"
+          disabled={busy || !trimmed || invalid || short}
+          onClick={async () => {
+            setPanel('none');
+            setRequestSuccess(null);
+            setChecking(true);
+            const result = await post<Verdict>(`/api/l2/task/${props.taskId}/proof`, {
+              proofType,
+              content: trimmed,
+              storageUrl: null,
+            });
+            setChecking(false);
+            if (result) {
+              setOverrideResubmissionsLeft(null);
+              setVerdict(result);
+              if (result.consequence === 'complete' || result.consequence === 'missed')
+                router.refresh();
+            }
+          }}
+        >
+          {checking ? 'Checking…' : 'Submit proof'} <ArrowRight data-arrow />
+        </Button>
+        <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">
+          {resubmissionsLeft === 0
+            ? 'Out of retries? Request more attempts below.'
+            : `${resubmissionsLeft} ${resubmissionsLeft === 1 ? 'retry' : 'retries'} available`}
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          aria-expanded={panel === 'stuck'}
+          onClick={() => {
+            setError(null);
+            setPanel(panel === 'stuck' ? 'none' : 'stuck');
+          }}
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 border-t pt-3 text-sm font-medium text-primary hover:underline"
+        >
+          <HelpCircle className="size-4" />
+          I’m stuck
+        </button>
       </section>
 
       {/* ---- Stuck --------------------------------------------------------- */}
       {panel === 'stuck' && (
-        <section className="mt-4 rounded-xl border p-5 sm:p-6">
+        <section className="mt-4 rounded-xl border bg-card p-5 sm:p-6">
           <h3 className="text-[0.9375rem] font-medium">What is actually in the way?</h3>
           <p className="mt-1.5 text-[0.875rem] text-muted-foreground">
-            The more specific you are, the more specific the answer. This does not cost you
-            anything and the day stays open.
+            The more specific you are, the more specific the answer. This does not cost you anything
+            and the day stays open.
           </p>
           <Textarea
             rows={4}
             className="mt-4"
+            aria-label="What is blocking you?"
+            maxLength={2000}
             value={block}
             onChange={(e) => setBlock(e.target.value)}
             placeholder="I cannot work out how to…"
           />
+          <p className="mt-2 text-xs text-muted-foreground">
+            {block.trim().length < 15
+              ? `At least 15 characters · ${15 - block.trim().length} to go`
+              : 'Minimum met'}
+          </p>
           <Button
             className="mt-4"
             disabled={busy || block.trim().length < 15}
             onClick={async () => {
-              const result = await post<{ help: string }>(
-                `/api/l2/task/${props.taskId}/stuck`,
-                { blockDescription: block.trim() },
-              );
+              const result = await post<{ help: string }>(`/api/l2/task/${props.taskId}/stuck`, {
+                blockDescription: block.trim(),
+              });
               if (result) setHelp(result.help);
             }}
           >
@@ -388,88 +515,67 @@ export function TaskConsole(props: TaskConsoleProps) {
         </section>
       )}
 
-      {/* ---- The quieter options ------------------------------------------- */}
-      <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-border/60 pt-6">
-        <button
-          type="button"
-          onClick={() => setPanel(panel === 'question' ? 'none' : 'question')}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
-            panel === 'question'
-              ? 'border-primary bg-primary/10 text-primary'
-              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
-          )}
-        >
-          <HelpCircle className="size-3.5 opacity-70" />
-          Why am I doing this?
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanel(panel === 'dispute' ? 'none' : 'dispute')}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
-            panel === 'dispute'
-              ? 'border-primary bg-primary/10 text-primary'
-              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
-          )}
-        >
-          <SlidersHorizontal className="size-3.5 opacity-70" />
-          I want to do this differently
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanel(panel === 'skip' ? 'none' : 'skip')}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
-            panel === 'skip'
-              ? 'border-primary bg-primary/10 text-primary'
-              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
-          )}
-        >
-          <Forward className="size-3.5 opacity-70" />
-          I need to skip today ({props.maxSkips - props.skipsUsed} left)
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanel(panel === 'request_attempts' ? 'none' : 'request_attempts')}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-mono font-medium transition-all shadow-2xs cursor-pointer',
-            panel === 'request_attempts'
-              ? 'border-primary bg-primary/10 text-primary'
-              : 'border-border/80 bg-card text-muted-foreground hover:border-input hover:bg-muted/40 hover:text-foreground',
-          )}
-        >
-          <RotateCcw className="size-3.5 opacity-70" />
-          Need more attempts? ({resubmissionsLeft} left)
-        </button>
+      <div className="mt-5">
+        <h3 className="mb-2 text-sm font-medium">Other options</h3>
+        <div className="divide-y rounded-xl border bg-card px-4">
+          {(
+            [
+              ['question', 'Why this task?', HelpCircle],
+              ['dispute', 'Suggest another approach', SlidersHorizontal],
+              [
+                'skip',
+                `Request a skip (${Math.max(0, props.maxSkips - props.skipsUsed)} left)`,
+                Forward,
+              ],
+              ['request_attempts', 'Request more attempts', RotateCcw],
+            ] as const
+          ).map(([key, label, Icon]) => (
+            <button
+              type="button"
+              key={key}
+              disabled={busy}
+              aria-expanded={panel === key}
+              onClick={() => {
+                setError(null);
+                setPanel(panel === key ? 'none' : key);
+              }}
+              className={cn(
+                'flex min-h-12 w-full items-center gap-3 text-left text-sm hover:text-primary',
+                panel === key ? 'font-semibold text-primary' : 'text-muted-foreground',
+              )}
+            >
+              <Icon className="size-4 shrink-0" />
+              {label}
+              <span aria-hidden className="ml-auto text-lg">
+                {panel === key ? '−' : '+'}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* ---- Request Attempts ----------------------------------------------- */}
       {panel === 'request_attempts' && (
-        <section className="mt-4 rounded-xl border p-5 sm:p-6">
+        <section className="mt-4 rounded-xl border bg-card p-5 sm:p-6">
           <h3 className="text-[0.9375rem] font-medium">Need more submission attempts?</h3>
           <p className="mt-1.5 max-w-[54ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-            If you submitted the wrong link or ran into an unexpected check issue, you can request extra attempts without penalty. The day stays open until its deadline.
+            If you submitted the wrong link or ran into an unexpected check issue, you can request
+            extra attempts without penalty. The day stays open until its deadline.
           </p>
           <Textarea
             rows={3}
             className="mt-4"
+            aria-label="Reason for extra attempts"
+            maxLength={1000}
             value={requestReason}
             onChange={(e) => setRequestReason(e.target.value)}
-            placeholder="Optional: What happened? (e.g., submitted the wrong link or wrong document)"
+            placeholder="What happened? (optional)"
           />
           <div className="mt-4 flex items-center gap-3">
-            <Button
-              disabled={busy}
-              onClick={() => requestMoreAttempts(requestReason)}
-            >
-              {busy ? 'Granting…' : 'Grant extra attempts'}
+            <Button disabled={busy} onClick={() => requestMoreAttempts(requestReason)}>
+              {busy ? 'Requesting…' : 'Send request'}
             </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setPanel('none')}
-            >
+            <Button variant="outline" disabled={busy} onClick={() => setPanel('none')}>
               Cancel
             </Button>
           </div>
@@ -478,12 +584,10 @@ export function TaskConsole(props: TaskConsoleProps) {
 
       {/* ---- Question ------------------------------------------------------- */}
       {panel === 'question' && (
-        <section className="mt-4 rounded-xl border p-5 sm:p-6">
+        <section className="mt-4 rounded-xl border bg-card p-5 sm:p-6">
           <h3 className="text-[0.9375rem] font-medium">Ask about this day</h3>
           <p className="mt-1.5 max-w-[54ch] text-[0.875rem] leading-relaxed text-muted-foreground">
-            Why it is here, what it is for, whether it could be done another way, or whether it
-            needs doing at all. The answer comes from the plan itself, what this day feeds and
-            what feeds it, so it is an explanation rather than a defence.
+            Ask how this task helps your project or whether a different approach would work.
           </p>
 
           {props.priorQuestions.length > 0 && (
@@ -507,10 +611,17 @@ export function TaskConsole(props: TaskConsoleProps) {
           <Textarea
             rows={3}
             className="mt-4"
+            aria-label="Your question"
+            maxLength={600}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Why does this need doing before…"
           />
+          <p className="mt-2 text-xs text-muted-foreground">
+            {question.trim().length < 8
+              ? `At least 8 characters · ${8 - question.trim().length} to go`
+              : 'Minimum met'}
+          </p>
           <Button
             className="mt-4"
             variant="outline"
@@ -530,7 +641,8 @@ export function TaskConsole(props: TaskConsoleProps) {
             <div className="mt-5 rounded-lg bg-muted/60 p-4">
               <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">
                 {questionResult.verdict === 'STANDS' && 'This one is load-bearing'}
-                {questionResult.verdict === 'NEGOTIABLE' && 'The outcome matters, the method does not'}
+                {questionResult.verdict === 'NEGOTIABLE' &&
+                  'The outcome matters, the method does not'}
                 {questionResult.verdict === 'MOVEABLE' && 'Nothing needs this yet'}
                 {questionResult.verdict === 'DROP' && 'Fair, this is not worth your day'}
               </p>
@@ -567,7 +679,9 @@ export function TaskConsole(props: TaskConsoleProps) {
                         movedTo: number;
                         swappedWith: { dayNumber: number; title: string };
                       }>(`/api/l2/task/${props.taskId}/defer`, {});
-                      if (result) setDeferred(result);
+                      if (result) {
+                        setDeferred(result);
+                      }
                     }}
                   >
                     Move it later
@@ -576,21 +690,12 @@ export function TaskConsole(props: TaskConsoleProps) {
               </div>
             </div>
           )}
-
-          {deferred && (
-            <div className="mt-4 border-l-2 border-primary bg-primary/[0.05] px-4 py-3">
-              <p className="text-[0.9375rem] leading-relaxed">
-                Moved to day {deferred.movedTo}. Today is now &ldquo;
-                {deferred.swappedWith.title}&rdquo; instead. Reload to see it.
-              </p>
-            </div>
-          )}
         </section>
       )}
 
       {/* ---- Dispute -------------------------------------------------------- */}
       {panel === 'dispute' && (
-        <section className="mt-4 rounded-xl border p-5 sm:p-6">
+        <section className="mt-4 rounded-xl border bg-card p-5 sm:p-6">
           <h3 className="text-[0.9375rem] font-medium">How would you rather do it?</h3>
           <p className="mt-1.5 text-[0.875rem] text-muted-foreground">
             You do not need permission. Saying so just means your proof gets judged against your
@@ -604,10 +709,17 @@ export function TaskConsole(props: TaskConsoleProps) {
           <Textarea
             rows={3}
             className="mt-4"
+            aria-label="Your approach"
+            maxLength={2000}
             value={approach}
             onChange={(e) => setApproach(e.target.value)}
             placeholder="Instead of the suggested tool I want to…"
           />
+          <p className="mt-2 text-xs text-muted-foreground">
+            {approach.trim().length < 20
+              ? `At least 20 characters · ${20 - approach.trim().length} to go`
+              : 'Minimum met'}
+          </p>
           <Button
             className="mt-4"
             variant="outline"
@@ -641,20 +753,26 @@ export function TaskConsole(props: TaskConsoleProps) {
 
       {/* ---- Skip ----------------------------------------------------------- */}
       {panel === 'skip' && (
-        <section className="mt-4 rounded-xl border p-5 sm:p-6">
+        <section className="mt-4 rounded-xl border bg-card p-5 sm:p-6">
           <h3 className="text-[0.9375rem] font-medium">What happened?</h3>
           <p className="mt-1.5 text-[0.875rem] text-muted-foreground">
-            Illness, family, an emergency: approved immediately, no questions and no evidence
-            asked for. An approved skip moves the whole plan back a day rather than deleting the
-            work.
+            An approved skip marks this day as skipped and reschedules the remaining tasks. Share
+            only what you’re comfortable sharing.
           </p>
           <Textarea
             rows={3}
             className="mt-4"
+            aria-label="Reason for the skip"
+            maxLength={1000}
             value={skipReason}
             onChange={(e) => setSkipReason(e.target.value)}
             placeholder="Today I…"
           />
+          <p className="mt-2 text-xs text-muted-foreground">
+            {skipReason.trim().length < 15
+              ? `At least 15 characters · ${15 - skipReason.trim().length} to go`
+              : 'Minimum met'}
+          </p>
           <Button
             className="mt-4"
             variant="outline"
@@ -665,7 +783,10 @@ export function TaskConsole(props: TaskConsoleProps) {
                 note: string;
                 microTask: string | null;
               }>(`/api/l2/task/${props.taskId}/skip`, { reason: skipReason.trim() });
-              if (result) setSkipResult(result);
+              if (result) {
+                setSkipResult(result);
+                if (result.decision === 'APPROVED') router.refresh();
+              }
             }}
           >
             {busy ? 'Reading…' : 'Request a skip'}
@@ -684,18 +805,14 @@ export function TaskConsole(props: TaskConsoleProps) {
                   {skipResult.microTask}
                 </p>
               )}
-              {skipResult.decision === 'APPROVED' && (
-                <Button
-                  className="mt-4"
-                  size="sm"
-                  onClick={() => window.location.reload()}
-                >
-                  Reload my plan
-                </Button>
-              )}
             </div>
           )}
         </section>
+      )}
+      {error && panel !== 'none' && (
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          {error}
+        </p>
       )}
     </div>
   );

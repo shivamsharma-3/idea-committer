@@ -59,7 +59,9 @@ export function Trend({ label, series, total, tone = 'primary', suffix, range, g
   const x = (i: number) => (points <= 1 ? 0 : (i / (points - 1)) * (W - PAD * 2) + PAD);
   const y = (v: number) => H - PAD - (v / peak) * (H - PAD * 2);
 
-  const line = series.map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`).join(' ');
+  const line = series
+    .map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`)
+    .join(' ');
   const area = `${line} L${x(points - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z`;
 
   const active = hover === null ? null : series[hover];
@@ -114,14 +116,7 @@ export function Trend({ label, series, total, tone = 'primary', suffix, range, g
         </defs>
 
         {/* Recessive baseline. The only grid line a 64px plot has room for. */}
-        <line
-          x1="0"
-          y1={H - PAD}
-          x2={W}
-          y2={H - PAD}
-          stroke="hsl(var(--border))"
-          strokeWidth="1"
-        />
+        <line x1="0" y1={H - PAD} x2={W} y2={H - PAD} stroke="hsl(var(--border))" strokeWidth="1" />
 
         <path d={area} fill={`url(#fill-${id})`} />
         <path
@@ -159,7 +154,11 @@ export function Trend({ label, series, total, tone = 'primary', suffix, range, g
  * The same series at a glance, for sitting beside a figure rather than
  * carrying one. No hover: at this size there is nothing to point at.
  */
-export function Spark({ series, tone = 'primary', className }: Pick<Props, 'series' | 'tone'> & { className?: string }) {
+export function Spark({
+  series,
+  tone = 'primary',
+  className,
+}: Pick<Props, 'series' | 'tone'> & { className?: string }) {
   const ink = TONE[tone];
   const peak = Math.max(1, ...series.map((d) => d.value));
   const w = 72;

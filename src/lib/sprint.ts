@@ -9,7 +9,7 @@ import {
   type Sprint,
 } from '@prisma/client';
 import { prisma } from './prisma';
-import { addDays, zonedParts, zonedTimeToUtc } from './time';
+import { zonedParts, zonedTimeToUtc } from './time';
 import { MAX_RESUBMISSIONS, outcomeForMiss, phaseForIndex, REVIEW_WINDOW_HOURS } from './phases';
 import type { GeneratedTask, PlanInput, PlanOutline } from './plan';
 
@@ -27,10 +27,7 @@ import type { GeneratedTask, PlanInput, PlanOutline } from './plan';
 // Scheduling
 // ---------------------------------------------------------------------------
 
-export type Schedule = Pick<
-  Sprint,
-  'timezone' | 'checkinMinute' | 'scheduleType' | 'customDays'
->;
+export type Schedule = Pick<Sprint, 'timezone' | 'checkinMinute' | 'scheduleType' | 'customDays'>;
 
 /** Does this local calendar day receive a task at all? */
 function isWorkingDay(weekday: number, schedule: Schedule): boolean {
@@ -60,16 +57,23 @@ function isWorkingDay(weekday: number, schedule: Schedule): boolean {
  */
 export function dueDates(start: Date, count: number, schedule: Schedule): Date[] {
   const dates: Date[] = [];
-  let cursor = start;
-
+  // Advance calendar dates, not 24-hour durations. A late check-in can
+  // otherwise skip a day in spring or repeat one in autumn.
+  const first = zonedParts(start, schedule.timezone);
+  const date = new Date(Date.UTC(first.year, first.month - 1, first.day));
   for (let guard = 0; guard < 400 && dates.length < count; guard += 1) {
-    const parts = zonedParts(cursor, schedule.timezone);
-    if (isWorkingDay(parts.weekday, schedule)) {
+    if (isWorkingDay(date.getUTCDay(), schedule)) {
       dates.push(
-        zonedTimeToUtc(parts.year, parts.month, parts.day, schedule.checkinMinute, schedule.timezone),
+        zonedTimeToUtc(
+          date.getUTCFullYear(),
+          date.getUTCMonth() + 1,
+          date.getUTCDate(),
+          schedule.checkinMinute,
+          schedule.timezone,
+        ),
       );
     }
-    cursor = addDays(cursor, 1);
+    date.setUTCDate(date.getUTCDate() + 1);
   }
 
   return dates;
@@ -118,39 +122,42 @@ export async function beginPlan(
   sprint: Sprint,
   draft: PlanDraft,
   pace: Exclude<Pace, 'AI_RECOMMENDED'>,
-): Promise<{ planId: string; totalTasks: number }> {
+): Promise<{ planId: string; totalTasks: number; created: boolean }> {
   const totalTasks = draft.outline.titles.length;
   const start = sprint.startDate ?? new Date();
   const dates = dueDates(start, totalTasks, sprint);
 
-  const plan = await prisma.executionPlan.upsert({
-    where: { sprintId: sprint.id },
-    create: {
-      sprintId: sprint.id,
-      pace,
-      totalTasks,
-      plan: draft as unknown as Prisma.InputJsonValue,
-      rationale: draft.outline.rationale,
-    },
-    update: {
-      pace,
-      totalTasks,
-      plan: draft as unknown as Prisma.InputJsonValue,
-      rationale: draft.outline.rationale,
-    },
+  // The first outline wins. A late response from another tab must never
+  // overwrite its inputs or rewind a sprint that already has open work.
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.executionPlan.createMany({
+      data: [
+        {
+          sprintId: sprint.id,
+          pace,
+          totalTasks,
+          plan: draft as unknown as Prisma.InputJsonValue,
+          rationale: draft.outline.rationale,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    if (created.count) {
+      await tx.sprint.update({
+        where: { id: sprint.id, userId: sprint.userId, status: SprintStatus.ACTIVE, currentDay: 0 },
+        data: {
+          totalDuration: draft.outline.totalDays,
+          endDate: dates[dates.length - 1] ?? sprint.endDate,
+          currentPhase: Phase.HONEYMOON,
+        },
+      });
+    }
+    const plan = await tx.executionPlan.findUniqueOrThrow({
+      where: { sprintId: sprint.id },
+      select: { id: true, totalTasks: true },
+    });
+    return { planId: plan.id, totalTasks: plan.totalTasks, created: !!created.count };
   });
-
-  await prisma.sprint.update({
-    where: { id: sprint.id },
-    data: {
-      totalDuration: draft.outline.totalDays,
-      endDate: dates[dates.length - 1] ?? sprint.endDate,
-      currentDay: 0,
-      currentPhase: Phase.HONEYMOON,
-    },
-  });
-
-  return { planId: plan.id, totalTasks };
 }
 
 /**
@@ -209,15 +216,18 @@ export async function appendTasks(
  * Closes a plan once every task exists. Idempotent, and the only writer of the
  * `currentDay > 0` marker that makes the sprint visible to the rest of the app.
  */
-export async function finishPlan(sprintId: string, totalTasks: number): Promise<boolean> {
+export async function finishPlan(sprintId: string, totalTasks: number) {
   const written = await prisma.executionTask.count({ where: { sprintId } });
   if (written < totalTasks) return false;
 
-  await prisma.sprint.updateMany({
-    where: { id: sprintId, currentDay: 0 },
+  const started = await prisma.sprint.updateMany({
+    where: { id: sprintId, currentDay: 0, status: SprintStatus.ACTIVE },
     data: { currentDay: 1, currentPhase: Phase.HONEYMOON },
   });
-  return true;
+  if (started.count) return 'started' as const;
+  return (await prisma.sprint.count({ where: { id: sprintId, currentDay: { gt: 0 } } }))
+    ? ('ready' as const)
+    : false;
 }
 
 /** Which day numbers still have no row. Drives the next expansion window. */
@@ -289,7 +299,8 @@ export function summarise(tasks: Pick<ExecutionTask, 'status'>[]): SprintProgres
   let completed = 0;
   let missed = 0;
   for (const task of tasks) {
-    if (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.OVERRIDDEN) completed += 1;
+    if (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.OVERRIDDEN)
+      completed += 1;
     else if (task.status === TaskStatus.MISSED) missed += 1;
   }
   return { completed, missed, remaining: tasks.length - completed - missed, total: tasks.length };
@@ -315,6 +326,24 @@ export async function currentTask(sprintId: string): Promise<ExecutionTask | nul
 // ---------------------------------------------------------------------------
 // Moving the sprint forward
 // ---------------------------------------------------------------------------
+
+/** dueAt is the opening check-in. A day closes at the next check-in,
+ * including a full local day for the final task across a DST change. */
+export function taskDeadline(
+  sprint: Pick<Sprint, 'timezone' | 'endDate'>,
+  task: Pick<ExecutionTask, 'dueAt'>,
+  next?: Pick<ExecutionTask, 'dueAt'> | null,
+) {
+  if (next || !task.dueAt) return next?.dueAt ?? sprint.endDate;
+  const parts = zonedParts(task.dueAt, sprint.timezone);
+  return zonedTimeToUtc(
+    parts.year,
+    parts.month,
+    parts.day + 1,
+    parts.hour * 60 + parts.minute,
+    sprint.timezone,
+  );
+}
 
 export type SweepResult = {
   sprintId: string;
@@ -349,7 +378,7 @@ export async function sweepSprint(sprint: Sprint, now = new Date()): Promise<Swe
     const task = tasks[i]!;
     if (task.status !== TaskStatus.UNLOCKED && task.status !== TaskStatus.IN_PROGRESS) continue;
 
-    const deadline = tasks[i + 1]?.dueAt ?? sprint.endDate;
+    const deadline = taskDeadline(sprint, task, tasks[i + 1]);
     if (deadline && deadline.getTime() <= now.getTime()) newlyMissed.push(task);
   }
 
@@ -385,12 +414,14 @@ export async function sweepSprint(sprint: Sprint, now = new Date()): Promise<Swe
   const progress = summarise(refreshed);
   const consecutive = trailingMisses(refreshed);
   const currentIndex = Math.max(0, progress.completed + progress.missed);
-  const currentDay = Math.min(
-    refreshed.length,
-    (refreshed.find(
-      (t) => t.status === TaskStatus.UNLOCKED || t.status === TaskStatus.IN_PROGRESS,
-    )?.dayNumber ?? refreshed.length),
+  const open = refreshed.find(
+    (task) =>
+      task.status === TaskStatus.UNLOCKED ||
+      task.status === TaskStatus.IN_PROGRESS ||
+      task.status === TaskStatus.DISPUTED,
   );
+  const next = refreshed.find((task) => task.status === TaskStatus.LOCKED);
+  const currentDay = open?.dayNumber ?? next?.dayNumber ?? refreshed.length;
   const phase = phaseForIndex(Math.min(currentIndex, refreshed.length - 1), refreshed.length);
 
   let outcome: SweepResult['outcome'] = 'running';
@@ -485,7 +516,8 @@ function trailingMisses(tasks: Pick<ExecutionTask, 'status'>[]): number {
   let count = 0;
   for (const task of tasks) {
     if (task.status === TaskStatus.MISSED) count += 1;
-    else if (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.OVERRIDDEN) count = 0;
+    else if (task.status === TaskStatus.COMPLETED || task.status === TaskStatus.OVERRIDDEN)
+      count = 0;
   }
   return count;
 }

@@ -3,6 +3,7 @@ import { Budget } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
+import { rememberScore } from '@/lib/score-claim';
 import { isAdmin } from '@/lib/admin';
 import { commitmentScore, scoreIdea } from '@/lib/scoring';
 import { normaliseTarget } from '@/lib/plan';
@@ -82,20 +83,16 @@ export const POST = handler(async (req) => {
   }
 
   const user = await getCurrentUser();
-  if (user && user.l1SessionId !== input.sessionId) {
-    await prisma.user
-      .update({ where: { id: user.id }, data: { l1SessionId: input.sessionId } })
-      .catch(() => undefined);
-  }
 
-  const quitRate =
-    idea && idea.attemptCount > 0 ? idea.quitCount / idea.attemptCount : null;
+  const quitRate = idea && idea.attemptCount > 0 ? idea.quitCount / idea.attemptCount : null;
 
   const result = await scoreIdea({
     ideaText,
     idea,
     skills: user?.skills ?? [],
-    dailyHours: input.dailyHours ?? user?.dailyHours ?? null,
+    dailyHours: input.dailyMinutes
+      ? input.dailyMinutes / 60
+      : (input.dailyHours ?? user?.dailyHours ?? null),
     budget: input.budget ?? user?.budget ?? null,
     experienceLevel: input.experienceLevel ?? null,
     quitRate,
@@ -108,19 +105,24 @@ export const POST = handler(async (req) => {
    * onboarding, both of which code knows better than a model would.
    */
   const targetDays = normaliseTarget(input.targetDays ?? null);
-  const commitment = commitmentScore(result.scores, {
-    provenance: idea ? (idea.sourceUrl ? 'library_sourced' : 'library_unsourced') : 'own_idea',
-    hasSuccessExamples: Array.isArray(idea?.successExamples) && idea.successExamples.length > 0,
-    attemptCount: idea?.attemptCount ?? 0,
-    quitRate,
-    seriousness: input.seriousness ?? null,
-    isOwnIdea: !idea,
-    targetDays,
-    dailyMinutes: input.dailyMinutes ?? null,
-  }, result);
+  const commitment = commitmentScore(
+    result.scores,
+    {
+      provenance: idea ? (idea.sourceUrl ? 'library_sourced' : 'library_unsourced') : 'own_idea',
+      hasSuccessExamples: Array.isArray(idea?.successExamples) && idea.successExamples.length > 0,
+      attemptCount: idea?.attemptCount ?? 0,
+      quitRate,
+      seriousness: input.seriousness ?? null,
+      isOwnIdea: !idea,
+      targetDays,
+      dailyMinutes: input.dailyMinutes ?? null,
+    },
+    result,
+  );
 
   const row = await prisma.l1Score.create({
     data: {
+      userId: user?.id,
       sessionId: input.sessionId,
       ideaText,
       ideaLibraryId: idea?.id ?? null,
@@ -159,6 +161,7 @@ export const POST = handler(async (req) => {
     },
   });
 
+  if (!user) await rememberScore(row.id);
   await track('l1_score_created', {
     sessionId: input.sessionId,
     userId: user?.id,

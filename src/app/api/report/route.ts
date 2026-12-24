@@ -1,3 +1,4 @@
+import { publicEntry } from '@/lib/wall';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, handler, ok, parseBody } from '@/lib/api';
 import { reportSchema } from '@/lib/validation';
@@ -22,6 +23,14 @@ export const POST = handler(async (req) => {
   const parsed = await parseBody(req, reportSchema);
   if (!parsed.ok) return parsed.response;
 
+  if (
+    parsed.data.subjectType === 'public_sprint' &&
+    !(await prisma.wallOfQuitters.findFirst({
+      where: { ...publicEntry, sprintId: parsed.data.subjectId },
+      select: { id: true },
+    }))
+  )
+    return ok({ reported: true });
   await prisma.report.create({
     data: {
       subjectType: parsed.data.subjectType,

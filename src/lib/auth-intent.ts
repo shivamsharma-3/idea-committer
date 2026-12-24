@@ -13,7 +13,7 @@
  * we did not write down here.
  */
 
-export const AUTH_INTENTS = ['sprint', 'get_users'] as const;
+export const AUTH_INTENTS = ['sprint', 'get_users', 'returning'] as const;
 
 export type AuthIntent = (typeof AUTH_INTENTS)[number];
 
@@ -44,6 +44,16 @@ export const AUTH_INTENT: Record<AuthIntent, IntentConfig> = {
     newCta: 'Start my sprint',
     newLead: 'Here is the link that starts your sprint. It works once and expires in an hour.',
   },
+  returning: {
+    destination: '/notifications',
+    title: 'Welcome back',
+    blurb:
+      'Use your account email to continue where you left off. Your reminder settings will stay the same.',
+    fieldLabel: 'Your account email',
+    newSubject: 'Your sign-in link',
+    newCta: 'Continue',
+    newLead: 'Use this link to sign in. It works once and expires in an hour.',
+  },
   get_users: {
     destination: '/get-users?start=1',
     title: 'Find your first users',
@@ -55,6 +65,16 @@ export const AUTH_INTENT: Record<AuthIntent, IntentConfig> = {
       'Here is the link that opens your plan for getting users. It works once and expires in an hour.',
   },
 };
+
+// Only application destinations used by reminders can survive sign-in.
+export function reminderDestination(value: unknown) {
+  return typeof value === 'string' &&
+    /^\/(?:dashboard(?:#review)?|account|notifications|sprint\/day\/[1-9]\d{0,2}|sprint\/summary\/[0-9a-f-]{36})$/.test(
+      value,
+    )
+    ? value
+    : '/notifications';
+}
 
 /** Narrows an untrusted query string to a known intent. Defaults to sprint. */
 export function parseIntent(value: string | null | undefined): AuthIntent {

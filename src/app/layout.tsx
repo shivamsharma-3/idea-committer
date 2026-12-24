@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
-import { Measurement } from '@/components/measurement';
 import { PageBeacon } from '@/components/page-beacon';
 import { SiteNav } from '@/components/site-nav';
-import { Seal } from '@/components/brand/seal';
+import { Wordmark } from '@/components/brand/wordmark';
 import { ScrollProgress } from '@/components/scroll-progress';
 import { env } from '@/lib/env';
 import './globals.css';
@@ -39,32 +38,32 @@ const mono = JetBrains_Mono({
   weight: ['400', '500'],
 });
 
+const title = 'Off Paper · Give your idea a launch date';
+const description =
+  'Turn your idea into a daily launch plan, submit proof of your work and find your first users. Preview your first task for free.';
+
 export const metadata: Metadata = {
   metadataBase: new URL(env.appUrl),
   title: {
-    default: 'Idea Committer · Finish what you start',
-    template: '%s · Idea Committer',
+    default: title,
+    template: '%s · Off Paper',
   },
-  description:
-    'Pick something real to build. Get a day-by-day plan with a deliverable on every day. Prove each one before the next unlocks.',
-  applicationName: 'Idea Committer',
+  description,
+  applicationName: 'Off Paper',
   robots: { index: true, follow: true },
   openGraph: {
     type: 'website',
-    siteName: 'Idea Committer',
-    title: 'Idea Committer · Finish what you start',
-    description:
-      'A day-by-day plan with a deliverable on every day. Proof required. The plan does not move until you do.',
+    siteName: 'Off Paper',
+    title,
+    description,
     url: env.appUrl,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Idea Committer · Finish what you start',
-    description: 'Proof-required sprints for people who keep abandoning things.',
+    title,
+    description,
   },
-  ...(env.googleSiteVerification
-    ? { verification: { google: env.googleSiteVerification } }
-    : {}),
+  ...(env.googleSiteVerification ? { verification: { google: env.googleSiteVerification } } : {}),
 };
 
 export const viewport: Viewport = {
@@ -100,13 +99,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <div className="flex min-h-dvh flex-col">
+          {process.env.IDEA_PRIVATE_BUILD === '1' && (
+            <aside
+              aria-label="Environment"
+              className="bg-primary px-4 py-2 text-center text-sm font-medium text-primary-foreground"
+            >
+              Private staging ·{' '}
+              {process.env.STAGING_SIMULATION === 'synthetic'
+                ? 'Simulated email and AI · Use test data only'
+                : 'Use test data only'}
+            </aside>
+          )}
           <SiteHeader />
-          <main id="content" className="flex-1">
+          <main id="content" tabIndex={-1} className="min-w-0 flex-1">
             {children}
           </main>
           <SiteFooter />
         </div>
-        <Measurement measurementId={env.gaMeasurementId} />
+
+        <ScrollProgress />
         <PageBeacon />
       </body>
     </html>
@@ -115,20 +126,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-      <ScrollProgress />
-      <div className="mx-auto flex h-14 w-full max-w-measure items-center justify-between px-6">
-        <Link href="/" className="group flex items-center gap-2.5">
-          {/* A small seal. Gives the wordmark something to sit against, and
-              stands in for it on phones where the two together do not leave
-              room for the navigation. */}
-          <Seal
-            size={26}
-            className="shrink-0 text-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:rotate-[18deg]"
-          />
-          <span className="display text-[1.0625rem] leading-none">
-            Idea Committer
-          </span>
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 w-full max-w-measure items-center justify-between gap-2 px-4 sm:px-6">
+        <Link
+          href="/"
+          aria-label="Off Paper home"
+          className="group flex min-h-11 items-center gap-2.5"
+        >
+          <Wordmark />
         </Link>
 
         {/*
@@ -167,15 +172,14 @@ function SiteFooter() {
       end again. Ten percent is enough to lose the line and no more.
     */
     <footer className="relative overflow-hidden bg-[linear-gradient(to_bottom,transparent,hsl(var(--muted)/0.25)_10%)]">
-      <div className="relative mx-auto w-full max-w-measure px-6">
-        <div className="grid gap-10 pb-10 pt-12 sm:grid-cols-[1fr_auto]">
+      <div className="relative mx-auto w-full max-w-measure px-5 sm:px-6">
+        <div className="grid gap-5 pb-7 pt-9 md:grid-cols-[1fr_auto] md:gap-10 md:pb-10 md:pt-12">
           <div>
             <div className="flex items-center gap-2.5">
-              <Seal size={26} className="text-primary" />
-              <p className="display text-[1.25rem] leading-none">Idea Committer</p>
+              <Wordmark defer />
             </div>
             <p className="mt-4 max-w-[34ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-              A structure that makes quitting harder than continuing.
+              Daily tasks and accountability for solo builders.
             </p>
           </div>
 
@@ -194,25 +198,30 @@ function SiteFooter() {
             painted; the height is inside each link rather than stretching it
             to the column.
           */}
-          <nav className="flex flex-wrap items-start gap-x-8 text-[0.8125rem] text-muted-foreground sm:justify-end">
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap items-start gap-x-8 text-[0.8125rem] text-muted-foreground sm:justify-end"
+          >
             {[
               { href: '/ideas', label: 'Ideas' },
               { href: '/get-users', label: 'Get users' },
-              { href: '/wall', label: 'The wall' },
+              { href: '/wall', label: 'The Wall' },
+              { href: '/account', label: 'Account' },
               { href: '/privacy', label: 'Privacy' },
               { href: '/terms', label: 'Terms' },
             ].map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="link-reveal inline-flex min-h-11 items-center sm:min-h-0 sm:py-1"
+                prefetch={false}
+                className="link-reveal inline-flex min-h-11 items-center sm:min-h-10"
               >
                 {item.label}
               </Link>
             ))}
             <a
               href="mailto:ideacommitter@gmail.com"
-              className="link-reveal inline-flex min-h-11 items-center sm:min-h-0 sm:py-1"
+              className="link-reveal inline-flex min-h-11 items-center sm:min-h-10"
             >
               Contact
             </a>

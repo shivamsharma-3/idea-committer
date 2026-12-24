@@ -3,16 +3,24 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { IdeaLibrary } from './idea-library';
-import { IdeaFinder } from './idea-finder';
+import dynamic from 'next/dynamic';
 import type { IdeaCardData } from './idea-card';
 import { Button } from '@/components/ui/button';
-import { getSessionId } from '@/lib/session-id';
+import { stageIdea } from '@/lib/idea-handoff';
 import { cn } from '@/lib/utils';
 
+const IdeaFinder = dynamic(() => import('./idea-finder').then((m) => m.IdeaFinder), {
+  loading: () => (
+    <p role="status" className="py-5 text-sm text-muted-foreground">
+      Loading questions…
+    </p>
+  ),
+});
+
 const TABS = [
-  { id: 'library', n: '01', label: 'Researched library' },
-  { id: 'finder', n: '02', label: 'Build me one' },
-  { id: 'own', n: '03', label: 'I have my own' },
+  { id: 'library', n: '01', label: 'Browse' },
+  { id: 'finder', n: '02', label: 'Find my fit' },
+  { id: 'own', n: '03', label: 'My idea' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -25,24 +33,37 @@ export function HomeTabs({
   initialTotal: number;
 }) {
   const [active, setActive] = React.useState<TabId>('library');
+  // Keep searches, questionnaire results and drafts in this page only.
+  const [finderVisited, setFinderVisited] = React.useState(false);
+  function selectTab(id: TabId) {
+    if (id === 'finder') setFinderVisited(true);
+    setActive(id);
+  }
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   // Roving focus, so the tab strip behaves the way a tab strip should.
   function onKeyDown(event: React.KeyboardEvent, index: number) {
-    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (delta === 0) return;
+    const vertical = window.matchMedia('(max-width: 639px)').matches;
+    const delta =
+      event.key === 'ArrowRight' || (vertical && event.key === 'ArrowDown')
+        ? 1
+        : event.key === 'ArrowLeft' || (vertical && event.key === 'ArrowUp')
+          ? -1
+          : 0;
+    if (!delta && event.key !== 'Home' && event.key !== 'End') return;
     event.preventDefault();
-    const next = (index + delta + TABS.length) % TABS.length;
-    setActive(TABS[next]!.id);
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? TABS.length - 1
+          : (index + delta + TABS.length) % TABS.length;
+    selectTab(TABS[next]!.id);
     tabRefs.current[next]?.focus();
   }
 
   return (
     <div>
-      <div
-        role="tablist"
-        aria-label="How to pick an idea"
-        className="flex flex-wrap gap-2"
-      >
+      <div role="tablist" aria-label="How to pick an idea" className="flex gap-1 border-b sm:gap-6">
         {TABS.map((tab, index) => (
           <button
             key={tab.id}
@@ -54,36 +75,33 @@ export function HomeTabs({
             aria-selected={active === tab.id}
             aria-controls={`panel-${tab.id}`}
             tabIndex={active === tab.id ? 0 : -1}
-            onClick={() => setActive(tab.id)}
+            onClick={() => selectTab(tab.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'flex items-baseline gap-2 rounded-full border px-4 py-2.5 text-left',
-              'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+              'flex min-h-12 flex-1 items-center justify-center gap-2 border-b-2 px-1 py-2 text-center sm:flex-none sm:py-3',
+              'transition-all duration-300 ease-expo',
               active === tab.id
-                ? 'border-primary/30 bg-primary text-primary-foreground shadow-glow'
-                : 'border-border text-muted-foreground hover:border-primary/35 hover:bg-primary/[0.05] hover:text-foreground',
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
-            <span className="stat text-[0.6875rem] opacity-60">{tab.n}</span>
-            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em]">
-              {tab.label}
+            <span aria-hidden className="stat hidden text-xs sm:inline">
+              {tab.n}
             </span>
+            <span className="text-[.81rem] font-semibold sm:text-sm">{tab.label}</span>
           </button>
         ))}
       </div>
 
-      <div className="pt-8">
+      <div className="pt-5">
         <div
           role="tabpanel"
           id="panel-library"
           aria-labelledby="tab-library"
           hidden={active !== 'library'}
         >
-          {active === 'library' && (
-            <div style={{ animation: 'fade-up var(--dur-base) var(--ease-out-expo) both' }}>
-              <IdeaLibrary initialIdeas={initialIdeas} initialTotal={initialTotal} />
-            </div>
-          )}
+          <h2 className="sr-only">Researched ideas</h2>
+          <IdeaLibrary initialIdeas={initialIdeas} initialTotal={initialTotal} />
         </div>
 
         <div
@@ -92,7 +110,7 @@ export function HomeTabs({
           aria-labelledby="tab-finder"
           hidden={active !== 'finder'}
         >
-          {active === 'finder' && (
+          {finderVisited && (
             <div style={{ animation: 'fade-up var(--dur-base) var(--ease-out-expo) both' }}>
               <IdeaFinder />
             </div>
@@ -100,11 +118,7 @@ export function HomeTabs({
         </div>
 
         <div role="tabpanel" id="panel-own" aria-labelledby="tab-own" hidden={active !== 'own'}>
-          {active === 'own' && (
-            <div style={{ animation: 'fade-up var(--dur-base) var(--ease-out-expo) both' }}>
-              <OwnIdea />
-            </div>
-          )}
+          <OwnIdea />
         </div>
       </div>
     </div>
@@ -125,8 +139,8 @@ function OwnIdea() {
     event.preventDefault();
     if (!valid) return;
     setSubmitting(true);
-    const params = new URLSearchParams({ s: getSessionId(), idea: trimmed });
-    router.push(`/score?${params}`);
+    stageIdea(trimmed);
+    router.push('/begin?draft=1');
   }
 
   return (
@@ -135,9 +149,8 @@ function OwnIdea() {
         Describe your idea
       </label>
       <p className="mt-1.5 text-[0.875rem] text-muted-foreground">
-        Your own idea does not come with validation data, so it will score lower on market
-        evidence than a library idea. That is not a judgement, it is just what we can and cannot
-        check.
+        Tell us what you’ll build and who it’s for. Without research links, your idea may score
+        lower on market evidence.
       </p>
       <textarea
         id="own-idea"
@@ -153,7 +166,7 @@ function OwnIdea() {
         <span className="stat">{trimmed.length}/500</span>
       </div>
       <Button type="submit" className="mt-4" disabled={!valid || submitting}>
-        {submitting ? 'Scoring' : 'Score my idea'}
+        {submitting ? 'Opening…' : 'Continue with my idea'}
       </Button>
     </form>
   );

@@ -1,3 +1,4 @@
+import { openEntry } from '@/lib/wall';
 import { z } from 'zod';
 import { ModerationState } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -43,9 +44,7 @@ export const POST = handler(async (req) => {
   const entry = await prisma.wallOfQuitters.findFirst({
     where: {
       id: entryId,
-      isVisible: true,
-      helpWanted: true,
-      moderation: { not: ModerationState.REMOVED },
+      ...openEntry,
     },
     include: { user: { select: { id: true, email: true, marketingOptOut: true } } },
   });
@@ -67,6 +66,15 @@ export const POST = handler(async (req) => {
   }
 
   const sender = await getCurrentUser();
+  if (sender?.id === entry.user.id)
+    return fail(409, 'own_entry', 'You can manage offers from your dashboard.');
+  if (
+    !(await prisma.wallOfQuitters.findFirst({
+      where: { id: entryId, ...openEntry },
+      select: { id: true },
+    }))
+  )
+    return fail(404, 'not_found', 'That entry is not open for offers.');
   const senderHash = sender
     ? sha256(`user:${sender.id}`)
     : hashIp(req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown');
@@ -109,9 +117,7 @@ export const POST = handler(async (req) => {
   });
 
   return ok({
-    sent: true,
-    // Deliberately vague about delivery. Confirming the email landed would
-    // tell a stranger something about an address they never saw.
-    message: 'Passed on. If they want to take you up on it, they will find you.',
+    submitted: true,
+    message: 'Offer submitted. Your message stays off the Wall.',
   });
 });

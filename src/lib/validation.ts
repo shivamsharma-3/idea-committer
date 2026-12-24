@@ -32,6 +32,7 @@ export const registerSchema = z.object({
   scoreId: z.string().uuid().optional(),
   /// Which product they were trying to enter. See lib/auth-intent.ts.
   intent: z.enum(AUTH_INTENTS).optional(),
+  returnPath: z.string().max(100).optional(),
 });
 
 export const commitmentSchema = z
@@ -42,6 +43,7 @@ export const commitmentSchema = z
 
 export const sprintSetupSchema = z
   .object({
+    sprintId: z.string().uuid().optional(),
     commitment: commitmentSchema,
     scheduleType: z.nativeEnum(ScheduleType),
     customDays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
@@ -59,14 +61,14 @@ export const sprintSetupSchema = z
     /** Required by the refine below when the mode is ACCOUNTABLE. */
     partnerEmail: z.string().trim().toLowerCase().email().max(160).optional(),
   })
-  .refine(
-    (value) => value.scheduleType !== ScheduleType.CUSTOM || value.customDays.length > 0,
-    { message: 'Pick at least one day.', path: ['customDays'] },
-  )
-  .refine(
-    (value) => value.intensityLevel !== IntensityLevel.PUBLIC || Boolean(value.displayName),
-    { message: 'Public sprints need a display name.', path: ['displayName'] },
-  )
+  .refine((value) => value.scheduleType !== ScheduleType.CUSTOM || value.customDays.length > 0, {
+    message: 'Pick at least one day.',
+    path: ['customDays'],
+  })
+  .refine((value) => value.intensityLevel !== IntensityLevel.PUBLIC || Boolean(value.displayName), {
+    message: 'Public sprints need a display name.',
+    path: ['displayName'],
+  })
   .refine(
     (value) => value.intensityLevel !== IntensityLevel.ACCOUNTABLE || Boolean(value.partnerEmail),
     { message: 'Accountable mode needs one person to invite.', path: ['partnerEmail'] },
