@@ -6,6 +6,13 @@ export const previewProjectId = 'prj_oFQTADIpeXAI4SwUSNgeSfV71HWf';
 // The dashboard APP_URL is shared with production. Never use it to build
 // sign-in links, callback destinations or origin checks on a Vercel preview.
 export function applicationOrigin(e) {
+  // The original project still supplies its vercel.app URL. Keep browser
+  // origin validation and emailed links on the same host as the public site.
+  if (e.VERCEL_ENV === 'production' &&
+      (e.VERCEL_PROJECT_ID === previewProjectId ||
+       (!e.VERCEL_PROJECT_ID && e.APP_URL?.replace(/\/$/, '') === 'https://idea-committer.vercel.app'))) {
+    return 'https://www.offpaper.site';
+  }
   if (e.VERCEL_ENV !== 'preview') return e.APP_URL;
   const host = e.VERCEL_URL;
   if (

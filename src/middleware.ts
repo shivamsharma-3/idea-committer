@@ -21,8 +21,23 @@ const digest = (value: string) => createHash('sha256').update(value).digest();
 
 export function middleware(request: NextRequest) {
   const e = process.env;
-  if (!privateStage(e))
-    return process.env.IDEA_PRIVATE_BUILD === '1' ? deny(503) : NextResponse.next();
+  if (!privateStage(e)) {
+    if (process.env.IDEA_PRIVATE_BUILD === '1') return deny(503);
+    const host = request.headers.get('host');
+    if (
+      e.VERCEL_ENV === 'production' &&
+      (host === 'idea-committer.vercel.app' || host === 'offpaper.site') &&
+      applicationOrigin(e) === 'https://www.offpaper.site' &&
+      ['GET', 'HEAD'].includes(request.method) &&
+      !/^\/(?:api|_next)(?:\/|$)/.test(request.nextUrl.pathname)
+    ) {
+      const target = new URL('https://www.offpaper.site');
+      target.pathname = request.nextUrl.pathname;
+      target.search = request.nextUrl.search;
+      return NextResponse.redirect(target, 307);
+    }
+    return NextResponse.next();
+  }
   if (stagingIssues(e).length) return deny(503);
   const origin = new URL(applicationOrigin(e));
   if (request.headers.get('host') !== origin.host || request.nextUrl.protocol !== 'https:')

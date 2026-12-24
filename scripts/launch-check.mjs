@@ -94,6 +94,10 @@ function selfTest() {
     { ADMIN_TOKEN: key() },
   ])
     assert.ok(check({ ...simulated, ...change }, true).length);
+  const production = { VERCEL_ENV: 'production', VERCEL_PROJECT_ID: previewProjectId,
+    APP_URL: 'https://idea-committer.vercel.app' };
+  assert.equal(applicationOrigin(production), 'https://www.offpaper.site');
+  assert.equal(applicationOrigin({ ...production, VERCEL_PROJECT_ID: 'another-project' }), production.APP_URL);
   assert.equal(applicationOrigin(preview), 'https://' + preview.VERCEL_URL);
   for (const changed of [
     { VERCEL_PROJECT_ID: 'another-project' },
