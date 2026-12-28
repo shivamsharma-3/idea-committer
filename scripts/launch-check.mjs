@@ -135,7 +135,7 @@ function selfTest() {
 
 const args = process.argv.slice(2);
 if (args.length === 1 && args[0] === '--self-test') selfTest();
-else if (args.length === 1 && ['--env', '--local-files', '--staging'].includes(args[0])) {
+else if (args.length === 1 && ['--env', '--local-files', '--staging', '--hosted'].includes(args[0])) {
   const fromFiles = args[0] === '--local-files';
   const env = fromFiles ? Object.create(null) : process.env;
   if (fromFiles) {
@@ -144,7 +144,8 @@ else if (args.length === 1 && ['--env', '--local-files', '--staging'].includes(a
       if (existsSync(file)) Object.assign(env, parseEnv(readFileSync(file, 'utf8')));
     }
   }
-  const issues = check(env, args[0] === '--staging');
+  const staging = args[0] === '--staging' || (args[0] === '--hosted' && env.VERCEL_ENV !== 'production');
+  const issues = check(env, staging);
   console.log(
     fromFiles ? 'Local file snapshot only, without variable expansion' : 'Process environment only',
   );

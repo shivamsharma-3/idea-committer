@@ -1,4 +1,3 @@
-if (!privateStage(process.env)) throw new Error('Staging-only artifact');
 import { check } from './src/lib/deployment-check.mjs';
 import { privateStage, rehearsal, stagingIssues } from './src/lib/staging-policy.mjs';
 

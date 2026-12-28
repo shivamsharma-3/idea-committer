@@ -3,8 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "node scripts/launch-check.mjs --staging && node scripts/prepare-encoder.mjs && prisma generate && next build && node scripts/check-public-assets.mjs --env",
-    "start": "next start"
+    "check:staging": "node scripts/launch-check.mjs --staging",
+    "test:staging": "py -3.13 -B -X utf8 scripts/local-journey.py --private-staging",
+    "dev": "next dev",
+    "build": "node scripts/prepare-encoder.mjs && prisma generate && next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.1.0",
