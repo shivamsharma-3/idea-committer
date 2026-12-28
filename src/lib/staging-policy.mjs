@@ -64,6 +64,12 @@ export function simulatedPreview(e) {
   );
 }
 
+export function researchRehearsal(e) {
+  return e.VERCEL_ENV === 'preview' && e.IDEA_STAGE === 'private' &&
+    e.STAGING_RESEARCH === 'dry-run' && (!e.STAGING_SIMULATION || simulatedPreview(e)) &&
+    Boolean(applicationOrigin(e)) && stageDatabaseOK(e);
+}
+
 export function rehearsal(e) {
   return (
     e.IDEA_STAGE === 'rehearsal' &&

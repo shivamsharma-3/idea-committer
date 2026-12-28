@@ -1,7 +1,9 @@
 'use client';
 
+import { MarketDetails } from './market-details';
+import type { Opportunity } from '@/lib/market-scan';
 import * as React from 'react';
-import { ChevronDown, Sparkles, Zap } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   CATEGORY_LABEL,
@@ -16,6 +18,8 @@ import { cn } from '@/lib/utils';
 
 export type IdeaCardData = {
   id?: string;
+  workMode?: string;
+  research?: unknown;
   name: string;
   description: string;
   category: IdeaCategory;
@@ -73,11 +77,19 @@ export function IdeaCard({
           {DIFFICULTY_LABEL[idea.difficulty]}
         </span>
         <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 font-mono text-[0.625rem] font-medium text-primary">
-          <Zap className="size-3" />
-          {aiProfile.stack}
+          {idea.workMode === 'local'
+            ? 'In person'
+            : idea.workMode === 'hybrid'
+              ? 'Hybrid'
+              : 'Remote'}
         </span>
       </div>
 
+      {Boolean(idea.research) && (
+        <p className="mt-3 text-xs font-medium text-primary">
+          {(idea.research as Opportunity).level ?? 'Research lead'}
+        </p>
+      )}
       <h3 className="display-lower tilt-lift mt-4 text-[1.375rem] leading-tight">{idea.name}</h3>
       <p className="mt-1.5 text-pretty text-[0.875rem] leading-relaxed text-muted-foreground">
         {idea.description}
@@ -86,7 +98,9 @@ export function IdeaCard({
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[0.8125rem]">
         <div>
           <dt className="eyebrow">First revenue</dt>
-          <dd className="mt-1 font-mono text-[0.75rem]">{TTFD_LABEL[idea.timeToFirstDollar]}</dd>
+          <dd className="mt-1 font-mono text-[0.75rem]">
+            {idea.research ? 'Test with buyers' : TTFD_LABEL[idea.timeToFirstDollar]}
+          </dd>
         </div>
         <div>
           <dt className="eyebrow">Upfront</dt>
@@ -99,27 +113,29 @@ export function IdeaCard({
           Build guide &amp; sources
           <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
-        {/* Prototype plan */}
-        <div className="mt-1 rounded-lg border border-primary/15 bg-primary/[0.03] p-3 text-[0.8125rem]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-foreground">
-              <Sparkles className="size-3 text-primary" />
-              Prototype plan
-            </span>
-            <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[0.625rem] text-primary">
-              {aiProfile.timeToPrototype}
-            </span>
-          </div>
-          <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
-            {aiProfile.workflow}
-          </p>
-          {idea.firstStep && (
-            <p className="mt-2 border-t border-border/60 pt-1.5 font-mono text-[0.75rem] text-foreground/90">
-              <span className="font-semibold text-primary">First step ·</span> {idea.firstStep}
+        {idea.research ? (
+          <MarketDetails research={idea.research as Opportunity} />
+        ) : (
+          <div className="mt-1 rounded-lg border border-primary/15 bg-primary/[0.03] p-3 text-[0.8125rem]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-foreground">
+                <Sparkles className="size-3 text-primary" />
+                Prototype plan
+              </span>
+              <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[0.625rem] text-primary">
+                {aiProfile.timeToPrototype}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
+              {aiProfile.workflow}
             </p>
-          )}
-        </div>
-
+            {idea.firstStep && (
+              <p className="mt-2 border-t border-border/60 pt-1.5 font-mono text-[0.75rem] text-foreground/90">
+                <span className="font-semibold text-primary">First step ·</span> {idea.firstStep}
+              </p>
+            )}
+          </div>
+        )}
         {idea.requiredSkills.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-1.5">
             {idea.requiredSkills.map((skill) => (

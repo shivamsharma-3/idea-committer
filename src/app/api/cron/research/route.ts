@@ -2,26 +2,64 @@ import { prisma } from '@/lib/prisma';
 import { fail, handler, ok } from '@/lib/api';
 import { checkBearer } from '@/lib/crypto';
 import { env } from '@/lib/env';
-import { runDailyResearch } from '@/lib/research';
-import { isLlmConfigured } from '@/lib/openai';
+import { applyScan, refreshMarketLibrary } from '@/lib/market-library';
+import { cloudIdentity, parseCloudScan } from '@/lib/cloud-research';
 import { waitUntil } from '@vercel/functions';
-import { privateStage } from '@/lib/staging-policy.mjs';
+import { privateStage, researchRehearsal } from '@/lib/staging-policy.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
+export const POST = handler(async (req) => {
+  const preview = privateStage(process.env);
+  if (preview && !researchRehearsal(process.env)) return fail(404, 'disabled', 'Disabled');
+  const token = req.headers.get('authorization')?.match(/^Bearer ([\w.-]+)$/)?.[1];
+  if (!token || token.split('.').length !== 3)
+    return fail(401, 'unauthorized', 'Workflow required');
+  if (Number(req.headers.get('content-length')) > 3500000)
+    return fail(413, 'size', 'Report too large');
+  const body = await req.text();
+  if (Buffer.byteLength(body) > 3500000) return fail(413, 'size', 'Report too large');
+  let runId;
+  try {
+    runId = await cloudIdentity(token, body, preview);
+  } catch {
+    return fail(401, 'unauthorized', 'Workflow verification failed');
+  }
+  let scan;
+  try {
+    scan = parseCloudScan(body);
+  } catch {
+    return fail(422, 'invalid', 'Invalid or expired research report');
+  }
+  const id = 'cloud-research-' + runId;
+  const receipt = await prisma.$transaction(
+    async (tx) => {
+      const claimed = await tx.analyticsEvent.createMany({
+        data: [{ id, name: 'research_run', props: { ok: false } }],
+        skipDuplicates: true,
+      });
+      if (!claimed.count) return { duplicate: true };
+      const result = await applyScan(tx, scan, preview);
+      if (!result.ok) throw Error('Incomplete research');
+      await tx.analyticsEvent.update({
+        where: { id },
+        data: { props: JSON.parse(JSON.stringify({ ...result, runId, source: 'cloud' })) },
+      });
+      return { duplicate: false, published: result.published, evidence: result.evidence.length };
+    },
+    { timeout: 30000 },
+  );
+  return ok({ ok: true, runId, dryRun: preview, ...receipt });
+});
+
 /**
  * The research run. Fires twice a day: 07:00 and 19:00 IST (01:30 and 13:30
  * UTC).
  *
- * Guarded three ways: a shared secret, a lock, and the quality gate inside
- * runDailyResearch itself. The lock matters because schedulers do fire twice,
- * and a duplicate run spends model calls to publish nothing.
- *
- * The window is 10 hours, not 20. Twice-daily runs are 12 hours apart, so the
- * old 20-hour lock would have swallowed the evening run entirely - the job
- * would have looked scheduled and silently only ever run once.
+ * Authenticated, keyless market scans reuse a UTC half-day slot. Concurrent
+ * requests can overlap, so the library also enforces a unique market key.
  */
 /**
  * Has this half-day slot already had its run?
@@ -58,16 +96,14 @@ async function alreadyRanThisSlot(now: Date): Promise<boolean> {
 }
 
 export const GET = handler(async (req) => {
-  if (privateStage(process.env)) return fail(404, 'disabled', 'Research is disabled in staging.');
+  const preview = privateStage(process.env);
+  if (preview && !researchRehearsal(process.env))
+    return fail(404, 'disabled', 'Research is disabled in staging.');
   if (!checkBearer(req.headers.get('authorization'), env.cronSecret)) {
     return fail(401, 'unauthorized', 'Bad cron secret.');
   }
 
-  if (!isLlmConfigured()) {
-    return fail(503, 'llm_unavailable', 'No model configured, so there is nothing to research.');
-  }
-
-  const force = new URL(req.url).searchParams.get('force') === '1';
+  const force = !preview && new URL(req.url).searchParams.get('force') === '1';
   if (!force && (await alreadyRanThisSlot(new Date()))) {
     return ok({ skipped: true, reason: 'this half-day slot has already run' });
   }
@@ -88,7 +124,7 @@ export const GET = handler(async (req) => {
   waitUntil(
     (async () => {
       try {
-        const result = await runDailyResearch();
+        const result = await refreshMarketLibrary(preview);
         await prisma.analyticsEvent.create({
           data: {
             name: 'research_run',

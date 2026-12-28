@@ -86,7 +86,9 @@ export const POST = handler(async (req) => {
 
   const quitRate = idea && idea.attemptCount > 0 ? idea.quitCount / idea.attemptCount : null;
 
+  const market=idea?.research as import('@/lib/market-scan').Opportunity|null;
   const result = await scoreIdea({
+    researchBrief:market? [market.mode,market.authors+' separate askers. No confirmed sales.',market.equipment,market.trial,'Do not reward an untested price. Check feasibility within time and budget.'].join(' '):undefined,
     ideaText,
     idea,
     skills: user?.skills ?? [],
@@ -109,7 +111,7 @@ export const POST = handler(async (req) => {
     result.scores,
     {
       provenance: idea ? (idea.sourceUrl ? 'library_sourced' : 'library_unsourced') : 'own_idea',
-      hasSuccessExamples: Array.isArray(idea?.successExamples) && idea.successExamples.length > 0,
+      hasSuccessExamples: !market && Array.isArray(idea?.successExamples) && idea.successExamples.length > 0,
       attemptCount: idea?.attemptCount ?? 0,
       quitRate,
       seriousness: input.seriousness ?? null,

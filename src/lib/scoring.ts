@@ -206,6 +206,7 @@ function firstMoveFor(dimension: CommitmentDimension, minutes: number | null) {
 
 export type ScoreContext = {
   ideaText: string;
+  researchBrief?:string;
   idea?: Pick<
     IdeaLibrary,
     | 'name'
@@ -403,7 +404,7 @@ function describeIdea(ctx: ScoreContext): string {
       `ALSO IN OUR LIBRARY AS: ${ctx.idea.name}: ${ctx.idea.description}`,
       `CATEGORY: ${ctx.idea.category}`,
       `HOW IT REACHED THE LIBRARY: ${ctx.idea.source}`,
-      `TYPICAL TIME TO FIRST DOLLAR: ${ctx.idea.timeToFirstDollar}`,
+      ctx.researchBrief ?? `TYPICAL TIME TO FIRST DOLLAR: ${ctx.idea.timeToFirstDollar}`,
       `TYPICAL UPFRONT COST: ${ctx.idea.upfrontCost}`,
     );
   } else {

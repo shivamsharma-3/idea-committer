@@ -7,7 +7,7 @@ const config: Config = {
   theme: {
     container: { center: true, padding: '1.5rem', screens: { '2xl': '1100px' } },
     extend: {
-      maxWidth: { measure: '72rem' },
+      maxWidth: { measure: 'var(--site-width, 72rem)' },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',

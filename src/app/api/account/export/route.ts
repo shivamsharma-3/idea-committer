@@ -19,6 +19,7 @@ export async function GET() {
             include: { proofs: true, stuck: true, skips: true },
           },
           plan: true,
+          salesProgress: true,
           wallEntry: true,
         },
         orderBy: { createdAt: 'asc' },

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { applicationOrigin, privateStage, stagingIssues } from './lib/staging-policy.mjs';
+import {
+  applicationOrigin,
+  privateStage,
+  stagingIssues,
+  researchRehearsal,
+} from './lib/staging-policy.mjs';
 
 export const config = { runtime: 'nodejs' };
 
@@ -43,9 +48,12 @@ export function middleware(request: NextRequest) {
   if (request.headers.get('host') !== origin.host || request.nextUrl.protocol !== 'https:')
     return deny(403);
   const path = request.nextUrl.pathname;
-  if (/^\/(?:api\/)?admin(?:\/|$)/i.test(path) || /^\/api\/cron\/research\/?$/i.test(path))
+  const research = /^\/api\/cron\/research\/?$/i.test(path);
+  if (/^\/(?:api\/)?admin(?:\/|$)/i.test(path) || (research && !researchRehearsal(e)))
     return deny(404);
-  const job = /^\/api\/cron\/(checkins|lifecycle)$/.test(path);
+  // The route verifies the workflow identity and payload before accepting a dry run.
+  if (research && request.method === 'POST') return protect(NextResponse.next());
+  const job = research || /^\/api\/cron\/(checkins|lifecycle)$/.test(path);
   const expected = job
     ? 'Bearer ' + e.CRON_SECRET
     : 'Basic ' + Buffer.from('tester:' + e.STAGING_ACCESS_KEY).toString('base64');

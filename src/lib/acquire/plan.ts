@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { unverifiedOutreach } from '../outreach-policy';
 import { chatJson } from '../openai';
 import { env } from '../env';
 import type { Check } from '../verify';
@@ -82,6 +83,7 @@ const SYSTEM = `You write one week of customer-acquisition work for a founder wh
 has built something and has nobody using it. Seven days, one task per day.
 
 THE CORE CONVERSION FUNNEL:
+For hands-on services, use local partners and permission-based demonstrations. Test travel time, supplies and a booking slot. For paid campaigns quote a specific price to interested people, record anonymized offers and payments separately, and adapt if nobody buys. Proof must never depend on someone else replying or paying.
 Choose the progression matching the PRIMARY CHANNEL:
 
 For DIRECT OUTBOUND / COLD EMAIL / LINKEDIN (B2B / Local Practices / Companies):
@@ -237,7 +239,15 @@ export async function campaignPlan(
     days.push(toDay(task, i + 1, primary));
   }
 
-  return { days, degraded };
+  const alternative = shortWeek(primary, intake);
+  return {
+    days: days.map((day, i) => {
+      if (!unverifiedOutreach([day.title, day.description, day.deliverable, day.channel].join(' ')))
+        return day;
+      return alternative[i]!;
+    }),
+    degraded,
+  };
 }
 
 function toDay(
@@ -342,7 +352,7 @@ export function shortWeek(primary: ChannelScore | null, intake: Intake): Campaig
       'Find five potential users',
       direct
         ? `Search public business directories for “${audience}”. Save five relevant profiles or websites.`
-        : `Use the searches on your People page to find “${audience}” on ${channel}. Save five relevant discussions or profiles.`,
+        : `Look for “${audience}” on ${channel} if you have access, or use public directories. Save five relevant discussions or profiles and check the rules before contacting anyone.`,
       'Five distinct public links',
       'Start with people who have a reason to care about the problem.',
       [{ type: 'min_urls', count: 5 }],
@@ -385,7 +395,7 @@ export function shortWeek(primary: ChannelScore | null, intake: Intake): Campaig
     session(
       6,
       'Try the revised question',
-      'Use the remaining three examples. Personalize each question and share it only where welcome. Skip anyone who declined.',
+      'Personalize three questions. Check the channel rules and only share where welcome. Keep drafts if access is restricted. Skip anyone who declined.',
       'A note on the questions you tried or saved',
       'Comparing the two rounds helps you choose which question to keep.',
     ),

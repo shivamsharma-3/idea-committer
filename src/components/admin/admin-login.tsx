@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export function AdminLogin() {
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => setReady(true), []);
   const [token, setToken] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
@@ -20,7 +22,7 @@ export function AdminLogin() {
       const response = await fetch('/api/admin/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ token: token.trim() }),
       });
 
       if (response.ok) {
@@ -43,6 +45,7 @@ export function AdminLogin() {
       <Input
         id="admin-token"
         type="password"
+        disabled={!ready}
         autoComplete="off"
         value={token}
         onChange={(event) => setToken(event.target.value)}
@@ -54,7 +57,7 @@ export function AdminLogin() {
           {error}
         </p>
       )}
-      <Button type="submit" disabled={pending || token.length === 0} className="mt-4">
+      <Button type="submit" disabled={pending || !token.trim()} className="mt-4">
         {pending ? 'Checking' : 'Sign in'}
       </Button>
     </form>

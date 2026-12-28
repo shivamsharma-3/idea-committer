@@ -1,25 +1,24 @@
-import type { Metadata } from 'next';
+import { marketingMeta } from '@/lib/marketing-meta';
 import Link from 'next/link';
 import { LegalPage, List, Section } from '@/components/legal-page';
 
-export const metadata: Metadata = {
-  title: 'Terms',
-  description: 'The terms you agree to by using Off Paper.',
-};
+export const metadata = marketingMeta(
+  '/terms',
+  'Terms',
+  'The terms you agree to by using Off Paper.',
+);
 
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of Service" updated="31 August 2026">
       <Section title="What this service is">
         <p>
-          Off Paper scores an idea, then runs a 30-day sprint where we email you one question
-          a day and an AI coach replies to what you write. It is a structure for finishing things.
-          It is not therapy, not medical or mental-health care, not legal advice, and not financial
+          Off Paper scores an idea, then runs a 30-day sprint where we email you one question a day
+          and an AI coach replies to what you write. It is a structure for finishing things. It is
+          not therapy, not medical or mental-health care, not legal advice, and not financial
           advice.
         </p>
-        <p>
-          You must be at least 16 to use it. One account per person.
-        </p>
+        <p>You must be at least 16 to use it. One account per person.</p>
       </Section>
 
       <Section title="Your account">
@@ -34,12 +33,12 @@ export default function TermsPage() {
       <Section title="What you commit to, and what we do about it">
         <p>
           Your commitment is yours. We do not verify it at this tier, we take your word for it at
-          the last day, and nothing here is enforceable against you. You can quit any sprint at any time
-          from your dashboard, instantly, with no penalty and no attempt to talk you out of it.
+          the last day, and nothing here is enforceable against you. You can quit any sprint at any
+          time from your dashboard, instantly, with no penalty and no attempt to talk you out of it.
         </p>
         <p>
-          Two things are fixed once a sprint starts: the commitment text and the privacy level.
-          That is the mechanism working as designed, not a limitation we intend to remove.
+          Two things are fixed once a sprint starts: the commitment text and the privacy level. That
+          is the mechanism working as designed, not a limitation we intend to remove.
         </p>
       </Section>
 
@@ -62,18 +61,18 @@ export default function TermsPage() {
         <p>
           Automated moderation runs over everything before it appears anywhere, and flagged content
           is held for a person to review within 24 hours. Public posts can be reported by anyone,
-          and a reported post comes down within seven days if we have not reviewed it sooner. We
-          can remove content or close an account for breaking these rules, and we will tell you
-          what happened and why.
+          and a reported post comes down within seven days if we have not reviewed it sooner. We can
+          remove content or close an account for breaking these rules, and we will tell you what
+          happened and why.
         </p>
       </Section>
 
       <Section title="Brutal Mode and money">
         <p>
-          Brutal Mode is not available. When it launches it will work as a commitment contract:
-          your own deposit, held in escrow, returned to you if a human witness verifies you
-          finished, or donated to a charity you chose in advance if they do not. There is no pool,
-          no prize, and no one wins your money. We do not take a cut of deposits.
+          Brutal Mode is not available. When it launches it will work as a commitment contract: your
+          own deposit, held in escrow, returned to you if a human witness verifies you finished, or
+          donated to a charity you chose in advance if they do not. There is no pool, no prize, and
+          no one wins your money. We do not take a cut of deposits.
         </p>
         <p>
           Nothing on the site charges you anything today. Choosing an anti-charity during setup
@@ -118,8 +117,15 @@ export default function TermsPage() {
           active sprint before the change takes effect.
         </p>
         <p>
-          Questions go to <a className="underline underline-offset-4" href="mailto:ideacommitter@gmail.com">ideacommitter@gmail.com</a>. What
-          we do with your data is set out in the <Link className="underline underline-offset-4" href="/privacy">Privacy Policy</Link>.
+          Questions go to{' '}
+          <a className="underline underline-offset-4" href="mailto:ideacommitter@gmail.com">
+            ideacommitter@gmail.com
+          </a>
+          . What we do with your data is set out in the{' '}
+          <Link className="underline underline-offset-4" href="/privacy">
+            Privacy Policy
+          </Link>
+          .
         </p>
       </Section>
     </LegalPage>

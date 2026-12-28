@@ -3,7 +3,9 @@ import { LogOut, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export function AdminTools() {
+  const [ready, setReady] = useState(false);
   useEffect(() => {
+    setReady(true);
     function verify(e: PageTransitionEvent) {
       if (e.persisted) window.location.reload();
     }
@@ -48,7 +50,7 @@ export function AdminTools() {
       <button
         type="button"
         className="flex min-h-10 items-center gap-2 hover:underline"
-        disabled={busy}
+        disabled={busy || !ready}
         onClick={signOut}
       >
         <LogOut size={15} />

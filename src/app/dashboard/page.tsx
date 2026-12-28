@@ -50,6 +50,7 @@ const ENDED: SprintStatus[] = [
   SprintStatus.QUIT,
 ];
 
+import { SaleProgress } from '@/components/sale-progress';
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -64,8 +65,9 @@ export default async function DashboardPage({
       where: { userId: user.id, status: { in: LIVE } },
       orderBy: { createdAt: 'desc' },
       include: {
+        salesProgress:true,
         plan: { select: { id: true } },
-        idea: { select: { name: true, category: true, difficulty: true } },
+        idea: { select: { research:true,name: true, category: true, difficulty: true } },
       },
     }),
     prisma.sprint.findFirst({
@@ -325,6 +327,7 @@ export default async function DashboardPage({
           </p>
         )}
 
+      <SaleProgress sprintId={sprint.id} initial={sprint.salesProgress} trial={(sprint.idea?.research as {trial?:string}|null)?.trial} currency={(sprint.idea?.research as {currency?:string}|null)?.currency} />
       {sprint.reviewOpenedAt && !paused && (
         <div id="review" className="scroll-mt-24">
           <StallPanel missedDays={sprint.consecutiveMisses} />

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import { marketingMeta } from '@/lib/marketing-meta';
 import { HomeTabs } from '@/components/home/home-tabs';
 import { IdeaLattice } from '@/components/idea-lattice';
 import type { IdeaCardData } from '@/components/home/idea-card';
@@ -7,11 +7,11 @@ import { bucketQuitReasons } from '@/lib/ideas';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Ideas',
-  description:
-    'Explore ideas by skill, budget and time to first revenue. Pick one to preview your first task.',
-};
+export const metadata = marketingMeta(
+  '/ideas',
+  'Ideas',
+  'Explore ideas by skill, budget and time to first revenue. Pick one to preview your first task.',
+);
 
 /**
  * Browsing, moved off the landing page.

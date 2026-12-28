@@ -361,6 +361,9 @@ model MagicLinkToken {
 // ---------------------------------------------------------------------------
 
 model IdeaLibrary {
+  workMode String @default("remote")
+  research Json?
+  marketKey String? @unique
   id                String            @id @default(uuid())
   name              String
   description       String
@@ -477,7 +480,21 @@ model L1Score {
 // Sprints
 // ---------------------------------------------------------------------------
 
+model SalesProgress {
+  sprintId String @id
+  sprint Sprint @relation(fields: [sprintId],references:[id], onDelete:Cascade)
+  outreach Int
+  replies Int
+  offers Int
+  sales Int
+  currency String
+  receipts Int
+  costs Int
+  updatedAt DateTime @updatedAt
+}
+
 model Sprint {
+  salesProgress SalesProgress?
   id            String       @id @default(uuid())
   userId        String
   tier          SprintTier   @default(L2)

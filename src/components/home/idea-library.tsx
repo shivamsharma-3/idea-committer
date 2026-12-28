@@ -113,6 +113,7 @@ export function IdeaLibrary({
   const [loading, setLoading] = React.useState(false);
   const [choosing, setChoosing] = React.useState<string | null>(null);
 
+  const [mode, setMode] = React.useState('');
   const [category, setCategory] = React.useState('');
   const [difficulty, setDifficulty] = React.useState('');
   const [cost, setCost] = React.useState('');
@@ -127,13 +128,14 @@ export function IdeaLibrary({
   const pending = React.useRef<AbortController | null>(null);
   const selectedParams = React.useMemo(() => {
     const params = new URLSearchParams({ sort });
+    if (mode) params.set('mode', mode);
     if (category) params.set('category', category);
     if (difficulty) params.set('difficulty', difficulty);
     if (cost) params.set('cost', cost);
     if (speed) params.set('ttfd', speed);
     if (query.trim()) params.set('q', query.trim());
     return params.toString();
-  }, [category, difficulty, cost, speed, query, sort]);
+  }, [mode, category, difficulty, cost, speed, query, sort]);
   async function loadMore() {
     if (loading || more || failed) return;
     const controller = new AbortController();
@@ -160,9 +162,12 @@ export function IdeaLibrary({
     }
   }
   React.useEffect(() => () => pending.current?.abort(), []);
-  const applied = [category, difficulty, cost, speed, sort !== 'popular'].filter(Boolean).length;
+  const applied = [mode, category, difficulty, cost, speed, sort !== 'popular'].filter(
+    Boolean,
+  ).length;
 
   function reset() {
+    setMode('');
     setCategory('');
     setDifficulty('');
     setCost('');
@@ -216,6 +221,24 @@ export function IdeaLibrary({
 
   return (
     <div>
+      <div role="group" aria-label="Where you work" className="mb-5 flex flex-wrap gap-2">
+        {[
+          ['', 'All ideas'],
+          ['remote', 'Remote'],
+          ['local', 'In person'],
+          ['hybrid', 'Hybrid'],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={mode === value}
+            onClick={() => setMode(value!)}
+            className="min-h-11 rounded-full border px-4 text-sm transition-colors hover:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-2 sm:gap-3">
         <div className="relative min-w-[8rem] flex-1 lg:min-w-[14rem]">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />

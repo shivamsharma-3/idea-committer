@@ -76,6 +76,11 @@ const B2B =
 const TECHNICAL =
   /\b(developer|dev\b|engineer|programmer|coder|designer|indie hacker|maker|devops|data scientist|technical|sysadmin)/i;
 
+function isLocalService(input: Intake) {
+  return /\b(in[- ]person|on[- ]site|neighbou?rhood|pop[- ]up|local pickup|doorstep|house calls?|repotting|photo digitization|bike wash)\b/i.test(
+    [input.audience, input.idealUsers, input.problem].join(' '),
+  );
+}
 function read(input: Intake): Signals {
   const who = `${input.audience} ${input.idealUsers}`;
   const indie = INDIE_BUILDER.test(who);
@@ -244,7 +249,17 @@ export function scoreChannels(input: Intake): ChannelScore[] {
   const signals = read(input);
 
   return CHANNELS.map((channel) => {
-    const parts = channel.score(signals, input);
+    const parts =
+      isLocalService(input) && channel.id === 'partners'
+        ? {
+            fit: 10,
+            reach: 9,
+            effort: 7,
+            cost: 9,
+            speed: 9,
+            why: 'Ask a nearby club or shop for permission to run one small demonstration. Offer a clear price and a time slot to interested visitors.',
+          }
+        : channel.score(signals, input);
     const total =
       parts.fit * WEIGHT.fit +
       parts.reach * WEIGHT.reach +
@@ -290,6 +305,13 @@ function cleanQueryText(text: string): string {
 
 export function searchQueries(input: Intake): string[] {
   const audience = firstNoun(input.audience);
+  if (isLocalService(input))
+    return [
+      audience + ' local clubs',
+      audience + ' workshops near me',
+      audience + ' neighborhood events',
+      audience + ' independent stores',
+    ];
   const problem = clip(cleanQueryText(input.problem), 6);
   const shortProblem = clip(cleanQueryText(input.problem), 4);
   const alt = clip(cleanQueryText(input.alternative), 4);

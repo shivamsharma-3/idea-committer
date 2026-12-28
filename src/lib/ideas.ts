@@ -23,6 +23,7 @@ import { DIFFICULTY_SYNONYMS, looseEnum, parseEach } from './llm-parse';
  */
 
 export type IdeaAnswers = {
+  workMode?: string;
   skills: string[];
   dailyHours: number;
   budget: Budget;
@@ -31,6 +32,7 @@ export type IdeaAnswers = {
 };
 
 export type GeneratedIdea = {
+  workMode?: string;
   name: string;
   description: string;
   category: IdeaCategory;
@@ -82,6 +84,7 @@ const ideaSchema = z.preprocess(
   z.object({
     name: z.string().min(3).max(120),
     description: z.string().min(20).max(400),
+    workMode: z.enum(['local', 'remote', 'hybrid']).optional(),
     category: looseEnum(IdeaCategory, IdeaCategory.OTHER),
     difficulty: looseEnum(Difficulty, Difficulty.INTERMEDIATE, DIFFICULTY_SYNONYMS),
     timeToFirstDollar: looseEnum(TimeToFirstDollar, TimeToFirstDollar.TWO_TO_4_WEEKS),
@@ -111,7 +114,7 @@ const SYSTEM = `${BASE_CONTRACT}
 
 You suggest concrete, buildable business ideas for one specific person, based on what they told you.
 
-Each idea must be:
+Use local for hands-on work with a customer, hybrid for physical and digital delivery, remote for fully online work. Honor their delivery choice. Include realistic supplies, preparation and travel within time and cost. For local work avoid hazardous, licensed or regulated services. State the buyer and a test price.\nEach idea must be:
 - Buildable solo, start to revenue, in 14-45 days at their stated hours.
 - Genuinely matched to the skills they listed. Do not suggest a coding product to someone who listed only writing and design.
 - Within their stated budget. If they said zero, every idea must be startable free.
@@ -123,11 +126,12 @@ For "whyThisFits", reference their actual answers explicitly: the skills they na
 
 For "firstStep", give the single concrete thing they would do on day one.
 
-Give 3 to 5 ideas, varied in category and difficulty. At least one should be easier than the others.
+Give 3 to 5 ideas for distinct buyers or workflows. For each firstStep, test the riskiest assumption with one reachable buyer before investing in a build. Vary category and difficulty. At least one should be easier than the others.
 
 Return JSON in EXACTLY this shape. Every field is required on every idea. Use the literal enum values given, not your own wording, and never merge "name" and "description" into one field:
 
 {"ideas":[{
+  "workMode":"remote" | "local" | "hybrid",
   "name": "short product name, under 12 words",
   "description": "what it is and who buys it, 1-2 sentences",
   "category": "SAAS" | "CONTENT" | "FREELANCE" | "ECOMMERCE" | "TOOL" | "TEMPLATE" | "SERVICE" | "OTHER",
@@ -142,6 +146,7 @@ Return JSON in EXACTLY this shape. Every field is required on every idea. Use th
 
 function describeAnswers(answers: IdeaAnswers, avoid: string[]): string {
   const lines = [
+    'DELIVERY: ' + (answers.workMode || 'any mix of remote, in-person and hybrid'),
     `SKILLS: ${answers.skills.join(', ') || 'not stated'}`,
     `HOURS PER DAY: ${answers.dailyHours}`,
     `BUDGET: ${answers.budget}`,

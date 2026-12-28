@@ -36,6 +36,7 @@ export const metadata: Metadata = {
  *    portfolio piece, and it is built entirely from proof they already
  *    submitted.
  */
+import { SaleProgress } from '@/components/sale-progress';
 export default async function SummaryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
@@ -44,7 +45,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
 
   const sprint = await prisma.sprint.findFirst({
     where: { id, userId: user.id },
-    include: { plan: true, idea: true },
+    include: { plan: true, idea: true,salesProgress:true },
   });
   if (!sprint) notFound();
 
@@ -87,6 +88,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
         </Button>
       )}
 
+      {(live||sprint.status===SprintStatus.COMPLETED||sprint.status===SprintStatus.INCOMPLETE)&&<SaleProgress sprintId={sprint.id} initial={sprint.salesProgress} trial={(sprint.idea?.research as {trial?:string}|null)?.trial} currency={(sprint.idea?.research as {currency?:string}|null)?.currency}/>}
       {/* ---- What you committed to -------------------------------------- */}
       <div className="mt-8 border-l-2 border-primary bg-muted/40 p-4">
         <p className="text-[0.8125rem] uppercase tracking-[0.07em] text-muted-foreground">

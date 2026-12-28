@@ -1,11 +1,20 @@
+import { EvidenceView } from '@/components/admin/evidence-view';
 import type { Metadata } from 'next';
 
-import { LayoutDashboard, Users, Activity, ShieldCheck, Globe2, LockKeyhole } from 'lucide-react';
+import {
+  BookOpen,
+  LayoutDashboard,
+  Users,
+  Activity,
+  ShieldCheck,
+  Globe2,
+  LockKeyhole,
+} from 'lucide-react';
 import { AdminTools } from '@/components/admin/tools';
 import { VisitorAnalyticsView } from '@/components/admin/visitor-analytics';
 import { EventLog } from '@/components/admin/event-log';
 import { Suspense } from 'react';
-import { ModerationState } from '@prisma/client';
+import { Prisma, ModerationState } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { loadOverview, loadEvents, loadVisitorAnalytics, isAdmin, loadPeople } from '@/lib/admin';
 import { env } from '@/lib/env';
@@ -109,10 +118,11 @@ async function loadQueue(): Promise<QueueItem[]> {
 
 const pages = [
   ['overview', 'Overview', LayoutDashboard],
+  ['research', 'Research', BookOpen],
   ['visitors', 'Visitors', Globe2],
   ['events', 'Events', Activity],
   ['people', 'Users', Users],
-  ['queue', 'Moderation', ShieldCheck],
+  ['queue', 'Review', ShieldCheck],
 ] as const;
 
 export default async function AdminPage({
@@ -132,18 +142,25 @@ export default async function AdminPage({
           <h1 className="display mt-3 text-4xl">Admin dashboard</h1>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
             {env.adminToken
-              ? 'Enter the admin token to start a 12-hour session. Sign out when you finish on a shared device.'
-              : 'Admin access is disabled in this environment. No account or analytics data has been loaded.'}
+              ? 'Use your private admin token for a 12-hour session. Sign out when you finish.'
+              : 'Admin sign-in is disabled here. The owner must configure a separate ADMIN_TOKEN on this deployment. Preview access stays disabled.'}
           </p>
           {env.adminToken && <AdminLogin />}
         </div>
       </div>
     );
   }
-  const ranged = tab !== 'people' && tab !== 'queue';
+  const ranged = tab !== 'research' && tab !== 'people' && tab !== 'queue';
   let content;
   try {
-    if (tab === 'people') {
+    if (tab === 'research') {
+      const run = await prisma.analyticsEvent.findFirst({
+        where: { name: 'research_run', props: { path: ['evidence'], not: Prisma.AnyNull } },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, props: true },
+      });
+      content = <EvidenceView run={run} />;
+    } else if (tab === 'people') {
       const filter =
         params.filter === 'review' ? 'review' : params.filter === 'active' ? 'active' : 'all';
       content = (
@@ -155,8 +172,7 @@ export default async function AdminPage({
         <section>
           <h2 className="display text-2xl">Review queue</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Safety incidents first, then held content and reports. Showing up to 25 incidents, 50
-            flags and 25 reports, oldest first within each group.
+            Oldest first within each group · Up to 25 incidents, 50 flags and 25 reports.
           </p>
           <ModerationQueue items={items} />
         </section>
@@ -165,8 +181,7 @@ export default async function AdminPage({
       content = (
         <section className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Visitor estimates include opted-in browser tabs. Local traffic is excluded. A person
-            using more than one tab may count more than once.
+            Counts opted-in tabs, excluding local traffic. One person can have multiple tabs.
           </p>
           <VisitorAnalyticsView visitors={await loadVisitorAnalytics(range)} />
         </section>
@@ -180,8 +195,7 @@ export default async function AdminPage({
       content = (
         <section className="min-w-0">
           <p className="mb-4 text-sm text-muted-foreground">
-            Counts cover the whole period. Search the latest 60 records of the selected type. Only
-            numeric and yes/no details are shown.
+            Totals cover the period. Search the latest 60 records by type.
           </p>
           <EventLog key={range + event} selected={event} {...events} />
         </section>
@@ -198,26 +212,26 @@ export default async function AdminPage({
     );
   }
   return (
-    <div className="mx-auto w-full max-w-[76rem] px-4 pb-16 pt-8 sm:px-7 sm:pt-11">
+    <div className="mx-auto w-full max-w-[72rem] px-4 pb-16 pt-6 sm:px-7 sm:pt-9">
       <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
         <div>
-          <p className="eyebrow">Off Paper · Admin</p>
-          <h1 className="display mt-2 text-4xl sm:text-5xl">
-            {tab === 'overview' ? 'Dashboard' : label}
+          <p className="eyebrow mb-1">Off Paper / Admin</p>
+          <h1 className="display text-4xl sm:text-5xl">
+            {tab === 'overview' ? 'Sprint journal' : label}
           </h1>
         </div>
         <AdminTools />
       </header>
       <nav
         aria-label="Admin sections"
-        className="mb-6 mt-5 flex flex-wrap gap-x-4 border-b sm:gap-x-8"
+        className="mb-5 mt-4 grid grid-cols-3 border-b sm:flex sm:gap-x-7"
       >
         {pages.map(([id, title, Icon]) => (
           <a
             key={id}
             href={'/admin?tab=' + id + '&range=' + range}
             aria-current={id === tab ? 'page' : undefined}
-            className="inline-flex min-h-12 items-center gap-1.5 border-b-2 border-transparent text-[.8125rem] font-medium text-muted-foreground hover:text-primary aria-[current=page]:border-primary aria-[current=page]:text-primary sm:gap-2 sm:text-sm"
+            className="inline-flex min-h-14 flex-col justify-center items-center gap-1 sm:min-h-11 sm:flex-row border-b-2 border-transparent text-[.6875rem] font-medium text-muted-foreground hover:text-primary aria-[current=page]:border-primary aria-[current=page]:text-primary sm:gap-2 sm:text-sm"
           >
             <Icon className="size-4" aria-hidden />
             {title}
@@ -225,11 +239,11 @@ export default async function AdminPage({
         ))}
       </nav>
       {ranged && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <h2 className="text-base font-semibold">{RANGE_LABEL[range]}</h2>
+            <h2 className="text-sm font-semibold">{RANGE_LABEL[range]}</h2>
             <span className="text-xs text-muted-foreground">
-              Updated {new Date().toISOString().slice(11, 16)} UTC
+              As of {new Date().toISOString().slice(11, 16)} UTC
             </span>
           </div>
           <Suspense>

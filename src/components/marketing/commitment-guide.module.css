@@ -1,6 +1,6 @@
 .guide {
   scroll-margin-top: 4.25rem;
-  max-width: 72rem;
+  max-width: var(--site-width, 72rem);
   margin: auto;
   display: grid;
   grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);

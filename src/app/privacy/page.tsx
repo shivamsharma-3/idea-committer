@@ -1,11 +1,13 @@
+import { marketingMeta } from '@/lib/marketing-meta';
 import Link from 'next/link';
 import { LegalPage, Section } from '@/components/legal-page';
 import { Measurement } from '@/components/measurement';
 
-export const metadata = {
-  title: 'Privacy',
-  description: 'How we use your data and how to manage it.',
-};
+export const metadata = marketingMeta(
+  '/privacy',
+  'Privacy',
+  'How we use your data and how to manage it.',
+);
 
 export default function PrivacyPage() {
   return (

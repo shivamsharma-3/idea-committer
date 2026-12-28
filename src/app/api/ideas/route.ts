@@ -45,10 +45,12 @@ export const GET = handler(async (req) => {
   ];
 
   const search = params.get('q')?.trim();
+  const mode = params.get('mode');
   const skills = params.getAll('skill').filter(Boolean);
 
   const where: Prisma.IdeaLibraryWhereInput = {
     isActive: true,
+    ...(mode && ['remote','local','hybrid'].includes(mode)?{workMode:mode}:{}),
     ...(enumParam(params.get('category'), IdeaCategory) && {
       category: enumParam(params.get('category'), IdeaCategory),
     }),

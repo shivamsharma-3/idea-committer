@@ -164,7 +164,9 @@ export const POST = handler(async (req) => {
     pace = body.pace as Exclude<Pace, 'AI_RECOMMENDED'>;
   }
 
+  const opportunity=sprint.idea?.research as import('@/lib/market-scan').Opportunity|null;
   const input: PlanInput = {
+    ...(opportunity ? {deliveryBrief: [opportunity.mode+' delivery.',opportunity.equipment,opportunity.trial,'Estimated minutes per pilot: '+opportunity.minutes+'. Split work across days if needed. Price is a hypothesis.'].join(' ')}:{}),
     ideaText,
     commitment: sprint.commitment,
     idea: sprint.idea,

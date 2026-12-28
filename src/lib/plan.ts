@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { permissionTask, unverifiedOutreach } from './outreach-policy';
 import { Pace, Phase, ProofKind, ToolChoice, type Budget, type IdeaLibrary } from '@prisma/client';
 import { chatJson } from './openai';
 import { FAMILY_CHECKS, readChecks, type Check, type ProofFamily } from './verify';
@@ -41,6 +42,7 @@ import {
 
 export type PlanInput = {
   ideaText: string;
+  deliveryBrief?: string;
   commitment: string;
   idea?: Pick<
     IdeaLibrary,
@@ -150,6 +152,8 @@ function describeInput(input: PlanInput): string {
 
   return [
     `IDEA: ${input.ideaText}`,
+    input.deliveryBrief ?? '',
+    'For commercial goals, identify a reachable buyer and test willingness to pay before substantial building. Show one sample, quote a price and define a deliverable. Finish with a real offer, delivery plan, and a follow-up based on replies and collected revenue. If there is no sale, test a narrower offer. For personal or free projects measure usage instead. Never require a reply or sale to pass proof. Accept a redacted offer or anonymized tally. For physical work plan supplies, consent, travel and handoff instead of a website.',
     input.idea
       ? `LIBRARY IDEA: ${input.idea.name} - ${input.idea.description} (category ${input.idea.category}, difficulty ${input.idea.difficulty})`
       : 'LIBRARY IDEA: none, this is their own idea.',
@@ -243,10 +247,10 @@ function acquisitionRules(targetDays: number | null, budget: PlanInput['budget']
       : '- The first half must not require a domain or any paid platform. Put a domain purchase around the two-thirds mark, if one is needed at all.';
 
   const acquisition = short
-    ? "- The final quarter is still ACQUISITION ONLY, but it is short: pick the ONE channel where this idea's buyers already are, and spend those days posting there and talking to people directly. No Product Hunt launch - a launch on day six of a seven-day sprint lands on an empty page."
+    ? '- The final quarter is acquisition only. Identify one reachable audience, check access and permission, then draft an invitation.'
     : '- Choose one or two channels the intended buyers already use. Spend the final quarter inviting specific people, measuring responses and refining the offer. Fit outreach volume to their daily time.';
 
-  return `${paidPlatform}\n${acquisition}`;
+  return `${paidPlatform}\n${acquisition}\nNever assume access or permission. Do not invent communities. Always allow private drafts instead of posting.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -324,7 +328,7 @@ EVERY TASK NEEDS
   2. MODERN HIGH-LEVERAGE TOOLS:
      - Prescribe standard, accessible, modern developer & builder tools (Cursor, Claude, v0 by Vercel, Lovable, Supabase, GitHub, Vercel, Stripe, Resend, Carrd). Name exact commands (e.g. "npx create-next-app@latest ./ --typescript --tailwind --app") and exact file paths.
   3. EXACT OUTREACH & LAUNCH SCRIPTS:
-     - If reaching out, posting, or launching, provide the exact email subject line, Reddit/community post title, and message template in quotes ready to personalize and send.
+     - For outreach, prepare a draft for a user-selected channel. Require permission before sending. Never require public posts, screenshots of private replies or an audience the builder may not have.
   4. ZERO MANUAL TRANSCRIPTION OR FORMATTING BUSYWORK:
      - Never instruct the user to manually adjust font sizes, set table borders, or retype lists into tables. The human builder's time is valuable: focus their effort on high-leverage execution (evaluating generated output, making architectural decisions, integrating APIs, deploying live, and engaging directly with customers).
   5. Number each step clearly: "1. ", "2. ", "3. ", "4. ", "5. ".
@@ -400,7 +404,7 @@ Return an empty array whenever nothing honest can be asserted.
 
 CONSTRAINTS
 - Respect the budget. If it is ZERO, every recommendation is FREE and every task must work without a purchase. Use a free hosted URL. Set toolPaid and toolPaidUrl to null.
-- Acquisition tasks must be specific enough to execute without thinking. "Post on Reddit" is a failure. "Post in r/freelance titled 'I built X to fix Y, here is what it cost me' with a screenshot of the dashboard" is correct.
+- Never invent community access. Accept private draft proof. Every promised output in the title must appear in the deliverable, including file names and formats.
 - Do not re-do work an earlier title already covers.
 
 Return JSON: {tasks:[...]}`;
@@ -450,6 +454,25 @@ function toGenerated(
   sprintStart: Date | null = null,
 ): GeneratedTask {
   const dayNumber = index + 1;
+  if (unverifiedOutreach([raw.taskTitle, raw.taskDescription, raw.deliverable].join(' '))) {
+    const safe = permissionTask(index, total);
+    raw = {
+      ...raw,
+      taskTitle: safe.title,
+      taskDescription: safe.description,
+      deliverable: safe.deliverable,
+      whyThisTask: safe.why,
+      proofKind: 'DOCUMENT',
+      checks: [{ type: 'min_words', count: 20 }],
+      toolFree: null,
+      toolFreeUrl: null,
+      toolPaid: null,
+      toolPaidUrl: null,
+      resources: [],
+      aiRecommended: null,
+      aiRecommendationReason: null,
+    };
+  }
   const family = raw.proofKind as ProofFamily;
 
   let taskTitle = raw.taskTitle.trim();
@@ -633,7 +656,7 @@ export async function planOutline(input: PlanInput): Promise<PlanOutline | null>
       'the help copy',
     ];
     const outreach = [
-      'Invite five potential users',
+      'Test your offer with five potential users',
       'Collect the first responses',
       'Share a worked example',
       'Ask one user for feedback',
@@ -647,7 +670,7 @@ export async function planOutline(input: PlanInput): Promise<PlanOutline | null>
       'Measure repeat usage',
     ];
     const titles = Array.from({ length: totalDays }, (_, i) => {
-      if (i === totalDays - 1) return 'Review feedback and choose your next change';
+      if (i === totalDays - 1) return 'Review responses and results, then choose your next offer';
       if (i >= totalDays - reach) return outreach[i - totalDays + reach]!;
       if (i === totalDays - reach - 1) return 'Publish a test version';
       if (i < early.length) return early[i]!;
@@ -695,7 +718,7 @@ export async function planOutline(input: PlanInput): Promise<PlanOutline | null>
     // One task per day, so the sprint cannot be shorter than its task count.
     totalDays: target ?? Math.max(outline.totalDays, titles.length),
     rationale: outline.rationale.trim(),
-    titles,
+    titles: titles.map((title, i) => (unverifiedOutreach(title) ? permissionTask(i, titles.length).title : title)),
   };
 }
 

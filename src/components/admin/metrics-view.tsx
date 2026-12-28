@@ -20,9 +20,9 @@ const pct = (num: number | null) => (num === null ? '—' : Math.round(num * 100
 const panel = 'min-w-0 rounded-2xl border bg-card p-5 sm:p-6';
 const indicators = [
   ['views', 'Page views', Eye],
-  ['signups', 'New accounts', UserPlus],
-  ['sprints', 'Sprints launched', Flag],
-  ['deliverables', 'Tasks proved', CheckCircle2],
+  ['signups', 'Signups', UserPlus],
+  ['sprints', 'Launches', Flag],
+  ['deliverables', 'Tasks done', CheckCircle2],
 ] as const;
 type Metric = (typeof indicators)[number][0];
 
@@ -168,7 +168,7 @@ function download(metrics: Overview) {
 }
 
 export function MetricsView({ metrics: m }: { metrics: Overview }) {
-  const [metric, setMetric] = useState<Metric>('views');
+  const [metric, setMetric] = useState<Metric>('sprints');
   const {
     acquisition: a,
     operations: o,
@@ -190,8 +190,8 @@ export function MetricsView({ metrics: m }: { metrics: Overview }) {
   const cohort: [string, number][] = [
     ['Created an account', a.newUsers],
     ['Launched a sprint', o.activated],
-    ['Proved a task', o.firstProof],
-    ['Proved days 1 and 2', o.dayTwo],
+    ['Completed a task', o.firstProof],
+    ['Completed days 1 and 2', o.dayTwo],
   ];
   const badge = (Icon: LucideIcon) => <Icon className="size-4 shrink-0" aria-hidden />;
   const links = [
@@ -202,60 +202,153 @@ export function MetricsView({ metrics: m }: { metrics: Overview }) {
   ] as const;
   return (
     <div className="space-y-5">
-      <div role="group" aria-label="Choose chart" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="relative isolate overflow-hidden rounded-[1.4rem] bg-[#10252b] px-6 py-7 text-[#fff8e9] sm:px-9 sm:py-9 lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-12">
+        <svg
+          viewBox="0 0 550 320"
+          aria-hidden
+          className="pointer-events-none absolute -bottom-12 -left-8 -z-10 w-[38rem] max-w-none opacity-25"
+        >
+          {Array.from({ length: 21 }, (_, i) => (
+            <path
+              key={i}
+              d={`M -12 ${150 + i * 9} C 165 ${340 + i * 4}, 340 ${275 - i * 6}, ${505 + i * 9} ${-10 + i * 15}`}
+              fill="none"
+              stroke="#89bcae"
+              strokeWidth=".75"
+            />
+          ))}
+        </svg>
+        <div className="flex flex-col justify-center">
+          <p className="font-mono text-[11px] uppercase tracking-[.19em] text-[#edc480]">
+            01 / The first two days
+          </p>
+          <h2 className="display mt-5 text-[2.35rem] leading-[1.04] text-inherit sm:text-5xl">
+            {a.newUsers ? (
+              <>
+                <em className="text-[#edc480]">
+                  {n(o.dayTwo)} of {n(a.newUsers)}
+                </em>{' '}
+                new users finished both tasks.
+              </>
+            ) : (
+              <>
+                Waiting for the <em className="text-[#edc480]">first signup.</em>
+              </>
+            )}
+          </h2>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-[#ccdbd8]">
+            {a.newUsers
+              ? 'Progress to date for accounts created in this period. Recent signups may still be on day one.'
+              : 'No new accounts in this period. Choose a longer range to look back.'}
+          </p>
+        </div>
+        <ol className="mt-6 grid gap-4 self-center lg:mt-0">
+          {cohort.map(([label, value], index) => (
+            <li key={label}>
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span>
+                  <span className="mr-3 font-mono text-xs text-[#a1c4be]">0{index + 1}</span>
+                  {label}
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  {n(value)}{' '}
+                  <span className="ml-1 text-xs text-[#cbdbd7]">
+                    {a.newUsers ? pct(value / a.newUsers) : '—'}
+                  </span>
+                </span>
+              </div>
+              <div className="mt-2 h-[3px] bg-white/15">
+                <div
+                  className="relative h-full bg-[#ecc582]"
+                  style={{
+                    width: (a.newUsers ? Math.min(100, (value / a.newUsers) * 100) : 0) + '%',
+                  }}
+                >
+                  {value > 0 && (
+                    <span className="absolute -right-1 -top-[2.5px] size-2 rotate-45 bg-[#ecc582]" />
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <div className="flex items-center gap-4 pt-3">
+        <h2 className="display text-3xl">Sprint activity</h2>
+        <span aria-hidden className="h-px flex-1 bg-border" />
+        <span className="eyebrow">02</span>
+      </div>
+      <div
+        role="group"
+        aria-label="Choose chart"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4"
+      >
         {indicators.map(([key, title, Icon]) => (
           <button
             type="button"
             key={key}
             aria-pressed={metric === key}
             onClick={() => setMetric(key)}
-            className="group min-w-0 rounded-2xl border bg-card p-4 text-left transition-colors hover:border-primary/50 aria-pressed:border-primary aria-pressed:bg-primary/10 sm:p-5"
+            className="group min-w-0 bg-card p-4 text-left transition-colors hover:bg-muted focus-visible:outline-offset-[-4px] aria-pressed:bg-[#173a38] aria-pressed:text-[#fffaef] sm:p-5"
           >
-            <span className="flex items-center gap-2 text-[.8125rem] font-medium text-muted-foreground group-aria-pressed:text-primary">
+            <span className="flex items-center gap-2 text-[.8125rem] font-medium text-muted-foreground group-aria-pressed:text-[#fffaef]">
               {badge(Icon)}
               {title}
             </span>
-            <span className="mt-4 flex flex-wrap items-end justify-between gap-2">
+            <span className="mt-2 flex flex-wrap items-end justify-between gap-2">
               <span className="stat break-all text-3xl leading-none tabular-nums sm:text-4xl">
                 {n(totals[key])}
               </span>
-              <Spark series={series[key]} className="hidden w-16 sm:block" />
+              <Spark
+                series={series[key]}
+                className="hidden w-14 lg:block group-aria-pressed:[&_path]:stroke-primary-foreground"
+              />
             </span>
           </button>
         ))}
       </div>
-      <div className="grid items-stretch gap-4 lg:grid-cols-[1.7fr_1fr]">
+      <div className="grid items-stretch gap-4 lg:grid-cols-[1.85fr_1fr]">
         <Chart
           key={metric}
           label={indicators.find(([key]) => metric === key)![1]}
           data={series[metric]}
           grain={series.grain}
         />
-        <section className={panel}>
-          <h3 className="font-semibold">New account progress</h3>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Progress to date for accounts created in this period.
-          </p>
-          {a.newUsers ? (
-            cohort.map(([label, value]) => (
-              <div className="mt-4" key={label}>
-                <div className="flex items-center justify-between gap-2 text-[.8125rem]">
-                  <span>{label}</span>
-                  <span className="shrink-0 tabular-nums">
-                    <b>{n(value)}</b> · {pct(value / a.newUsers)}
-                  </span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: (value / a.newUsers) * 100 + '%' }}
-                  />
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="mt-8 text-sm text-muted-foreground">No new accounts in this period.</p>
-          )}
+        <section
+          aria-label="Current activity"
+          className="min-w-0 border-y border-primary/30 py-5 lg:px-3"
+        >
+          <h3 className="display text-3xl">On your desk</h3>
+          <p className="mb-3 mt-1 font-mono text-xs text-muted-foreground">All accounts · now</p>
+          <div className="divide-y">
+            {links.map(([label, value, to]) => (
+              <a
+                key={label}
+                href={'/admin?range=' + range + '&tab=' + to}
+                className="group flex min-h-12 items-center justify-between gap-2 text-sm hover:text-primary"
+              >
+                <span>
+                  {value > 0 && to === 'queue' && (
+                    <span
+                      aria-hidden
+                      className="mr-2 inline-block size-2 rounded-full bg-destructive"
+                    />
+                  )}
+                  {label}
+                </span>
+                <span className="flex items-center gap-3 font-mono">
+                  {n(value)}
+                  <ArrowUpRight className="size-4 opacity-60 group-hover:opacity-100" aria-hidden />
+                </span>
+              </a>
+            ))}
+          </div>
+          <a
+            className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline underline-offset-4"
+            href="/admin?tab=research"
+          >
+            Read the research report <ArrowUpRight className="size-4" />
+          </a>
         </section>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
@@ -269,7 +362,7 @@ export function MetricsView({ metrics: m }: { metrics: Overview }) {
             onClick={() => download(m)}
           >
             <Download size={15} />
-            Download chart CSV
+            Export CSV
           </button>
           <a
             href={'/api/admin/metrics?range=' + range}
@@ -277,68 +370,61 @@ export function MetricsView({ metrics: m }: { metrics: Overview }) {
             rel="noreferrer"
             className="link"
           >
-            Metrics JSON
+            JSON
           </a>
         </div>
       </div>
-      <section className="rounded-2xl bg-[#23483f] p-5 text-[#fffbef] sm:p-6">
-        <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-[#c6ded3]">
-          Right now
-        </h3>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {links.map(([label, value, to]) => (
-            <a
-              className="group rounded-lg py-1 hover:underline"
-              key={label}
-              href={'/admin?range=' + range + '&tab=' + to}
-            >
-              <span className="flex items-center gap-2 text-2xl font-medium tabular-nums">
-                {value} <ArrowUpRight className="size-4 opacity-70" />
-              </span>
-              <span className="text-[.8125rem]">{label}</span>
-            </a>
-          ))}
+
+      <details className={panel}>
+        <summary className="cursor-pointer font-semibold">
+          Operations and sprint outcomes
+          {o.mail.failed > 0 && (
+            <span className="ml-2 text-sm text-destructive">{n(o.mail.failed)} failed emails</span>
+          )}
+        </summary>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <Stats
+            title="Activity in period"
+            rows={[
+              ['Scoring sessions', a.scored],
+              ['Get Users campaigns', o.campaigns],
+              ['Prospects contacted', o.prospects],
+              ['Recorded events', m.eventCount],
+            ]}
+          />
+          <Stats
+            title="Reminder emails"
+            rows={[
+              ['Accepted by provider', o.mail.sent],
+              ['Failed', o.mail.failed],
+              ['Pending', o.mail.pending],
+              ['Local simulations', o.mail.simulated],
+            ]}
+          >
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Based on send records created in this period. Inbox delivery is unverified.
+            </p>
+          </Stats>
+          <Stats
+            title="Sprint outcomes · all time"
+            rows={[
+              ['Launched', s.sprintsLaunched],
+              ['Completed', s.sprintsFinished],
+              ['Completion rate', pct(s.completionRate)],
+              ['Paused', e.sprintsPaused],
+              ['Quit', e.sprintsQuit],
+              ['Failed or incomplete', e.sprintsFailed + e.sprintsIncomplete],
+            ]}
+          />
         </div>
-      </section>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Stats
-          title="Activity in period"
-          rows={[
-            ['Scoring sessions', a.scored],
-            ['Get Users campaigns', o.campaigns],
-            ['Prospects contacted', o.prospects],
-            ['Recorded events', m.eventCount],
-          ]}
-        />
-        <Stats
-          title="Reminder emails"
-          rows={[
-            ['Accepted by provider', o.mail.sent],
-            ['Failed', o.mail.failed],
-            ['Pending', o.mail.pending],
-            ['Local simulations', o.mail.simulated],
-          ]}
-        >
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Based on send records created in this period. Inbox delivery is unverified.
-          </p>
-        </Stats>
-        <Stats
-          title="Sprint outcomes · all time"
-          rows={[
-            ['Launched', s.sprintsLaunched],
-            ['Completed', s.sprintsFinished],
-            ['Completion rate', pct(s.completionRate)],
-            ['Paused', e.sprintsPaused],
-            ['Quit', e.sprintsQuit],
-            ['Failed or incomplete', e.sprintsFailed + e.sprintsIncomplete],
-          ]}
-        />
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Stats title="Views by source" rows={a.topSources.map((x) => [x.name, x.count])} />
-        <Stats title="Top pages" rows={a.topPages.map((x) => [x.name, x.count])} />
-      </div>
+      </details>
+      <details className={panel}>
+        <summary className="cursor-pointer font-semibold">Traffic sources and pages</summary>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <Stats title="Views by source" rows={a.topSources.map((x) => [x.name, x.count])} />
+          <Stats title="Top pages" rows={a.topPages.map((x) => [x.name, x.count])} />
+        </div>
+      </details>
       <details className={panel}>
         <summary className="cursor-pointer font-semibold">All-time product metrics</summary>
         <div className="mt-5 grid gap-4 lg:grid-cols-3">

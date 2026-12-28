@@ -1,3 +1,4 @@
+import { marketingMeta } from '@/lib/marketing-meta';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Check, LibraryBig } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
@@ -12,6 +13,11 @@ import { loadStats } from '@/lib/stats';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = marketingMeta(
+  '/',
+  'Off Paper · Give your idea a launch date',
+  'Turn your idea into a daily launch plan, submit proof of your work and find your first users. Preview your first task for free.',
+);
 const steps = [
   [
     'Pick one idea',
@@ -21,10 +27,7 @@ const steps = [
     'Finish one task a day',
     'Submit a link, notes or a recording. See what passed and what to fix.',
   ],
-  [
-    'Find your first users',
-    'Your last few tasks help you invite people to try what you built.',
-  ],
+  ['Find your first users', 'Your last few tasks help you invite people to try what you built.'],
 ];
 
 export default async function LandingPage() {
@@ -35,7 +38,7 @@ export default async function LandingPage() {
   ]);
   return (
     <>
-      <section className="relative isolate overflow-hidden">
+      <section data-landing className="relative isolate overflow-hidden">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_73%_44%,hsl(var(--primary)/.07),transparent_51%),radial-gradient(ellipse_at_18%_70%,hsl(var(--ochre)/.04),transparent_50%)]" />
         <div className="mx-auto grid max-w-measure items-center gap-3 px-5 pb-5 pt-12 sm:px-6 md:grid-cols-[1.14fr_1fr] md:gap-6 md:py-16 lg:py-[clamp(4.5rem,7vw,7rem)]">
           <div className="relative z-10">
@@ -47,7 +50,8 @@ export default async function LandingPage() {
               Give your idea <em>a launch date.</em>
             </h1>
             <p className={`enter ${styles.promise}`}>
-              Get one clear task each day, feedback on what you build, and a plan to reach your first users.
+              Get one clear task each day, feedback on what you build, and a plan to reach your
+              first users.
             </p>
             <div className="enter mt-8 flex flex-col gap-3 min-[460px]:flex-row min-[460px]:flex-wrap">
               <Link
@@ -86,7 +90,9 @@ export default async function LandingPage() {
             <ol className="mt-7 divide-y">
               {steps.map(([title, desc], i) => (
                 <li key={title} className="flex items-baseline gap-5 py-5 last:pb-0">
-                  <span className="stat shrink-0 whitespace-nowrap text-xs text-primary">0{i + 1}</span>
+                  <span className="stat shrink-0 whitespace-nowrap text-xs text-primary">
+                    0{i + 1}
+                  </span>
                   <div>
                     <h3 className="text-base font-semibold">{title}</h3>
                     <p className="mt-1 max-w-[43ch] text-pretty text-sm leading-relaxed text-muted-foreground">

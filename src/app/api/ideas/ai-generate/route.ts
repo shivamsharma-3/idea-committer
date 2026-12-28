@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { Budget, UpfrontCost } from '@prisma/client';
+import { costs, rankIdeas } from '@/lib/idea-ranking';
+import { Budget } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
@@ -13,6 +14,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 90;
 
 const schema = z.object({
+  workMode: z.enum(['remote', 'local', 'hybrid']).optional(),
   sessionId: z.string().min(8).max(64),
   skills: z.array(z.string().trim().min(1).max(40)).min(1).max(12),
   dailyHours: z.number().int().min(1).max(16),
@@ -31,13 +33,6 @@ const schema = z.object({
  * Generation is expensive and abusable, so it is limited harder than scoring:
  * five per session per hour, ten per IP.
  */
-const costs: Record<Budget, UpfrontCost[]> = {
-  ZERO: ['FREE'],
-  UNDER_50: ['FREE', 'UNDER_50'],
-  UNDER_200: ['FREE', 'UNDER_50', 'UNDER_200'],
-  OVER_200: Object.values(UpfrontCost),
-};
-
 export const POST = handler(async (req) => {
   const limited = await enforceRateLimit(req, 'idea_generate_ip', 10, 3600);
   if (limited) return limited;
@@ -50,50 +45,23 @@ export const POST = handler(async (req) => {
   async function libraryMatches() {
     // Offline suggestions remain traceable to an actual library entry.
     const rows = await prisma.ideaLibrary.findMany({
-      where: { isActive: true, upfrontCost: { in: allowed }, name: { notIn: input.avoid } },
+      where: {
+        isActive: true,
+        workMode: input.workMode,
+        upfrontCost: { in: allowed },
+        name: { notIn: input.avoid },
+      },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      take: 250,
     });
-    if (!rows.length)
+    const ideas = rankIdeas(rows, input);
+    if (!ideas.length)
       return fail(
         422,
         'no_matches',
-        'No more ideas fit this budget. Change your answers or browse the library.',
+        'No more ideas fit these constraints. Change your answers or browse the library.',
       );
-    const interests = [
-      ...input.skills,
-      input.enjoys,
-      input.problemFocus ?? '',
-      input.refinement ?? '',
-    ]
-      .join(' ')
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((x) => x.length > 2);
-    const ranked = rows
-      .map((row) => {
-        const skills = row.requiredSkills.filter((skill) =>
-          input.skills.some((s) => s.toLowerCase() === skill.toLowerCase()),
-        );
-        const text = [row.name, row.description, ...row.requiredSkills].join(' ').toLowerCase();
-        const matches = interests.filter((term) => text.includes(term));
-        const free = input.budget === 'ZERO' && row.upfrontCost === 'FREE';
-        const beginner = input.dailyHours <= 1 && row.difficulty === 'BEGINNER';
-        return {
-          row,
-          score: matches.length + skills.length * 4 + Number(free) * 3 + Number(beginner),
-          whyThisFits: skills.length
-            ? 'Uses your skills in ' + skills.join(', ') + '.'
-            : free
-              ? 'You can start without an upfront budget.'
-              : beginner
-                ? 'A beginner project for short daily sessions.'
-                : 'Explore this idea and adjust the scope to your schedule.',
-        };
-      })
-      .sort((a, b) => b.score - a.score);
     return ok({
-      ideas: ranked.slice(0, 3).map(({ row, whyThisFits }) => ({ ...row, whyThisFits })),
+      ideas,
       source: 'library',
     });
   }
@@ -110,6 +78,7 @@ export const POST = handler(async (req) => {
 
   const generated = await generateIdeas(
     {
+      workMode: input.workMode,
       skills: input.skills,
       dailyHours: input.dailyHours,
       budget: input.budget,
@@ -120,8 +89,8 @@ export const POST = handler(async (req) => {
   );
 
   // The model can suggest an unaffordable tool even with a budget in the prompt.
-  const ideas = generated?.filter((idea) => allowed.includes(idea.upfrontCost));
-  if (!ideas || ideas.length < 2) return libraryMatches();
+  const ideas = rankIdeas(generated ?? [], input, 5);
+  if (!ideas.length) return libraryMatches();
 
   const user = await getCurrentUser();
 
@@ -132,6 +101,7 @@ export const POST = handler(async (req) => {
       userId: user?.id ?? null,
       sessionId: input.sessionId,
       answers: {
+        workMode: input.workMode ?? null,
         skills: input.skills,
         dailyHours: input.dailyHours,
         budget: input.budget,

@@ -89,7 +89,7 @@ export function Hourglass() {
 
   return (
     <div
-      className="relative mx-auto aspect-[1.12] w-full max-w-[34rem] select-none text-primary"
+      className="relative mx-auto aspect-[1.12] w-full max-w-[clamp(34rem,38vw,40rem)] select-none text-primary"
       data-hero-object
     >
       <canvas ref={canvas} aria-hidden="true" className="block h-full w-full" />

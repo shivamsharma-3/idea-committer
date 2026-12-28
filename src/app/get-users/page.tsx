@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import { marketingMeta } from '@/lib/marketing-meta';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
@@ -11,11 +11,11 @@ import { Button } from '@/components/ui/button';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Get users',
-  description:
-    'Building it is only half the job. Find the people who need it, reach them, and turn conversations into users.',
-};
+export const metadata = marketingMeta(
+  '/get-users',
+  'Get users',
+  'Building it is only half the job. Find the people who need it, reach them, and turn conversations into users.',
+);
 
 export default async function GetUsersPage({
   searchParams,
@@ -64,8 +64,8 @@ export default async function GetUsersPage({
               <em className="text-primary">customers.</em>
             </h1>
             <p className="mt-5 max-w-[41ch] text-[1.0625rem] leading-relaxed text-muted-foreground sm:text-lg">
-              Get a seven-day plan to find people who need your product, write personal
-              invitations and track replies.
+              Get a seven-day plan to find people who need your product, write personal invitations
+              and track replies.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <Button asChild size="lg">

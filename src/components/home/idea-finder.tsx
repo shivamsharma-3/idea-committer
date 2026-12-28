@@ -34,6 +34,9 @@ const SKILL_OPTIONS = [
   'research',
   'photography',
   'audio',
+  'gardening',
+  'customer service',
+  'cleaning',
 ];
 
 const HOURS = [
@@ -50,6 +53,7 @@ const BUDGETS = [
 ];
 
 type Answers = {
+  workMode: string;
   skills: string[];
   customSkill: string;
   dailyHours: number | null;
@@ -59,6 +63,7 @@ type Answers = {
 };
 
 const EMPTY: Answers = {
+  workMode: '',
   skills: [],
   customSkill: '',
   dailyHours: null,
@@ -74,6 +79,7 @@ export function IdeaFinder() {
   const [answers, setAnswers] = React.useState<Answers>(EMPTY);
   const [status, setStatus] = React.useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const [error, setError] = React.useState<string | null>(null);
+  const seen = React.useRef<string[]>([]);
   const [ideas, setIdeas] = React.useState<IdeaCardData[]>([]);
   const [refining, setRefining] = React.useState(false);
   const [refinement, setRefinement] = React.useState('');
@@ -125,13 +131,14 @@ export function IdeaFinder() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionId: getSessionId(),
+          workMode: answers.workMode || undefined,
           skills: allSkills,
           dailyHours: answers.dailyHours,
           budget: answers.budget,
           enjoys: answers.enjoys.trim(),
           problemFocus: answers.problemFocus.trim() || undefined,
           refinement: extraRefinement,
-          avoid: ideas.map((idea) => idea.name),
+          avoid: seen.current,
         }),
       });
 
@@ -143,6 +150,9 @@ export function IdeaFinder() {
       }
 
       const body = await response.json();
+      seen.current = [...seen.current, ...body.ideas.map((idea: IdeaCardData) => idea.name)].slice(
+        -20,
+      );
       setIdeas(body.ideas);
       setStatus('done');
       setRefining(false);
@@ -167,6 +177,7 @@ export function IdeaFinder() {
   function reset() {
     setStep(0);
     setAnswers(EMPTY);
+    seen.current = [];
     setIdeas([]);
     setStatus('idle');
     setError(null);
@@ -199,7 +210,9 @@ export function IdeaFinder() {
                 ? ideas.length === 1
                   ? 'library match'
                   : 'library matches'
-                : 'ideas for you'}
+                : ideas.length === 1
+                  ? 'idea for you'
+                  : 'ideas for you'}
             </h3>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setRefining((v) => !v)}>
@@ -340,6 +353,19 @@ export function IdeaFinder() {
                         placeholder="Anything else, comma separated"
                         className="mt-3 h-10 w-full rounded-lg border border-input bg-background px-3 text-[0.875rem]"
                       />
+                      <label className="mt-5 block text-sm">
+                        Where would you work?
+                        <select
+                          className="mt-2 block min-h-11 w-full rounded-lg border bg-background px-3"
+                          value={answers.workMode}
+                          onChange={(e) => setAnswers({ ...answers, workMode: e.target.value })}
+                        >
+                          <option value="">Anywhere</option>
+                          <option value="remote">Remote</option>
+                          <option value="local">In person</option>
+                          <option value="hybrid">Hybrid</option>
+                        </select>
+                      </label>
                     </Question>
                   )}
 

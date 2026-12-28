@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import { marketingMeta } from '@/lib/marketing-meta';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { SprintStatus } from '@prisma/client';
@@ -8,11 +8,11 @@ import { BeginFlow } from '@/components/begin-flow';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Preview your first day',
-  description:
-    'Answer four questions to see a suggested first task and a timeline for your project.',
-};
+export const metadata = marketingMeta(
+  '/begin',
+  'Preview your first day',
+  'Answer four questions to see a suggested first task and a timeline for your project.',
+);
 
 /**
  * The front door.
