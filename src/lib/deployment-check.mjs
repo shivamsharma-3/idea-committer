@@ -2,6 +2,7 @@ import {
   applicationOrigin,
   privateStage,
   simulatedPreview,
+  capturePreviewMail,
   stagingIssues,
 } from './staging-policy.mjs';
 import { present, strongSecret as secret, isHostedOrigin, isLoopback } from './release-policy.mjs';
@@ -51,7 +52,7 @@ export function check(env, staging = false) {
       name + ' needs a hosted PostgreSQL URL with explicit TLS',
     );
   }
-  if (!(staging && simulatedPreview(env))) {
+  if (!(staging && capturePreviewMail(env))) {
     requireSetting(present(env.RESEND_API_KEY), 'RESEND_API_KEY missing or sample');
     const mailbox = (value) =>
       present(value) &&
@@ -66,6 +67,8 @@ export function check(env, staging = false) {
       env.SAFETY_ALERT_EMAILS?.split(',').every((v) => mailbox(v.trim())),
       'SAFETY_ALERT_EMAILS needs monitored recipients',
     );
+  }
+  if (!(staging && simulatedPreview(env))) {
     requireSetting(present(env.OPENAI_API_KEY), 'Generation key missing or sample');
     for (const name of ['OPENAI_BASE_URL', 'GUARD_BASE_URL']) {
       if (env[name])

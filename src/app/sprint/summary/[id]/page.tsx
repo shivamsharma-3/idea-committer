@@ -84,7 +84,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ id: st
 
       {sprint.status === SprintStatus.COMPLETED && (
         <Button className="mt-5" asChild>
-          <Link href="/get-users">Find users</Link>
+          <Link href={'/get-users?start=1&sprint='+sprint.id}>Find users</Link>
         </Button>
       )}
 

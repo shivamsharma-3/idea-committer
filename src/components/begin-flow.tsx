@@ -235,6 +235,7 @@ export function BeginFlow({
         {selected && step === 0 && (
           <p className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/[.065] px-4 py-3 text-sm font-medium text-primary">
             <span>{idea.trim() === original.trim() ? selected.name : 'Your custom idea'}</span>
+            <Link className="underline underline-offset-4" href={'/ideas/'+selected.id}>Business guide</Link>
             <Link className="underline underline-offset-4" href="/ideas">
               Change idea
             </Link>

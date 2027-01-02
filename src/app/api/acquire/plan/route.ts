@@ -1,3 +1,4 @@
+import {savedBrief} from '@/lib/acquire/brief';
 import { z } from 'zod';
 import { CampaignStatus, Prisma, ProofKind, TaskStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -56,6 +57,7 @@ export const POST = handler(async (req) => {
   }
 
   const input = {
+    business:savedBrief(campaign.positioning),
     product: campaign.product,
     audience: campaign.audience,
     problem: campaign.problem,
@@ -111,6 +113,7 @@ export const POST = handler(async (req) => {
     prisma.campaign.update({
       where: {
         id: campaign.id,
+        updatedAt: campaign.updatedAt,
         userId: user.id,
         status: { in: [CampaignStatus.ACTIVE, CampaignStatus.DRAFT] },
       },

@@ -1,3 +1,4 @@
+import { privateOutreach } from './outreach-policy';
 import { z } from 'zod';
 import type { Budget, IdeaLibrary } from '@prisma/client';
 import { chatJson } from './openai';
@@ -206,6 +207,7 @@ function firstMoveFor(dimension: CommitmentDimension, minutes: number | null) {
 
 export type ScoreContext = {
   ideaText: string;
+  guide?: string;
   researchBrief?:string;
   idea?: Pick<
     IdeaLibrary,
@@ -389,9 +391,7 @@ whether it fits the time available. One sentence, no hedging.
 
 Then firstMove: the ONE deliverable on day one that would shrink that unknown
 fastest. It must be something a person can FINISH in a day and PROVE they
-finished. "Talk to five people with this problem and write down what they
-said" is correct. "Research the market" is not, because nobody can show they
-did it.
+finished. Use an anonymous private sample or a draft. No coding or tracking tools on day one. Avoid sharing private analytics. Never require sending messages, publishing contact data or receiving replies. Do not invent a price, industry or location. Where a niche is missing let the builder choose it.
 
 Return JSON: {fit, risk, interpretation, biggestUnknown, firstMove, warnings:[{dimension, concern, suggestion}]}`;
 
@@ -433,7 +433,7 @@ function describePairing(ctx: ScoreContext, idea: z.infer<typeof ideaSchema>): s
     `ALREADY SCORED. clarity ${idea.clarity}/10, market demand ${idea.market}/10, speed to value ${idea.speed}/10.`,
     `WEAKEST SETTLED DIMENSION: ${DIMENSION_LABELS[weakestKey]} at ${weakestValue}/10. ` +
       `Write the interpretation about THIS unless your own fit or risk score comes out below ${weakestValue}.`,
-    `NARROWEST USEFUL VERSION: ${idea.narrowest}`,
+    ctx.guide ? 'BUSINESS GUIDE (hypotheses): ' + ctx.guide : 'NARROWEST USEFUL VERSION: ' + idea.narrowest,
     `DIFFICULTY OF THE IDEA: ${ctx.idea?.difficulty ?? 'not graded'}`,
   ];
 
@@ -584,7 +584,9 @@ export async function scoreIdea(ctx: ScoreContext): Promise<ScoreResult> {
     warnings: pairing.warnings.filter((w) => scores[w.dimension] < WARN_THRESHOLD),
     source: 'model',
     biggestUnknown: pairing.biggestUnknown ?? null,
-    firstMove: pairing.firstMove ?? null,
+    firstMove: pairing.firstMove && (privateOutreach(pairing.firstMove) || /tracking pixel|analytics log/i.test(pairing.firstMove))
+      ? 'Choose one potential buyer role and draft a private question about their current workaround. Write down what would change your mind. No reply is needed.'
+      : pairing.firstMove ?? null,
   };
 }
 

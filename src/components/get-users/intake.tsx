@@ -9,6 +9,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { OptionCard } from '@/components/ui/option-card';
 import { Hourglass } from '@/components/ui/loader';
+import { briefSchema, goals, objective, type BusinessBrief } from '@/lib/acquire/brief';
+import { suggestions, tactics } from '@/lib/acquire/strategy';
+import { scoreChannels } from '@/lib/acquire/channels';
 import { Readout, type AcquireResult } from './readout';
 
 /**
@@ -64,17 +67,41 @@ type Answers = {
   idealUsers: string;
 };
 
-const STEPS = ['What', 'Who', 'Problem', 'Instead', 'Price', 'Stage', 'First ten'] as const;
+const STEPS = [
+  'What',
+  'Who',
+  'Problem',
+  'Instead',
+  'Price',
+  'Stage',
+  'First ten',
+  'Review',
+] as const;
 
 export interface ActiveCampaignInfo {
+  version: string;
   id: string;
   product: string;
   audience: string;
   firstGoal: string | null;
 }
 
-export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo | null }) {
-  const [step, setStep] = React.useState(0);
+export function Intake({
+  activeCampaign,
+  initial,
+  editing,
+}: {
+  activeCampaign?: ActiveCampaignInfo | null;
+  initial?: Partial<Answers> & { business?: Partial<BusinessBrief> };
+  editing?: boolean;
+}) {
+  const [ready, setReady] = React.useState(!editing);
+  const [step, setStep] = React.useState(editing ? 7 : 0);
+  const [changes, change] = React.useState<Partial<BusinessBrief>>(initial?.business ?? {});
+  React.useEffect(() => {
+    setReady(true);
+    document.cookie = 'op-idea=; Path=/get-users; Max-Age=0; SameSite=Lax';
+  }, []);
   const [a, setA] = React.useState<Answers>({
     product: '',
     audience: '',
@@ -84,7 +111,28 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
     stage: null,
     userCount: '0',
     idealUsers: '',
+    ...initial,
   });
+  const context = {
+    ...a,
+    userCount: Number(a.userCount),
+    pricing: a.pricing ?? CampaignPricing.FREE,
+    stage: a.stage ?? CampaignStage.NOT_LAUNCHED,
+  };
+  const business = suggestions(context, changes);
+  const channels = scoreChannels({
+    ...context,
+    audience:
+      business.goal === 'Visitors' || business.goal === 'Trial users' ? a.audience : business.buyer,
+  });
+  const invalidGoal = a.pricing === 'FREE' && business.goal === 'Paying customers';
+  const fields = [
+    ['product', 'What you offer', 600, 10],
+    ['audience', 'Who uses it', 300, 3],
+    ['problem', 'What hurts', 600, 10],
+    ['alternative', 'Current workaround', 600, 3],
+    ['idealUsers', 'First prospects', 800, 3],
+  ] as const;
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -109,6 +157,11 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
     a.pricing !== null,
     a.stage !== null && /^\d+$/.test(a.userCount) && Number(a.userCount) <= 10000000,
     a.idealUsers.trim().length >= 3,
+    !!a.pricing &&
+      !!a.stage &&
+      fields.every(([k, , max, min]) => a[k].trim().length >= min && a[k].length <= max) &&
+      !invalidGoal &&
+      briefSchema.safeParse(business).success,
   ][step];
 
   async function submit(opts?: { archiveExisting?: boolean }) {
@@ -121,6 +174,11 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          business,
+          edit:
+            editing && activeCampaign
+              ? { id: activeCampaign.id, version: activeCampaign.version }
+              : undefined,
           product: a.product.trim(),
           audience: a.audience.trim(),
           problem: a.problem.trim(),
@@ -154,6 +212,7 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
   React.useEffect(() => {
     if (result) window.scrollTo({ top: 0, behavior: 'instant' });
   }, [result]);
+  if (!ready) return <p role="status">Loading your business brief…</p>;
   if (result) return <Readout result={result} answers={{ audience: a.audience }} />;
 
   if (busy) {
@@ -200,6 +259,12 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
       <div className="mt-8">
         {step === 0 && (
           <section>
+            {initial && !editing && (
+              <p className="mb-5 rounded-xl bg-primary/5 p-4 text-sm">
+                We brought your project into this plan. Check each suggestion and change anything
+                that doesn’t fit.
+              </p>
+            )}
             {activeCampaign && (
               <div className="mb-8 rounded-lg border border-primary/30 bg-primary/5 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -359,6 +424,170 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
           </section>
         )}
 
+        {step === 7 && (
+          <section className="space-y-6">
+            {heading(
+              'Does this sound like your business?',
+              'Review the offer and the people behind the purchase. Edit any field before we plan your week.',
+            )}
+            <div className="space-y-3 rounded-2xl border bg-card p-5 text-sm leading-relaxed [overflow-wrap:anywhere]">
+              <p className="eyebrow">Our understanding</p>
+              <p className="text-lg font-medium">{a.product}</p>
+              <p>
+                <b>Users</b> · {a.audience}
+              </p>
+              <p>
+                <b>Current workaround</b> · {a.alternative}
+              </p>
+              <p>
+                <b>Problem</b> · {a.problem}
+              </p>
+              <p>
+                {STAGES.find((s) => s.value === a.stage)?.title} · {a.userCount} users ·{' '}
+                {PRICING.find((p) => p.value === a.pricing)?.title}
+              </p>
+              <p>
+                <b>Who makes the decision</b> · {business.buyer}
+              </p>
+              <p className="text-muted-foreground">
+                {a.audience.trim().toLowerCase() === business.buyer.trim().toLowerCase()
+                  ? 'Show the user one result they can compare with their current process.'
+                  : 'Give the user a sample and the buyer a comparison of cost, time and risk. Ask who can approve a pilot.'}
+              </p>
+            </div>
+            <details className="border-y py-4">
+              <summary className="cursor-pointer font-medium">Edit business details</summary>
+              {fields.map(([key, label, max, min]) => (
+                <label className="mt-4 block text-sm" key={key}>
+                  {label}
+                  <Textarea
+                    value={a[key]}
+                    maxLength={max}
+                    rows={2}
+                    onChange={(e) => set({ [key]: e.target.value })}
+                    className="mt-1"
+                  />
+                  {a[key].trim().length < min && <span>Enter at least {min} characters.</span>}
+                </label>
+              ))}
+              <button className="link mt-4 text-sm" onClick={() => setStep(4)}>
+                Edit pricing, stage and user count
+              </button>
+            </details>
+            <label className="block text-sm font-medium">
+              Who pays or approves the purchase?
+              <Textarea
+                rows={2}
+                maxLength={300}
+                value={business.buyer}
+                className="mt-2"
+                onChange={(e) => change({ ...changes, buyer: e.target.value })}
+              />
+            </label>
+            <details className="border-y py-4">
+              <summary className="cursor-pointer font-medium">
+                Add pricing, past results or corrections
+              </summary>
+              <label className="mt-4 block text-sm">
+                Your offer and price, if known
+                <Textarea
+                  className="mt-2"
+                  rows={2}
+                  maxLength={180}
+                  placeholder="A two-week pilot for $75 per studio"
+                  value={business.offer ?? ''}
+                  onChange={(e) => change({ ...changes, offer: e.target.value })}
+                />
+              </label>
+              <label className="mt-4 block text-sm">
+                What else should the plan account for?
+                <Textarea
+                  className="mt-2"
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Only serving London. Paid ads led to visits but no bookings. Focus on partner referrals."
+                  value={business.constraints ?? ''}
+                  onChange={(e) => change({ ...changes, constraints: e.target.value })}
+                />
+              </label>
+            </details>
+            <fieldset>
+              <legend className="mb-3 text-sm font-medium">What should this week achieve?</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {goals.map((g) => (
+                  <button
+                    key={g}
+                    aria-pressed={g === business.goal}
+                    className="rounded-xl border px-2 py-3 text-sm aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+                    onClick={() => change({ ...changes, goal: g })}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {invalidGoal
+                  ? 'Choose a paid price on the Price step or select another goal.'
+                  : objective(business)}
+              </p>
+            </fieldset>
+            <label className="block text-sm font-medium">
+              Where to publish
+              <Textarea
+                rows={2}
+                className="mt-2"
+                maxLength={300}
+                value={business.publish}
+                onChange={(e) => change({ ...changes, publish: e.target.value })}
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Where to find prospects
+              <Textarea
+                rows={2}
+                className="mt-2"
+                maxLength={300}
+                value={business.venue}
+                onChange={(e) => change({ ...changes, venue: e.target.value })}
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              Promotion channel
+              <select
+                className="mt-2 block w-full rounded-xl border bg-background p-3"
+                value={business.channel}
+                onChange={(e) =>
+                  change({ ...changes, channel: e.target.value as BusinessBrief['channel'] })
+                }
+              >
+                {channels.map((c) => (
+                  <option key={c.channel} value={c.channel}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="rounded-xl bg-primary/5 p-5 text-sm leading-relaxed">
+              <p className="eyebrow mb-2">First move</p>
+              {tactics[business.channel]}
+              <p className="mt-3 text-muted-foreground">
+                {channels.find((c) => c.channel === business.channel)?.why}
+              </p>
+            </div>
+            {!canAdvance && !invalidGoal && (
+              <p role="alert">
+                Check the business details. Each field needs at least three characters, and the
+                product and problem need ten.
+              </p>
+            )}
+            {editing && (
+              <p className="text-sm text-muted-foreground">
+                Saving updates your strategy and locked days. Your current task, completed work and
+                contacts stay in place.
+              </p>
+            )}
+          </section>
+        )}
         {step === 6 && (
           <section>
             {heading(
@@ -452,7 +681,9 @@ export function Intake({ activeCampaign }: { activeCampaign?: ActiveCampaignInfo
           onClick={() => (step === STEPS.length - 1 ? submit() : setStep((s) => s + 1))}
         >
           <span className="cta-fill" aria-hidden />
-          <span data-label>{step === STEPS.length - 1 ? 'See my strategy' : 'Next'}</span>
+          <span data-label>
+            {step === STEPS.length - 1 ? (editing ? 'Save changes' : 'See my strategy') : 'Next'}
+          </span>
           <ArrowRight className="size-4" data-arrow />
         </Button>
       </div>

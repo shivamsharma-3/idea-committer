@@ -40,6 +40,9 @@ export function Readout({
               Plan my week <ArrowRight />
             </Link>
           </Button>
+          <a href="/get-users?start=1&edit=1" className="link py-2 text-sm">
+            Edit business brief
+          </a>
           <Link href="/get-users/funnel" className="link py-2 text-sm">
             Check my funnel
           </Link>

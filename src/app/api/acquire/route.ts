@@ -1,3 +1,5 @@
+import { strategyWeek } from '@/lib/acquire/strategy';
+import { briefSchema, objective } from '@/lib/acquire/brief';
 import { z } from 'zod';
 import { CampaignPricing, CampaignStage, CampaignStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -12,6 +14,8 @@ export const runtime = 'nodejs';
 export const maxDuration = 90;
 
 const schema = z.object({
+  business: briefSchema.optional(),
+  edit: z.object({ id: z.string().uuid(), version: z.string().datetime() }).optional(),
   product: z.string().trim().min(10).max(600),
   audience: z.string().trim().min(3).max(300),
   problem: z.string().trim().min(10).max(600),
@@ -44,10 +48,23 @@ export const POST = handler(async (req) => {
   const parsed = await parseBody(req, schema);
   if (!parsed.ok) return parsed.response;
   const input = parsed.data;
+  if (input.business?.goal === 'Paying customers' && input.pricing === 'FREE')
+    return fail(400, 'pricing', 'Choose a paid offer or a different goal.');
 
   // All eight answers are free text and all eight reach a model.
   const moderation = await moderateText(
-    [input.product, input.audience, input.problem, input.alternative, input.idealUsers].join('\n'),
+    [
+      input.product,
+      input.audience,
+      input.problem,
+      input.alternative,
+      input.idealUsers,
+      input.business?.buyer,
+      input.business?.publish,
+      input.business?.venue,
+      input.business?.constraints,
+      input.business?.offer,
+    ].join('\n'),
     { surface: 'private' },
   );
   if (moderation.flagged && !moderation.selfHarm) {
@@ -63,7 +80,15 @@ export const POST = handler(async (req) => {
   const running = await prisma.campaign.findFirst({
     where: { userId: user.id, status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] } },
   });
-  if (running && (!input.archiveExisting || input.replaceId !== running.id)) {
+  if (
+    input.edit &&
+    (!input.business ||
+      input.archiveExisting ||
+      input.edit.id !== running?.id ||
+      input.edit.version !== running.updatedAt.toISOString())
+  )
+    return fail(409, 'changed', 'Your campaign changed. Reload before editing.');
+  if (running && !input.edit && (!input.archiveExisting || input.replaceId !== running.id)) {
     return fail(409, 'campaign_running', 'You already have a campaign open.', {
       campaignId: running.id,
     });
@@ -77,10 +102,32 @@ export const POST = handler(async (req) => {
    */
   const [verdict, positioning] = await Promise.all([diagnose(input), writePositioning(input)]);
 
+  if (input.business) verdict.firstGoal = objective(input.business);
   const scores = scoreChannels(input);
   const { primary, backup } = recommend(scores);
 
   const campaignData = input;
+  const fields = {
+    product: campaignData.product,
+    audience: campaignData.audience,
+    problem: campaignData.problem,
+    alternative: campaignData.alternative,
+    pricing: campaignData.pricing,
+    stage: campaignData.stage,
+    userCount: campaignData.userCount,
+    idealUsers: campaignData.idealUsers,
+    diagnosis: verdict.diagnosis,
+    biggestRisk: verdict.biggestRisk,
+    firstGoal: verdict.firstGoal,
+    positioning: {
+      ...positioning,
+      business: input.business,
+      ...(input.business ? { searchQueries: searchQueries(input) } : {}),
+    } as unknown as Prisma.InputJsonValue,
+    primaryChannel: primary?.channel ?? null,
+    backupChannel: backup?.channel ?? null,
+    channelScores: scores as unknown as Prisma.InputJsonValue,
+  };
 
   // Replace a campaign only once the new diagnosis is ready. Roll back both changes together.
   const campaign = await prisma.$transaction(
@@ -89,6 +136,53 @@ export const POST = handler(async (req) => {
         userId: user.id,
         status: { in: [CampaignStatus.ACTIVE, CampaignStatus.DRAFT] },
       };
+      if (input.edit && input.business && running) {
+        const saved = await tx.campaign.updateMany({
+          where: { ...open, id: running.id, updatedAt: running.updatedAt },
+          data: fields,
+        });
+        if (!saved.count) return null;
+        const pending = await tx.campaignTask.findMany({
+          where: {
+            campaignId: running.id,
+            status: 'LOCKED',
+            proofContent: null,
+            proofStatus: null,
+            completedAt: null,
+          },
+          select: { id: true, dayNumber: true, estimatedHours: true },
+        });
+        const brief = { ...input, business: input.business };
+        for (const task of pending) {
+          const day = strategyWeek(
+            brief,
+            primary?.label ?? 'Your channel',
+            task.estimatedHours <= 0.5,
+          )[task.dayNumber - 1];
+          if (!day) continue;
+          await tx.campaignTask.updateMany({
+            where: {
+              id: task.id,
+              campaignId: running.id,
+              status: 'LOCKED',
+              proofContent: null,
+              proofStatus: null,
+              completedAt: null,
+            },
+            data: {
+              title: day.title,
+              description: day.description,
+              deliverable: day.deliverable,
+              whyThisTask: day.whyThisTask,
+              checks: day.checks,
+              proofKind: day.unverifiable ? 'HUMAN' : 'DOCUMENT',
+              channel: day.channel,
+              estimatedHours: day.estimatedHours,
+            },
+          });
+        }
+        return { id: running.id };
+      }
       if (running) {
         const archived = await tx.campaign.updateMany({
           where: { ...open, id: running.id },
@@ -99,21 +193,7 @@ export const POST = handler(async (req) => {
       return tx.campaign.create({
         data: {
           userId: user.id,
-          product: campaignData.product,
-          audience: campaignData.audience,
-          problem: campaignData.problem,
-          alternative: campaignData.alternative,
-          pricing: campaignData.pricing,
-          stage: campaignData.stage,
-          userCount: campaignData.userCount,
-          idealUsers: campaignData.idealUsers,
-          diagnosis: verdict.diagnosis,
-          biggestRisk: verdict.biggestRisk,
-          firstGoal: verdict.firstGoal,
-          positioning: (positioning ?? {}) as unknown as Prisma.InputJsonValue,
-          primaryChannel: primary?.channel ?? null,
-          backupChannel: backup?.channel ?? null,
-          channelScores: scores as unknown as Prisma.InputJsonValue,
+          ...fields,
           status: CampaignStatus.DRAFT,
         },
       });
@@ -123,17 +203,18 @@ export const POST = handler(async (req) => {
   if (!campaign)
     return fail(409, 'changed', 'Your campaign changed. Refresh before starting over.');
 
-  await track('idea_committed', {
-    userId: user.id,
-    props: {
-      kind: 'campaign',
-      campaignId: campaign.id,
-      stage: input.stage,
-      primaryChannel: primary?.channel,
-      diagnosisSource: verdict.source,
-      positioning: Boolean(positioning),
-    },
-  });
+  if (!input.edit)
+    await track('idea_committed', {
+      userId: user.id,
+      props: {
+        kind: 'campaign',
+        campaignId: campaign.id,
+        stage: input.stage,
+        primaryChannel: primary?.channel,
+        diagnosisSource: verdict.source,
+        positioning: Boolean(positioning),
+      },
+    });
 
   return ok({
     campaignId: campaign.id,
@@ -142,7 +223,7 @@ export const POST = handler(async (req) => {
     primary,
     backup,
     queries:
-      positioning?.searchQueries && positioning.searchQueries.length > 0
+      !input.business && positioning?.searchQueries && positioning.searchQueries.length > 0
         ? positioning.searchQueries
         : searchQueries(input),
     positioning,

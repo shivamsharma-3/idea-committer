@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { permissionTask, unverifiedOutreach } from './outreach-policy';
+import { permissionTask, privateDraft, privateOutreach, unverifiedOutreach } from './outreach-policy';
 import { Pace, Phase, ProofKind, ToolChoice, type Budget, type IdeaLibrary } from '@prisma/client';
 import { chatJson } from './openai';
 import { FAMILY_CHECKS, readChecks, type Check, type ProofFamily } from './verify';
@@ -39,6 +39,11 @@ import {
  * is derived from position, and the task-count and duration bounds. A model
  * left to decide phases puts marketing in the Grind.
  */
+
+function writtenProofOnly(input: PlanInput) {
+  return /\b(?:offline|no public (?:pages|links|urls)|written (?:notes|proof) only)\b/i.test(input.commitment) ||
+    /\bprintable\b/i.test(input.idea?.description ?? '');
+}
 
 export type PlanInput = {
   ideaText: string;
@@ -153,6 +158,9 @@ function describeInput(input: PlanInput): string {
   return [
     `IDEA: ${input.ideaText}`,
     input.deliveryBrief ?? '',
+    writtenProofOnly(input)
+      ? 'For this printable or offline product use DOCUMENT proof with pasted text. No URLs, screenshots, uploads, publishing or external actions required. Each day ask for a short excerpt of the actual work, no more than 150 words, plus one clear test or decision. Use fictional examples. Give the exact headings needed in the deliverable. Describe the product itself rather than naming tools.'
+      : '',
     'For commercial goals, identify a reachable buyer and test willingness to pay before substantial building. Show one sample, quote a price and define a deliverable. Finish with a real offer, delivery plan, and a follow-up based on replies and collected revenue. If there is no sale, test a narrower offer. For personal or free projects measure usage instead. Never require a reply or sale to pass proof. Accept a redacted offer or anonymized tally. For physical work plan supplies, consent, travel and handoff instead of a website.',
     input.idea
       ? `LIBRARY IDEA: ${input.idea.name} - ${input.idea.description} (category ${input.idea.category}, difficulty ${input.idea.difficulty})`
@@ -217,6 +225,7 @@ ${duration}
   * Next 45%: the hardest work. Complex features, real problem-solving.
   * Final 25%: ACQUISITION ONLY. No building, no polish, no refactoring.
 ${acquisitionRules(targetDays, budget)}
+- Use 4 to 10 words per title, at most 90 characters. Keep rationale below 450 characters. Do not invent an industry, role, region, or price. Let the founder select missing details.
 - Each title names a concrete action and its object. "Build the thing" is a failure. "Connect checkout to the pricing page" is correct.
 - No numbering, no "Day 4:" prefixes.
 - ZERO UNCONTROLLED DEPENDENCIES & SELF-CONTAINED ACTIONS:
@@ -310,7 +319,8 @@ const taskSchema = z.object({
   estimatedHours: z.number().min(0.25).max(12).catch(2),
 });
 
-const batchSchema = z.object({ tasks: z.array(taskSchema).min(1).max(BATCH_SIZE) });
+// One malformed day should not erase the six neighboring tasks.
+const batchSchema = z.object({ tasks: z.array(taskSchema.nullable().catch(null)).min(1).max(BATCH_SIZE) });
 
 const EXPAND_SYSTEM = `${BASE_CONTRACT}
 
@@ -340,7 +350,7 @@ EVERY TASK NEEDS
      - Fit each task and its proof into TIME AVAILABLE. When no minute limit is given, use the stated pace.
      - Higher paces mean higher leverage and larger functional scope (e.g. shipping a complete working Stripe checkout or deploying a multi-step user flow with AI assistance), NOT more manual typing.
      - estimatedHours must honestly reflect how long an AI-augmented human will take to execute and verify the task.
-- deliverable: what "done" looks like, written so a reviewer can check it against a screenshot or a URL. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
+- deliverable: what "done" looks like, written so a reviewer can check an anonymous note for private work or a URL for a public product. Must be objectively verifiable. "Landing page looks good" is a failure. "Landing page live at a public URL with a working email capture form that stores submissions" is correct.
 - whyThisTask: one or two plain sentences saying why this day exists HERE - what it needs from earlier days, what it makes possible later, and what would go wrong if it were skipped. Write it to be read by someone who thinks this task might be pointless, because that is exactly who will read it. No pep talk, no restating the title.
 - dependsOn: the day numbers whose output this day literally consumes. Only real dependencies - a day that needs yesterday's deployed URL depends on it; a day that is merely "after" it does not. Most days depend on one earlier day or none. Never list a day number higher than this one.
 - proofKind: which family the deliverable belongs to. Exactly one of:
@@ -384,7 +394,7 @@ Write the deliverable first, choose proofKind, then ask: what could a SCRIPT con
   proofKind DOCUMENT
   {"type":"section_present","value":"Pricing"}         a heading with this label exists
   {"type":"min_words","count":300}                     written proof of this length
-  {"type":"url_resolves"}                              only when the document is linked, not pasted
+  Always allow pasted prose. Never require a live link to a document, workbook or private file.
 
   proofKind HUMAN
   no checks. Return [].
@@ -403,7 +413,8 @@ Rules that matter:
 Return an empty array whenever nothing honest can be asserted.
 
 CONSTRAINTS
-- Respect the budget. If it is ZERO, every recommendation is FREE and every task must work without a purchase. Use a free hosted URL. Set toolPaid and toolPaidUrl to null.
+- Respect the budget. If it is ZERO, every recommendation is FREE and every task must work without a purchase. Use a free hosted URL only for public products. Private drafts, contact lists and conversations must use DOCUMENT and min_words with an anonymous summary. Never request a public log. Set toolPaid and toolPaidUrl to null.
+- A pasted excerpt or anonymized test result is enough for private work. Use a specific task title under 90 characters. Do not impose a public submission on a printable product.
 - Never invent community access. Accept private draft proof. Every promised output in the title must appear in the deliverable, including file names and formats.
 - Do not re-do work an earlier title already covers.
 
@@ -452,10 +463,22 @@ function toGenerated(
   index: number,
   total: number,
   sprintStart: Date | null = null,
+  offline = false,
 ): GeneratedTask {
   const dayNumber = index + 1;
-  if (unverifiedOutreach([raw.taskTitle, raw.taskDescription, raw.deliverable].join(' '))) {
-    const safe = permissionTask(index, total);
+  const text = [raw.taskTitle, raw.taskDescription, raw.deliverable].join(' ');
+  const privateProof = privateOutreach(text);
+  const publicLog = /\b(?:sheets?|spreadsheets?|csv|log|tracker)\b/i.test(raw.deliverable) &&
+    /\b(?:public|publish|view.only|shareable|anyone with|share the|url|link)\b/i.test(raw.deliverable);
+  if (privateProof || publicLog || unverifiedOutreach(text)) {
+    const safe = privateProof ? privateDraft(index, total) : publicLog ? {
+      title: /\b(?:share|publish|public|upload|post|send)\b/i.test(raw.taskTitle)
+        ? 'Check what can safely be shared from your working file'
+        : raw.taskTitle,
+      description: 'Work in a private copy. Test the change on one representative entry. Compare the result with the original source and correct any gaps. Record which fields you have permission to share.',
+      deliverable: 'Write at least 20 words describing the change, your test and the result. Leave out personal details and file links.',
+      why: 'A private test catches errors before anyone relies on the result.',
+    } : permissionTask(index, total);
     raw = {
       ...raw,
       taskTitle: safe.title,
@@ -471,6 +494,28 @@ function toGenerated(
       resources: [],
       aiRecommended: null,
       aiRecommendationReason: null,
+    };
+  }
+  const linkedDocument = raw.proofKind === 'DOCUMENT' && (
+    raw.checks.some(c => (c as Check | null)?.type === 'url_resolves') ||
+    /\b(?:link|url|shareable|publicly accessible)\b/i.test(raw.deliverable));
+  if (linkedDocument || (offline && (raw.proofKind !== 'DOCUMENT' ||
+    /\b(?:shareable|upload|public link|publish online|screenshots?|screencasts?)\b/i.test(text)))) {
+    // Replace contradictory sharing instructions too. The reviewer reads the deliverable.
+    const title = /\b(?:publish|upload|share online|post online)\b/i.test(raw.taskTitle)
+      ? 'Prepare a private draft for day ' + (index + 1)
+      : raw.taskTitle.replace(/\s+(?:and |then )?(?:capture|take|provide|attach|submit|include|save|upload)\s+(?:a\s+)?screenshots?.*$/i, '')
+          .replace(/\b(?:screenshot|screencast)\b/gi, 'written summary');
+    raw = {
+      ...raw,
+      taskTitle: title,
+      taskDescription: 'Work in a private file. ' + title + '. Check one realistic example against your goal. Revise any unclear step and keep the original file on your device.',
+      deliverable: 'Paste a relevant excerpt and describe one test, its result and your revision. Use at least 40 words. Omit personal information. No link or upload is required.',
+      proofKind: 'DOCUMENT',
+      checks: [{type: 'min_words', count: 40}],
+      resources: [], toolFree: null, toolFreeUrl: null, toolPaid: null, toolPaidUrl: null,
+      aiRecommended: null, aiRecommendationReason: null,
+      whyThisTask: 'An excerpt and a test result let you review the work without publishing private files.',
     };
   }
   const family = raw.proofKind as ProofFamily;
@@ -718,7 +763,9 @@ export async function planOutline(input: PlanInput): Promise<PlanOutline | null>
     // One task per day, so the sprint cannot be shorter than its task count.
     totalDays: target ?? Math.max(outline.totalDays, titles.length),
     rationale: outline.rationale.trim(),
-    titles: titles.map((title, i) => (unverifiedOutreach(title) ? permissionTask(i, titles.length).title : title)),
+    titles: titles.map((title, i) => privateOutreach(title)
+      ? privateDraft(i, titles.length).title
+      : unverifiedOutreach(title) ? permissionTask(i, titles.length).title : title),
   };
 }
 
@@ -871,7 +918,8 @@ export async function expandRange(
                 raw.aiRecommended === 'FREE' ? raw.aiRecommendationReason : null,
             }
           : raw;
-      tasks.push(toGenerated(task, index, total, sprintStart));
+      const offline = writtenProofOnly(input);
+      tasks.push(toGenerated(task, index, total, sprintStart, offline));
     } else {
       // One bad batch degrades those days, never the whole plan.
       degraded.push(index + 1);

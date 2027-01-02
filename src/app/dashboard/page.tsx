@@ -327,7 +327,11 @@ export default async function DashboardPage({
           </p>
         )}
 
-      <SaleProgress sprintId={sprint.id} initial={sprint.salesProgress} trial={(sprint.idea?.research as {trial?:string}|null)?.trial} currency={(sprint.idea?.research as {currency?:string}|null)?.currency} />
+      <div className="my-5 flex flex-wrap gap-5 text-sm">
+ {sprint.ideaLibraryId && <Link className="link" href={'/ideas/'+sprint.ideaLibraryId}>Business guide</Link>}
+ <Link className="link" href={'/get-users?start=1&sprint='+sprint.id}>Find customers for this project →</Link>
+ </div>
+ <SaleProgress sprintId={sprint.id} initial={sprint.salesProgress} trial={(sprint.idea?.research as {trial?:string}|null)?.trial} currency={(sprint.idea?.research as {currency?:string}|null)?.currency} />
       {sprint.reviewOpenedAt && !paused && (
         <div id="review" className="scroll-mt-24">
           <StallPanel missedDays={sprint.consecutiveMisses} />

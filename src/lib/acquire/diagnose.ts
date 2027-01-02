@@ -49,7 +49,7 @@ Somebody has built something and cannot get users. Tell them what is actually
 stopping them.
 
 You are not writing generic marketing advice and you are not listing channels.
-You are diagnosing their exact distribution bottleneck.
+You are diagnosing their exact distribution bottleneck. Zero users does not imply zero visitors. Do not assert traffic, conversion numbers, or access the founder has not reported. Treat possible causes as hypotheses and propose a measurement.
 
 HOW TO FRAME THE DIAGNOSIS:
 1. Separate KNOWN facts from the BIGGEST UNKNOWN:
@@ -86,8 +86,10 @@ RULES
 
 Return JSON: {diagnosis, biggestRisk, firstGoal}`;
 
+import {businessContext} from './brief';
 function describe(input: Intake & { product: string; problem: string }): string {
   return [
+    businessContext(input.business),
     `PRODUCT: ${input.product}`,
     `AUDIENCE THEY NAMED: ${input.audience}`,
     `PROBLEM THEY SAY IT SOLVES: ${input.problem}`,

@@ -100,11 +100,14 @@ export const POST = handler(async (req, ctx) => {
     deliverable: task.deliverable,
   });
 
+  // A length or heading check proves structure only. Review the substance of written work.
+  const written = task.proofKind === 'DOCUMENT' && body.proofType === ProofType.TEXT && !submittedUrl;
+  const verified = machine.verdict === 'verified' && !written;
   const isResubmission = task.proofStatus === ProofStatus.REJECTED;
 
   // If resubmissions are exhausted, only machine-verified proof can clear the task
   // while the day stays open. An unverified attempt is blocked from spending tokens.
-  if (task.resubmissionsLeft <= 0 && isResubmission && machine.verdict !== 'verified') {
+  if (task.resubmissionsLeft <= 0 && isResubmission && !verified) {
     return fail(409, 'no_resubmissions', 'You have used all resubmission attempts for this task. You can request more attempts below.');
   }
 
@@ -126,7 +129,7 @@ export const POST = handler(async (req, ctx) => {
   });
 
   const review =
-    machine.verdict === 'verified'
+    verified
       ? {
           verdict: ProofVerdict.APPROVED,
           note: machine.summary,
@@ -259,6 +262,7 @@ export const POST = handler(async (req, ctx) => {
     verdict: review.verdict,
     consequence,
     note: review.note,
+    source: review.source,
     // What was actually tested, so a rejection can be argued with facts.
     checks: machine.results.map((r) => ({ outcome: r.outcome, detail: r.detail })),
     resubmissionsLeft:

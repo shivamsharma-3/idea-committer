@@ -82,6 +82,13 @@ function selfTest() {
   };
   assert.deepEqual(check(simulated, true), []);
   assert.ok(check(simulated).length);
+  const inbox = { ...simulated, STAGING_SIMULATION: 'inbox', OPENAI_API_KEY: key(),
+    OPENAI_BASE_URL: 'https://api.groq.com/openai/v1', GUARD_ENABLED: 'true' };
+  assert.deepEqual(check(inbox, true), []);
+  for (const change of [{ VERCEL_ENV: 'production' }, { RESEND_API_KEY: key() },
+    { OPENAI_API_KEY: '' }, { GUARD_ENABLED: 'false' }, { GUARD_BASE_URL: ok.APP_URL },
+    { STAGING_TESTERS: 'test@demo-host.com' }, { OPENAI_BASE_URL: ok.APP_URL }])
+    assert.ok(check({ ...inbox, ...change }, true).length);
   for (const change of [
     { VERCEL_ENV: 'production' },
     { VERCEL_PROJECT_ID: 'wrong' },

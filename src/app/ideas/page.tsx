@@ -87,7 +87,7 @@ export default async function IdeasPage() {
             What will you <em className="text-primary">build?</em>
           </h1>
           <p className="mt-4 max-w-[50ch] text-base leading-relaxed text-muted-foreground">
-            Pick an idea, make it your own and preview the first task.
+            See who would buy, what to build first and how to reach them.
           </p>
         </div>
       </section>

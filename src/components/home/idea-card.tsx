@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { MarketDetails } from './market-details';
 import type { Opportunity } from '@/lib/market-scan';
 import * as React from 'react';
@@ -275,14 +276,22 @@ export function IdeaCard({
         {/* ---- Source and examples --------------------------------------- */}
       </div>
       <div className="pt-4">
+        {idea.id && (
+          <Button asChild size="sm" className="mb-1 w-full min-h-11">
+            <Link prefetch={false} href={'/ideas/' + idea.id}>
+              Explore the business
+            </Link>
+          </Button>
+        )}
         <Button
+          variant={idea.id ? 'quiet' : 'default'}
           aria-label={`Choose idea · ${idea.name}`}
           onClick={() => onChoose(idea)}
           disabled={choosing}
           className="w-full min-h-11"
           size="sm"
         >
-          {choosing ? 'Opening…' : 'Choose this idea →'}
+          {choosing ? 'Opening…' : idea.id ? 'Start a sprint →' : 'Choose this idea →'}
         </Button>
       </div>
     </article>

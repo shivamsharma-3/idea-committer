@@ -64,6 +64,16 @@ export function simulatedPreview(e) {
   );
 }
 
+// Real model calls with an isolated inbox, scoped to the same disposable Preview.
+export function capturePreviewMail(e) {
+  if (simulatedPreview(e)) return true;
+  return e.STAGING_SIMULATION === 'inbox' &&
+    e.OPENAI_BASE_URL === 'https://api.groq.com/openai/v1' &&
+    !!e.OPENAI_API_KEY && e.GUARD_ENABLED === 'true' &&
+    simulatedPreview({ ...e, STAGING_SIMULATION: 'synthetic', GUARD_ENABLED: 'false',
+      OPENAI_API_KEY: '', OPENAI_BASE_URL: '' });
+}
+
 export function researchRehearsal(e) {
   return e.VERCEL_ENV === 'preview' && e.IDEA_STAGE === 'private' &&
     e.STAGING_RESEARCH === 'dry-run' && (!e.STAGING_SIMULATION || simulatedPreview(e)) &&
@@ -99,7 +109,7 @@ export function allowsMail(e, address, safety = false) {
 
 export function stageDatabaseOK(e) {
   try {
-    if (e.STAGING_SIMULATION && !simulatedPreview(e)) return false;
+    if (e.STAGING_SIMULATION && !capturePreviewMail(e)) return false;
     if ((e.VERCEL || e.VERCEL_ENV) && (e.VERCEL_ENV !== 'preview' || !applicationOrigin(e)))
       return false;
     const pooled = new URL(e.DATABASE_URL);
@@ -174,7 +184,7 @@ export function stagingIssues(e) {
       list(v).every(
         (a) =>
           mailbox(a) &&
-          (local || simulatedPreview(e)
+          (local || capturePreviewMail(e)
             ? a.endsWith('@example.invalid')
             : !/@(example\.(com|org|net)|.*\.(invalid|local|test))$/i.test(a)),
       ),

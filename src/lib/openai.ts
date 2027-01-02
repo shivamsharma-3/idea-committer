@@ -134,7 +134,7 @@ function retryAfterMs(error: unknown): number | null {
   }
 
   const text = err.error?.message ?? err.message ?? '';
-  const match = text.match(/try again in ([\d.]+)\s*(ms|s)/i);
+  const match = text.match(/try again in ([\d.]+)\s*(ms|s)\b/i);
   if (match) {
     const value = Number(match[1]);
     if (!Number.isFinite(value)) return null;
@@ -210,7 +210,7 @@ async function chat(opts: ChatOptions): Promise<string | null> {
          * account being out of budget until tomorrow. Two whole days of
          * research runs were lost to that ambiguity.
          */
-        const dailyQuota = status === 429 && /tokens per day|TPD/i.test(detail);
+        const dailyQuota = status === 429 && /tokens per day|\bTPD\b/i.test(detail);
         if (dailyQuota) {
           lastFailure = { status, detail, dailyQuota: true };
           console.error('[openai] daily token quota exhausted', { model: opts.model });

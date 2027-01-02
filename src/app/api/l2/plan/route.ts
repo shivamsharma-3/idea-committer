@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { enforceRateLimit, fail, handler, ok, parseBody } from '@/lib/api';
 import { requireUser } from '@/lib/auth';
 import { planRequestSchema } from '@/lib/validation';
+import { guideContext } from '@/lib/business-guide';
 import { planOutline, recommendPace, type PlanInput } from '@/lib/plan';
 import { beginPlan, type PlanDraft } from '@/lib/sprint';
 import { isLlmConfigured } from '@/lib/openai';
@@ -166,7 +167,7 @@ export const POST = handler(async (req) => {
 
   const opportunity=sprint.idea?.research as import('@/lib/market-scan').Opportunity|null;
   const input: PlanInput = {
-    ...(opportunity ? {deliveryBrief: [opportunity.mode+' delivery.',opportunity.equipment,opportunity.trial,'Estimated minutes per pilot: '+opportunity.minutes+'. Split work across days if needed. Price is a hypothesis.'].join(' ')}:{}),
+    deliveryBrief: sprint.idea ? [guideContext(sprint.idea), opportunity && 'Estimated minutes per pilot: '+opportunity.minutes+'. Split across days if needed.'].filter(Boolean).join(' ') : undefined,
     ideaText,
     commitment: sprint.commitment,
     idea: sprint.idea,

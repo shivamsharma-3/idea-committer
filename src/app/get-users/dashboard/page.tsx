@@ -121,6 +121,7 @@ export default async function CampaignDashboardPage() {
         <p className="eyebrow">Get users {channelLabel && ' / ' + channelLabel}</p>
         <div className="flex flex-wrap items-center gap-x-4">
           <NotificationLink user={user} />
+          <Link className="link text-sm" href="/get-users?start=1&edit=1">Review business brief</Link>
           <Link className="link text-sm" href="/get-users?start=1">
             New campaign
           </Link>

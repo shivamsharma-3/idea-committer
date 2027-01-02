@@ -43,6 +43,7 @@ export type ChannelScore = {
   /** How fast a first real conversation is plausible. */
   speed: number;
   total: number;
+  preferred?: boolean;
   why: string;
 };
 
@@ -82,7 +83,7 @@ function isLocalService(input: Intake) {
   );
 }
 function read(input: Intake): Signals {
-  const who = `${input.audience} ${input.idealUsers}`;
+  const who = `${input.audience} ${input.idealUsers} ${input.business?.buyer ?? ''}`;
   const indie = INDIE_BUILDER.test(who);
   return {
     indie,
@@ -98,6 +99,7 @@ function read(input: Intake): Signals {
 }
 
 export type Intake = {
+  business?: import('./brief').BusinessBrief;
   audience: string;
   idealUsers: string;
   problem: string;
@@ -222,6 +224,25 @@ const CHANNELS: Array<{
     }),
   },
   {
+    id: 'communities',
+    label: 'Specialist communities',
+    score: (_s, input) => {
+      const named = /\b(groups?|forums?|communities|clubs?|meetups?|associations?)\b/i.test(
+        input.business?.venue ?? input.idealUsers,
+      );
+      return {
+        fit: named ? 9 : 4,
+        reach: named ? 8 : 4,
+        effort: 6,
+        cost: 9,
+        speed: named ? 8 : 4,
+        why: named
+          ? 'You already have a group to explore. Check its rules and answer a recent question before sharing a link.'
+          : 'First confirm that relevant members are active in a group you can join.',
+      };
+    },
+  },
+  {
     id: 'partners',
     label: 'Partnerships',
     score: (s) => ({
@@ -260,6 +281,7 @@ export function scoreChannels(input: Intake): ChannelScore[] {
             why: 'Ask a nearby club or shop for permission to run one small demonstration. Offer a clear price and a time slot to interested visitors.',
           }
         : channel.score(signals, input);
+    const preferred = input.business?.channel === channel.id;
     const total =
       parts.fit * WEIGHT.fit +
       parts.reach * WEIGHT.reach +
@@ -271,6 +293,12 @@ export function scoreChannels(input: Intake): ChannelScore[] {
       channel: channel.id,
       label: channel.label,
       ...parts,
+      ...(preferred
+        ? {
+            preferred: true,
+            why: 'Your selected channel for ' + input.business!.venue + '. ' + parts.why,
+          }
+        : {}),
       total: Math.round(total * 10) / 10,
     };
   }).sort((a, b) => b.total - a.total);
@@ -279,7 +307,10 @@ export function scoreChannels(input: Intake): ChannelScore[] {
 /** One to work, one to fall back to. Never a list. */
 export function recommend(scores: ChannelScore[]) {
   // A high reach score cannot compensate for an audience mismatch.
-  const suitable = scores.filter((choice) => choice.fit >= 5);
+  const suitable = [
+    ...scores.filter((s) => s.preferred),
+    ...scores.filter((choice) => !choice.preferred && choice.fit >= 5),
+  ];
   return { primary: suitable[0] ?? null, backup: suitable[1] ?? null };
 }
 
@@ -317,6 +348,12 @@ export function searchQueries(input: Intake): string[] {
   const alt = clip(cleanQueryText(input.alternative), 4);
 
   const queries: string[] = [
+    ...(input.business
+      ? [
+          clip(input.business.buyer, 5) + ' ' + shortProblem,
+          clip(input.business.venue, 6) + ' ' + shortProblem,
+        ]
+      : []),
     `"how do I" ${problem}`,
     `"${problem}" ${audience}`,
     `"is there a tool for" ${shortProblem}`,

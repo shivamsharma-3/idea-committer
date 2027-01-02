@@ -1,3 +1,6 @@
+import { cookies } from 'next/headers';
+import { guideFor } from '@/lib/business-guide';
+import { savedBrief } from '@/lib/acquire/brief';
 import { marketingMeta } from '@/lib/marketing-meta';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -20,9 +23,9 @@ export const metadata = marketingMeta(
 export default async function GetUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ start?: string }>;
+  searchParams: Promise<{ start?: string; idea?: string; sprint?: string; edit?: string }>;
 }) {
-  const { start } = await searchParams;
+  const { start, idea, sprint, edit } = await searchParams;
   const user = await getCurrentUser();
 
   const activeCampaign = user
@@ -31,7 +34,20 @@ export default async function GetUsersPage({
           userId: user.id,
           status: { in: [CampaignStatus.DRAFT, CampaignStatus.ACTIVE] },
         },
-        select: { id: true, product: true, audience: true, firstGoal: true },
+        select: {
+          id: true,
+          updatedAt: true,
+          product: true,
+          audience: true,
+          firstGoal: true,
+          problem: true,
+          alternative: true,
+          idealUsers: true,
+          stage: true,
+          pricing: true,
+          userCount: true,
+          positioning: true,
+        },
       })
     : null;
 
@@ -40,11 +56,71 @@ export default async function GetUsersPage({
   }
 
   if (start === '1') {
-    if (!user) redirect('/register?intent=get-users');
+    const valid = (s?: string) => !!s && /^[0-9a-f-]{36}$/i.test(s);
+    if (!user)
+      redirect(valid(idea) ? '/get-users/remember?idea=' + idea : '/register?intent=get-users');
+    const remembered = (await cookies()).get('op-idea')?.value;
+    const sourceId = idea ?? (!sprint && !edit ? remembered : undefined);
+    const project = valid(sprint)
+      ? await prisma.sprint.findFirst({
+          where: { id: sprint, userId: user.id },
+          select: { idea: true, ideaText: true, commitment: true },
+        })
+      : null;
+    const selected =
+      project?.idea ??
+      (valid(sourceId)
+        ? await prisma.ideaLibrary.findFirst({ where: { id: sourceId, isActive: true } })
+        : null);
+    const guide = selected ? guideFor(selected) : null;
+    const initial =
+      edit === '1' && activeCampaign
+        ? {
+            product: activeCampaign.product,
+            audience: activeCampaign.audience,
+            problem: activeCampaign.problem,
+            alternative: activeCampaign.alternative,
+            idealUsers: activeCampaign.idealUsers,
+            pricing: activeCampaign.pricing,
+            stage: activeCampaign.stage,
+            userCount: String(activeCampaign.userCount),
+            business: savedBrief(activeCampaign.positioning),
+          }
+        : selected && guide
+          ? {
+              product: (selected.name + '. ' + selected.description).slice(0, 600),
+              audience: guide.audience.slice(0, 300),
+              problem: guide.problem.slice(0, 600),
+              alternative: guide.alternative.slice(0, 600),
+              idealUsers: guide.venue.slice(0, 300),
+              business: {
+                buyer: guide.buyer.slice(0, 300),
+                publish: guide.publish,
+                venue: guide.venue.slice(0, 300),
+              },
+            }
+          : project
+            ? { product: (project.ideaText || project.commitment).slice(0, 600) }
+            : undefined;
 
     return (
       <div className="mx-auto w-full max-w-[44rem] px-6 py-14 sm:py-20">
-        <Intake activeCampaign={activeCampaign} />
+        <Intake
+          key={sprint ?? sourceId ?? edit ?? 'fresh'}
+          initial={initial}
+          editing={edit === '1' && !!activeCampaign}
+          activeCampaign={
+            activeCampaign
+              ? {
+                  id: activeCampaign.id,
+                  version: activeCampaign.updatedAt.toISOString(),
+                  product: activeCampaign.product,
+                  audience: activeCampaign.audience,
+                  firstGoal: activeCampaign.firstGoal,
+                }
+              : null
+          }
+        />
       </div>
     );
   }

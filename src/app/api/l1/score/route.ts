@@ -1,3 +1,4 @@
+import { guideContext } from '@/lib/business-guide';
 import { z } from 'zod';
 import { Budget } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -88,6 +89,7 @@ export const POST = handler(async (req) => {
 
   const market=idea?.research as import('@/lib/market-scan').Opportunity|null;
   const result = await scoreIdea({
+    guide: idea ? guideContext(idea) : undefined,
     researchBrief:market? [market.mode,market.authors+' separate askers. No confirmed sales.',market.equipment,market.trial,'Do not reward an untested price. Check feasibility within time and budget.'].join(' '):undefined,
     ideaText,
     idea,

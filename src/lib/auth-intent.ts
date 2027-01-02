@@ -57,7 +57,7 @@ export const AUTH_INTENT: Record<AuthIntent, IntentConfig> = {
   get_users: {
     destination: '/get-users?start=1',
     title: 'Find your first users',
-    blurb: 'Seven questions, then where you are stuck and what to do about it. No card, ever.',
+    blurb: 'Describe your business, check the brief and build a week of outreach.',
     fieldLabel: 'Enter your email to get started',
     newSubject: 'Your Get Users link',
     newCta: 'Start finding users',

@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma';
 import { env } from '../env';
 import { isLoopback } from '../release-policy.mjs';
-import { allowsMail, simulatedPreview } from '../staging-policy.mjs';
+import { allowsMail, capturePreviewMail } from '../staging-policy.mjs';
 import { isQuietHours } from '../time';
 import type { EmailContent } from './templates';
 import { safetyAlertEmail, unsubscribeUrl } from './templates';
@@ -104,7 +104,7 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
     headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
   }
 
-  if (simulatedPreview(process.env)) {
+  if (capturePreviewMail(process.env)) {
     // Test inbox is only available to the temporary DB owner. Never log magic links.
     if (!args.to.endsWith('@example.invalid')) throw new Error('Invalid synthetic recipient');
     await prisma.$transaction([
