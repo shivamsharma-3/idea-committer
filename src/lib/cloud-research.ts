@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
 import type { scanMarkets } from './market-scan';
+import { softwareEligible } from './problem-discovery';
 import { evidenceDigest } from './evidence-digest';
 
 const issuer = 'https://token.actions.githubusercontent.com';
@@ -54,6 +55,30 @@ const proof = z
       .min(2),
   })
   .refine((x) => new Set(x.sources.map((s) => s.url)).size === x.accounts);
+const review = z.object({
+  task: z.string().min(3).max(100),
+  accounts: z.number().int().positive(),
+  observationDays: z.number().int().min(1).max(30),
+  reason: z.string().max(250),
+  sources: z
+    .array(
+      z.object({
+        product: z.string(),
+        date: z.string(),
+        url: url.regex(/^https:\/\/appsumo\.com\/products\/[a-z0-9-]+\/reviews\/[\w-]+-\d+\/$/),
+      }),
+    )
+    .nonempty(),
+});
+const reviewTiers = z.object({
+  Emerging: z.array(review),
+  Promising: z.array(review),
+  Validated: z.array(review.extend({ checked: z.number().int().min(2) })),
+});
+export type Publication = {
+  tiers: z.infer<typeof reviewTiers>;
+  keys: string[];
+};
 type Scan = Awaited<ReturnType<typeof scanMarkets>>;
 export function parseCloudScan(raw: string) {
   const scan = JSON.parse(raw) as Scan & {
@@ -100,5 +125,35 @@ export function parseCloudScan(raw: string) {
       skills: z.array(z.string()),
     }).parse(row);
   }
-  return scan;
+  // Older signed reports remain readable, but cannot authorize publication.
+  const input = scan as Scan & { opportunities?: unknown; shortlist?: unknown };
+  const tiers = reviewTiers.parse(
+    input.opportunities ?? { Emerging: [], Promising: [], Validated: [] },
+  );
+  const keys = z
+    .array(z.string())
+    .max(5)
+    .parse(input.shortlist ?? []);
+  d.qualified = d.qualified.filter((q) => {
+    const tier = tiers.Validated.find((t) => t.task === q.task);
+    if (!tier || tier.checked < 2 || q.sources.length !== q.accounts) return false;
+    const ids = new Set(tier.sources.map((s) => s.url.match(/-(\d+)\/$/)?.[1]));
+    return (
+      ids.size === tier.accounts &&
+      q.variants.every((name) =>
+        softwareEligible({ sampled: true, mode: 'remote', name }, [{ ...q, variants: [q.task] }]),
+      ) &&
+      q.sources.every((s) =>
+        tier.sources.some(
+          (t) =>
+            t.url === s.url &&
+            t.date === s.date &&
+            t.product === s.product &&
+            Date.parse(t.date) <= Date.now() &&
+            Date.parse(t.date) >= Date.now() - 730 * 86400000,
+        ),
+      )
+    );
+  });
+  return { ...scan, publication: { tiers, keys } };
 }

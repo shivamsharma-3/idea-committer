@@ -1,3 +1,4 @@
+import type { Publication } from './cloud-research';
 import { softwareEligible } from './problem-discovery';
 import { evidenceDigest } from './evidence-digest';
 import type { Prisma } from '@prisma/client';
@@ -47,6 +48,7 @@ export async function applyScan(
   db: Prisma.TransactionClient,
   scan: Awaited<ReturnType<typeof scanMarkets>>,
   dryRun: boolean,
+  publication?: Publication,
 ) {
   const existing = await db.ideaLibrary.findMany({
     select: { name: true, marketKey: true, sourceUrl: true },
@@ -58,6 +60,8 @@ export async function applyScan(
   const refresh = results.filter(accepted).filter((row) => known.has(row.key));
   const candidates = results.filter(
     (row) =>
+      publication?.keys.includes(row.key) &&
+      row.reason === '' &&
       softwareEligible(row, commercial.privateMarkets.discovery.qualified) &&
       !known.has(row.key) &&
       !existing.some(
@@ -106,6 +110,7 @@ export async function applyScan(
         }
       : {}),
     // Retain aggregate evidence and public links, never review text.
+    ...(publication ? { opportunities: publication.tiers } : {}),
     evidence: evidenceDigest(commercial),
     paidReviews: commercial.feedback.filter((f) => f.paid).length,
     fixedBudgets: commercial.jobs.length,

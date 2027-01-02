@@ -41,7 +41,7 @@ export const POST = handler(async (req) => {
         skipDuplicates: true,
       });
       if (!claimed.count) return { duplicate: true };
-      const result = await applyScan(tx, scan, preview);
+      const result = await applyScan(tx, scan, preview, scan.publication);
       if (!result.ok) throw Error('Incomplete research');
       await tx.analyticsEvent.update({
         where: { id },
